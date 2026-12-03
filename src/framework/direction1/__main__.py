@@ -40,9 +40,16 @@ def main():
         evaluate(run, config)
     if args.stage in ("report", "resume"):
         if config["data"].get("benchmark") == "digits8x8":
-            return
-        from src.framework.direction1.reporting import report
-        report(run, config)
+            from src.framework.direction1.analysis import analyze
+            bundle = stages.read_json(run / "run.json")["bundle"]
+            output = Path(bundle) if bundle else run / "report"
+            output.mkdir(exist_ok=True)
+            with stages.lock(output / ".report.lock"):
+                if not (output / "SUMMARY.md").exists():
+                    analyze(run, output)
+        else:
+            from src.framework.direction1.reporting import report
+            report(run, config)
 
 
 if __name__ == "__main__":

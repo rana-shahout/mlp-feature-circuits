@@ -48,3 +48,19 @@ tree inference. Timing uses two Torch threads, batch sizes 1 and 256, warmup,
 and repeated measurements. MACs, activation/TopK work and tree comparisons are
 recorded independently. The report includes only the two main figures and one
 comparison table, with full metrics and timings linked separately.
+
+## Digits and report revisions
+
+`configs/framework/direction1-digits.yaml` uses sklearn's 1,797 unique
+8×8 digit images, fixed pixels/16 scaling, and a stratified 1,257/270/270
+split. The current digits model is 64 → 256 → 10, with final logits as the
+target. Search uses a digits-specific depth, leaf-count and leaf-size grid.
+
+`python -m src.framework.direction1.analysis --run-dir RAW_RUN --out NEW_REPORT`
+creates a fresh report from saved selection, metrics and checkpoints. It groups
+exact feature and tree settings across seeds, summarizes sample standard
+deviations, and plots held-out results for the SELECT node/error frontier
+within the saved lock. Exploratory SELECT trials and all locked TEST points
+remain in supplementary scatter plots. The representative diagnostics read
+saved training heads and exported trees and measure fresh CPU component
+latencies. This command performs no training.

@@ -142,3 +142,22 @@ def test_digits_splits_and_ten_logit_feature_heads():
         model = FeatureLearner(64, 32, 4, x.mean(0), family, 10)
         assert all(loss.isfinite() for loss in model.losses(teacher, x, y, 1., 1.))
     assert y.shape == (8, 10)
+
+
+def test_presentation_groups_seeds_and_selects_without_test():
+    from src.framework.direction1.analysis import aggregate, frontiers
+
+    tree = {"max_depth": 3, "pruning_quantile": None}
+    feature = {"width": 32, "k": 8, "seed": 1}
+    base = {"family": "tc", "tree": tree, "feature": feature}
+    candidates = [base | {"artifact": "a"}, base | {"artifact": "b", "feature": feature | {"seed": 2}},
+                  base | {"artifact": "c", "tree": tree | {"max_depth": 4}}]
+    metric = {"nodes": 7, "select_nmse": 0.2, "latency_us_1": 25}
+    metrics = {"a": metric | {"test_nmse": 0.3}, "b": metric | {"test_nmse": 0.5},
+               "c": metric | {"test_nmse": 0.01, "select_nmse": 0.5, "nodes": 9}}
+    groups, points = aggregate(candidates, metrics, [1])
+    assert len(points) == 3 and len(groups) == 2
+    repeated = next(row for row in groups if row["n"] == 2)
+    assert repeated["test_nmse"] == pytest.approx(0.4)
+    assert repeated["test_nmse_sd"] == pytest.approx(0.2 / np.sqrt(2))
+    assert frontiers(groups)["tc"] == [repeated]
