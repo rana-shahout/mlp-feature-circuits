@@ -29,3 +29,18 @@ The historical `sae_bridge_study`, `sae_jsae_study`, `transformer_sae_study`,
 `transformer_c1_local_study`, and `cd_cost_study` companion files were absent
 from the supplied bundle and checkout. The supplied Nir source is stored under
 `references/nir/` for provenance. Framework modules do not import it.
+
+The CPU batch entry point is `scripts/slurm/framework.sbatch CONFIG RUN_ID`.
+Register each run and freeze its configuration before submission under the
+results convention in AGENTS.md.
+
+## Replication design
+
+Keep the initial teacher/split comparison paired across all three directions.
+Use separate teacher seeds 43, 44, and 45 with a fixed benchmark split.
+For each teacher, run feature/program seed pairs (2043, 3043) and (2044, 3044)
+after immutable teacher/cache reuse across runs is implemented. Treat teacher
+seeds as the independent units. Keep individual paired points, including any
+infeasible requested densities. The current single-run CLI can resolve each arm
+individually. It has no cross-run teacher cache and does not yet enforce the full
+replication dependency graph.

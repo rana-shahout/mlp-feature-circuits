@@ -294,6 +294,7 @@ def report(directory):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
+    from matplotlib.ticker import NullFormatter
 
     with (directory / "metrics.csv").open() as stream:
         rows = list(csv.DictReader(stream))
@@ -333,6 +334,7 @@ def report(directory):
                            [0 if row["method"] == "native" else float(metrics[row["method"]]["test_nmse"])
                             for row in subset], label=family)
             ax.set_xscale("log")
+            ax.xaxis.set_minor_formatter(NullFormatter())
             ax.set_xlabel("Median local latency (µs)")
             ax.set_title(f"Batch {size}")
         axes[0].set_ylabel("Held-out region NMSE")
@@ -366,6 +368,19 @@ def report(directory):
             plt.close(fig)
             links.append(f"[Edit success versus {label.lower()} (PDF)](figures/edit_success_vs_{metric}.pdf)"
                          " · [Source CSV](figures/edit_outcomes.csv)")
+    fig, ax = plt.subplots(figsize=(6, 4), layout="constrained")
+    for family in ("d1", "d2", "d3"):
+        subset = [row for row in rows if row["method"].startswith(family) and row["test_nmse"]]
+        ax.scatter([float(row["test_nmse"]) for row in subset],
+                   [float(row["test_agreement"]) for row in subset], label=family.upper())
+    ax.set_xlabel("Held-out region NMSE (FIT variance)")
+    ax.set_ylabel("Held-out prediction agreement")
+    ax.legend()
+    for extension in ("png", "pdf"):
+        fig.savefig(figures / f"local_vs_system_fidelity.{extension}", dpi=300)
+    plt.close(fig)
+    links.append("![Region error and system fidelity](figures/local_vs_system_fidelity.png)\n\n"
+                 "[PDF](figures/local_vs_system_fidelity.pdf) · [Source metrics](metrics.csv)")
     metadata = json.loads((directory / "metadata.json").read_text())
     lock = json.loads((directory / "selection_lock.json").read_text())
     selected = [row for row in rows if row["method"] in lock["selected"].values()]
