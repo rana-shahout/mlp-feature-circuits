@@ -75,7 +75,9 @@ def report(run, config):
         matched = selection["matched_candidates"]
         representatives = {"teacher": "teacher", **matched}
         by_id = {row["candidate"]: row for row in rows}
-        smallest = min(matched, key=lambda family: int(by_id[matched[family]]["nodes"]))
+        min_nodes = min(int(by_id[path]["nodes"]) for path in matched.values())
+        smallest = ", ".join(NAMES[family] for family, path in matched.items()
+                             if int(by_id[path]["nodes"]) == min_nodes)
         replacements = [by_id[path] for path in matched.values()]
         speed_counts = {size: sum(float(row[f"speedup_{size}"]) > 1 for row in replacements)
                         for size in batches}
@@ -103,7 +105,7 @@ def report(run, config):
             f"unique inputs. Teacher SELECT balanced accuracy was {teacher['select_balanced_accuracy']:.2%}; "
             f"TEST accuracy was {eval_meta['teacher_test_accuracy']:.2%}.\n\n"
             f"The table compares the smallest tree from each family at a shared SELECT NMSE ceiling "
-            f"of {selection['matched_select_nmse']:.4f}. {NAMES[smallest]} had the fewest nodes at that "
+            f"of {selection['matched_select_nmse']:.4f}. {smallest} reached the minimum of {min_nodes} nodes at that "
             f"ceiling. The measured full pipeline beat native CPU latency for {faster}. "
             "The figures include the locked validation frontier and feature-seed repeats. These repeats share one teacher. "
             "The deployment path uses only the encoder and optimized CART predictor.\n\n"
