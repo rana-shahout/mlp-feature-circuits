@@ -3,7 +3,6 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 *.egg-info/
-results/
 logs/
 build/
 dist/
@@ -15,6 +14,8 @@ dist/
 checkpoints/
 
 # Generated experiment outputs
+# Match the pool symlink and a directory at the checkout root.
+/results
 results/
 logs/
 runs/

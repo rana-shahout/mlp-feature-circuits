@@ -23,6 +23,26 @@
 - Before submission, check account access, partition and QoS limits, GPU availability, and the queue. Use `sacctmgr show assoc user="$USER"`, `scontrol show partition PARTITION`, `sinfo`, and `squeue`. Validate the exact resource request with `sbatch --test-only`.
 - Keep an experiment record with the actual partition, GPU type, Slurm job ID, frozen configuration path, seed, and checkpoint path. For sweeps, record the configuration, seed, and checkpoint path for each run. Record the new job ID and the checkpoint used when resuming. Update the record from Slurm and the run artifacts after execution.
 
+## Browsable experiment results
+
+- Run `bash scripts/init-results.sh` once per checkout to expose `~/orcd/pool/mlp-feature-circuits/results` as the ignored repository-root `results` symlink. Open `results/INDEX.md` in VS Code Markdown Preview on Engaging.
+- For every future research experiment, reserve `results/<research-direction>/<experiment>/<run-id>/` before execution. Use lowercase hyphenated directory names and a UTC timestamp plus UUID for the run ID. Create the run directory with `mkdir` and stop on a collision. Use a fresh ID for a rerun and record the original run and checkpoint when resuming. Preserve published bundles. Publish corrections under a fresh ID and link the earlier bundle.
+- Use `MLP_RUNS` for raw CLI outputs and keep large datasets, checkpoints, weights, and intermediate tensors outside the browsable results tree. Historical commands in README and docs may use `results/` as a raw output path. For future runs, use `MLP_RUNS` for those arguments. Preserve historical artifacts in place and backfill only from verifiable source artifacts.
+- Freeze the actual configuration as `config.yaml` before execution. Start `metadata.json` and an index row at registration. Update both with the execution status (`planned`, `running`, `failed`, `incomplete`, or `completed`). Record `git_commit`, `seeds`, `slurm_job_ids`, `gpu_type`, `checkpoint_paths`, and `status`. Include actual partition, commands, Slurm states and exit codes, and the completion time in UTC when applicable. For sweeps, map each trial to its configuration, seed, job and checkpoint paths. Use empty arrays or null where applicable and explain missing historical provenance.
+- For each completed experiment, include all of the artifacts below alongside `config.yaml` and `metadata.json`. Treat publication as part of completing the experiment.
+
+  | Artifact | Contents |
+  | --- | --- |
+  | `SUMMARY.md` | Research question, experimental setup, main findings, interpretation, limitations, and recommended next steps. Embed the main plots with relative Markdown image links such as `![Caption](figures/main.png)` and link the PDF versions. |
+  | `figures/` | Matching PNG and PDF exports for each publication-quality figure, with legible text, labeled axes and units, and uncertainty where applicable. Use vector PDF for plots where possible and export PNG at 300 dpi at the intended publication size. |
+  | `metrics.csv` | Numerical results with column headers and enough identifiers to distinguish conditions, splits, trials, and seeds where applicable. |
+  | `logs/` | Execution logs or symlinks to persistent logs. |
+
+- Before publishing, verify completion against Slurm and the run artifacts, check the recorded provenance, reconcile the summary and figures with the metrics, and confirm that each required artifact exists and each relative link resolves. Preview the summary in VS Code and check both figure formats for legibility. Record the review time in UTC as `summary_validated_at_utc` in metadata.
+- Keep one row per run in `results/INDEX.md`, with status, key findings, and relative links to the summary and figures. Use pending entries for unavailable artifacts. Keep links to published runs pointed at their unique directories. Serialize index and latest-link updates if multiple runs finish concurrently.
+- Set `results/latest` to a relative symlink to the validated completed run with the newest recorded completion time. Use the run ID to break an exact timestamp tie. Leave the link absent until a run qualifies. To switch it, create a temporary symlink in `results/` with the new relative target, then use `mv -Tf` to replace the previous symlink atomically. Check that the destination is a symlink or absent before replacement and verify that `results/latest/SUMMARY.md` and its embedded figures resolve.
+- Keep generated bundles, index, and external storage links out of Git. Commit the convention and tooling only.
+
 ## Environment and validation
 
 From the checkout on a CPU allocation, recreate the venv when needed.
