@@ -1,0 +1,15 @@
+schema_version: 1
+profile: pilot
+benchmark: tiny_transformer_lookup_swiglu_v1
+teacher_steps: 1500
+teacher_lr: 0.001
+feature_steps: 1000
+refit_steps: 75
+row_limit: 4096
+device: cpu
+seeds:
+  data: 43
+  teacher: 43
+  split: 1043
+  feature: 2043
+  program: 3043

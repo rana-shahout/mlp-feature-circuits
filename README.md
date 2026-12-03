@@ -1,5 +1,13 @@
 # MLP feature circuits: Stages 0 and 1
 
+## Current and historical specifications
+
+The [framework v1.0.0 specification](SPEC.md) and its [handoff prompt](CODEX_PROMPT.md)
+define the shared-teacher research framework. The original Stage 0/1 documentation
+below and the [archived v0.9 specification and prompt](docs/archive/8712fe32331caafb9e139ffc43bb204e85ad7ef5/)
+describe historical studies. Some historical runners check the literal contents
+of the root documents and can reject replay after the specification migration.
+
 The authorized **first sparse transcoder experiment**, its execution commands,
 and scientific safeguards are documented in [docs/transcoder.md](docs/transcoder.md).
 It freezes seed 109 and all other original teachers; its independently seeded

@@ -1,743 +1,778 @@
-# Shared features, two independent decoders, and native computation
+# Shared-teacher framework for decision trees, sparse native C, and feature programs
 
-**SPEC v0.9 — shared-code pilot on the existing frozen two-layer teacher**
+**SPEC: framework-v1.0.0 — implementation and bounded pilot specification**  
+**Prepared:** 2026-12-03  
+**Repository:** <https://github.com/rana-shahout/mlp-feature-circuits>  
+**Inspected revision:** `8712fe32331caafb9e139ffc43bb204e85ad7ef5`
 
-## 0. Purpose and boundaries
+## 0. Goal, scope, and relationship to existing work
 
-Run this procedure:
+Build one reusable experimental framework around frozen teachers, with three independently selectable methods:
 
-    Learn one sparse code with two independent heads
-      -> check hidden reconstruction and both output paths
-      -> evaluate individual contributions across Boolean contexts
-      -> derive and interpret C2_native = W2 @ S.
+1. **D1 — decision programs:** learn or choose features that let a small decision tree reproduce a teacher's behavior.
+2. **D2 — sparse native computation:** learn dictionaries whose induced native affine maps `C = W @ P` are simple, while retaining the teacher's native nonlinearities.
+3. **D3 — feature-to-feature programs:** learn input and output feature dictionaries and a restricted executable program between their activation values, replacing a nonlinear region of the teacher.
 
-The primary new model is the researcher's proposal, NOT a native-tied SAE:
+The shared infrastructure is the scientific contribution of this implementation task. It must make experiments comparable, reproducible, inspectable, and easy to extend. It must not force all three directions into one algorithm or one paper. Paper organization remains a later research decision.
 
-    actual native h -> shared encoder -> ReLU -> z
-                                            |-> learned S,q -> h_hat
-                                            |-> learned B,c -> y_hat_free
+**Shared teacher means one immutable teacher artifact per benchmark and teacher seed, reused by every method in that comparison.** DNF, digits, and transformer benchmarks naturally have different teachers. A method must never retrain its own favorable teacher.
 
-After training, evaluate `y_hat_native = W2 @ h_hat + b2` through the frozen
-native output layer. This native path is NOT a training loss, tied head,
-initialization target, or model-selection criterion for the joint model.
+This specification defines a new framework and small pilots. Its methodological choices, default budgets, and new dataset variants are proposed experimental design, not results already established by the repository or Nir's code. A scientifically negative result is a valid completed experiment.
 
-This is a new proposal-learning experiment, not a continuation of the v0.8
-feature-addition search. Do not launch or extend its width sweep. Preserve
-all historical results; do not modify a running unrelated experiment.
+### 0.1 Preserve historical work
 
-Research question: Does shared reconstruction-and-prediction learning give
-an informative sparse representation of the native hidden state, compared
-with reconstruction-only and prediction-only learning, and what native
-output computation do its reconstructed components support?
+The inspected root `SPEC.md` is a **v0.9 shared-hidden-code/two-independent-decoder study**, not the specification of this three-direction framework. Preserve it and the existing root prompt byte-for-byte before installing these documents. Archive under `docs/archive/<actual-source-commit>/`, recording SHA256 values. If already archived, verify identical bytes; never overwrite a different archive. If the checkout has advanced, archive the actual current documents and record that revision.
 
-Separate these claims:
-1. A code reconstructs the native state.
-2. Its independent head predicts the teacher's output.
-3. Its reconstruction preserves the native output through frozen W2.
-4. Individual components have understandable activation conditions,
-   representation roles, and downstream contributions.
+Use a new `src/framework/` namespace, new configs, new tests, and new run directories. Preserve the original V1/V2 APIs, checkpoints, protected input-key banks, previous reports, and running jobs. Do not weaken historical checkpoint or split checks to make the new benchmarks fit.
 
-Low errors in 1–3 do not prove 4. Nor is B approximately W2 S a discovery:
-for a fixed code and unconstrained minimum-norm least-squares heads, that
-relationship follows from the affine teacher suffix. Our head constraints
-and finite optimization need not produce exact equality.
+This new scope supersedes incompatible scientific restrictions in older pilot documents **for these new framework experiments only**. It does not reopen historical protected-final banks or authorize rerunning unrelated experiments. Current operational rules in `AGENTS.md` remain in force: Engaging Slurm, appropriate CPU/GPU allocations, persistent pool storage, unique result bundles, and the validated commit/push workflow.
 
-No hard accept/reject feature pruning is used. Keep all learned coordinates
-and report graded evidence, support, harmful terms, redundancy, and residuals.
-A component with reconstruction value but no output effect is not invalid.
+Some old runners inspect the literal text of root SPEC/prompt files. Preserving their source does not guarantee arbitrary historical replay. Record this in the migration note; do not silently remove their protocol checks. Supporting historical replay is an explicit adapter task, not a prerequisite for unrelated new benchmarks.
 
-## 1. Frozen setting and notation
+### 0.2 Work included in the first implementation
 
-### 1.1 Native teacher
+- Generic datasets, teachers, region adapters, feature extractors, method interfaces, result schemas, and CLI.
+- Working minimal implementations of all three directions, including exported inference paths.
+- CPU correctness tests, optional CUDA correctness tests, installation tests, and meaningful small integration tests.
+- Bounded DNF, digits8x8, and true transformer-MLP pilots, with GELU and SwiGLU covered structurally and in the staged pilot plan.
+- Common metrics, per-direction figures, editability controls, and browsable reports generated from actual saved results.
+- An optional verified adapter for the existing V2 teacher when its assets are available.
 
-Use the already approved width-256 teacher, including its mistakes:
+Not required for first delivery: custom Triton/CUDA kernels, an unbounded feature search, pretrained-LLM downloads, a distributed sweep engine, or paper-scale confirmation. Provide extension points without implementing speculative subsystems. Do not stop after scaffolding: complete the small executable vertical slices.
 
-    a in {0,1}^20
-    h = ReLU(W1 @ a + b1)       # h: 256
-    y = W2 @ h + b2             # y: 9 real-valued semantic scores
+## 1. Source audit and reuse map
 
-Two affine layers, one hidden ReLU, no output ReLU, sigmoid, or softmax.
-The training target is the actual continuous teacher output, NOT the ideal
-Boolean labels. Those labels are allowed only for explanatory annotations.
+### 1.1 Existing repository
 
-The displayed 20->256->9 model is the existing canonical export. If importing
-legacy weights, perform once:
+| Existing component | Reuse boundary |
+|---|---|
+| `src/models.py::OriginalMLP` | Two affine maps and one ReLU; useful building block, not an arbitrary deep MLP or transformer. |
+| `src/models.py::SparseTranscoder` | ReLU input encoder plus output decoder; use as a teacher-imitation baseline and optional D1 feature source through a narrow adapter. |
+| `src/runtime.py` | Reuse suitable device, seed, and atomic-write ideas. Its config validator is V1-specific; new configs need a separate validator. |
+| `src/data.py`, `src/evaluation.py` | V1 rule/embedding assumptions must remain local to a legacy adapter. |
+| `experiments/v2_pairwise_superposition/` | Historical frozen-teacher, canonical export, provenance, and analysis references. Do not import stateful `run.py` modules as framework libraries. |
+| `scripts/slurm/`, `scripts/init-results.sh`, `AGENTS.md` | Extend current scheduling and browsable-results conventions. |
+| Existing tests | Preserve behavior; add framework tests under `tests/framework/`. |
 
-    W1 = W1_old @ P; b1 = b1_old
-    W2 = Q.T @ W2_old; b2 = Q.T @ b2_old
+No reusable decision-tree training/export implementation was found in the inspected source or repository searches for `DecisionTree`, `sklearn.tree`, and decision-tree terms. The implementing agent must recheck its actual checkout; if an implementation exists in a newer branch, adapt it. Otherwise D1 trees are new work. The repository supplies important teacher/analysis infrastructure but is not already a complete D1 benchmark.
 
-This preserves native hidden states and nine semantic scores. It does not
-remove the original input bottleneck from the teacher's learning history or
-preserve discarded nonsemantic output coordinates. Keep P,Q in import
-provenance only, not the main diagrams.
+The current `pyproject.toml` explicitly packages only `src`. Update package discovery to include `src` and `src.*`, preserving existing imports. Add scikit-learn as a declared compatible dependency for trees and digits; do not rely on ambient packages. Record actual installed versions. Keep the approved ORCD Torch environment unless a concrete incompatibility requires a documented change.
 
-Historical checkpoint hint, to verify rather than guess:
+### 1.2 Nir's supplied code
 
-    /home/rana/mlp-feature-circuits/experiments/v2_pairwise_superposition/
-    checkpoints/capacity256-20261027/best.pt
+Preserve this file as reference material, never as an automatically imported framework module:
 
-Reported SHA256:
+```text
+references/nir/dnf_fi_astra_colab.py
+SHA256 a7abaa69109478669258d2f958730959c21a54ec8ba7bacdd18b2846a1070b0c
+12,874 lines; 756,925 bytes
+```
 
-    47a61c86e48e58f09bd1d2da167a5a3a904e8fdb5a39c171bf542b6994d49c70
+Useful reference functions include:
 
-Resolve source checkpoint, export, and dataset using provenance. A hash or
-shape conflict is a blocker to resolve, not permission to substitute a model.
-Teacher parameters stay frozen and in evaluation mode throughout.
+- `UntiedTopKSAE`, `train_matched_input_sae`, `matched_sae_codes`: dictionary and gate mechanics.
+- `run_c_sparsity_trial`: first-affine native-C learning with decoder nullspace projection, dense and pruned controls, and budget-matched refitting.
+- `exact_binary_input_sae`, `inverse_c_control`, `bipolar_sae_from_basis`: algebraic controls.
+- Boolean parsers, truth-table construction, and selected digits/split utilities after removal of global state.
+- `fit_difference_sae`, `fit_edit_rate_sae`: references for representation edits and storage costs, not complete input-to-output replacements.
 
-Input labels: a0,...,a19. Output labels, verify ordering:
+Port small pure components with attribution and numerical fixtures. Do not copy the monolith into package imports. Its CLI can start training on unrecognized arguments, including ordinary `--help`; its default runner can delete an existing output directory. Its global imports also affect process state. Do not execute its default entry point.
 
-    g0 AND(a0,a1)          g1 AND(a0,a2)
-    g2 AND(a3,a4)          g3 AND(a5,a6)
-    g4 AND(a7,a8)          g5 AND(a9,a10)
-    g6 XOR(a11,a12)        g7 a13 AND NOT a14
-    g8 OR(g0,g2,g3,g4,g5), excluding g1.
+The file dispatches to missing companion modules: `sae_bridge_study`, `sae_jsae_study`, `transformer_sae_study`, `transformer_c1_local_study`, and `cd_cost_study`. They were not present in the inspected repository tree. Record them as missing historical dependencies. Implement the specified D3 baseline independently; do not claim to reproduce those absent implementations or fabricate their historical results.
 
-### 1.2 New code, no reuse of old feature identities
+Its default teacher is `8→8→8→2` with two ReLUs and inputs scaled by 1.5. Its digits variants use scikit-learn's **8×8 digits**, not MNIST. An embedded small attention-plus-tanh token model exists, but it studies a final readout and is distinct from the missing transformer MLP studies. Much of the file measures conditional readout storage bits, not inference time.
 
-In raw native units:
+## 2. Mathematical and execution contract
 
-    z(h) = ReLU(E @ h + e)      # p = 512 features
-    h_hat = S @ z + q          # learned reconstruction head
-    y_hat_free = B @ z + c     # independently learned prediction head
+Use column-vector notation in documentation; batches are row-major tensors in code. Every artifact records shapes and the batch convention.
 
-Shapes:
+### 2.1 Teacher, region, prefix, and suffix
 
-    E: 512x256       e: 512
-    S: 256x512       q: 256
-    B: 9x512         c: 9
+Let the frozen full teacher be `F`. A selected region `M` has actual native input `u` and output `y = M(u)`. The unchanged prefix produces `u`; the unchanged suffix consumes the region output. A replacement implements `M_hat(u)`.
 
-Use new IDs such as `joint_s9101_l0.001:f173`. Never equate them with the
-old whole-network TC 173/910. The old TC, M,d, acceptance lists, S2 fits, and
-C2 matrices are not training targets, initialization sources, or filters.
+For a two-affine ReLU/GELU MLP region:
 
-`E` is not the old linear D2: the new encoder includes ReLU. `S` is a learned
-feature embedding, NOT an assumed inverse or pseudoinverse of E.
-For a fixed encoder gate pattern, a local affine readout can be written
-`G(h) E`, but it is input-dependent and is not a global D2 factorization.
+```text
+a = W_up u + b_up
+h = activation(a)
+y = W_down h + b_down
+```
 
-The native first-layer feature coordinates remain known: D1=I20 and C1=W1.
-A new feature's input dependence is explicitly:
+For SwiGLU:
 
-    z_m(a) = ReLU(sum_r E[m,r] ReLU(W1[r,:]a+b1[r]) + e[m]).
+```text
+g = W_gate u + b_gate
+v = W_up u + b_up
+h = SiLU(g) * v
+y = W_down h + b_down
+```
 
-The outer gate belongs to the analysis encoder, not to the teacher.
+Zero biases must be explicitly represented when an architecture omits them. `*` is elementwise multiplication. Capture the **post-gating h** when defining the hidden interface of SwiGLU.
 
-## 2. Models and bounded run matrix
+Local fidelity compares `M_hat(u)` with `M(u)` on identical native inputs. System fidelity replaces the region in the real teacher and evaluates its downstream behavior. Multiple replacements require an additional rollout evaluation because later inputs may shift.
 
-Train three families with the same encoder architecture, width, data, and
-optimization budget:
+Every comparison has a `target_id`: exact region, tensor site, output coordinates, token positions, preprocessing, and reduction. Never put class-only trees, full-vector surrogates, or differently projected outputs on the same fidelity frontier.
 
-| Family | Hidden reconstruction | Independent output head | Loss weights |
-|---|---|---|---|
-| SAE | S,q learned | absent | alpha=1, beta=0 |
-| TC_H | absent | B,c learned | alpha=0, beta=1 |
-| JOINT | S,q learned | B,c independently learned | alpha=0.5, beta=0.5 |
+### 2.2 Features are values computed by encoders
 
-For TC_H, hidden reconstruction and native-path metrics are N/A. Do not
-fit a post-hoc reverse head to fabricate these metrics. For SAE, free-head
-prediction metrics are N/A. Native-path evaluation is available via W2 S.
+Canonical dictionary convention:
 
-Primary sparse grid:
+```text
+z = E(u) = gate(W_enc @ (u - center) + b_enc)
+u_hat = P @ z + v
+W_enc: [n_features, d_in]
+P:     [d_in, n_features]
+center:[d_in]          v:[d_in]
+```
 
-    p = 512 only
-    seeds = [9101, 9102, 9103]
-    lambda = [1e-4, 1e-3, 1e-2]
+`P[:,j]` is a decoder atom/direction. `z[j]` is the activation value of that feature. The program consumes activation values, not decoder atoms. `P` is not assumed to be `E`'s inverse. Encoder centering and decoder bias are separate parameters.
 
-This is 27 training configurations. Add lambda=0 controls for seed 9101
-only, one per family: maximum 30 configurations. No extra loss-weight,
-width, architecture, target, or sparsity-algorithm sweep is authorized.
-Zero-penalty controls remain separate from sparse claims.
+Avoid ambiguous `D` in public APIs: Nir's file uses it for an encoder in one section and a decoder in another. Use `encoder_weight`, `decoder_weight`, `encoder_center`, `encoder_bias`, and `decoder_bias` in serialization.
 
-Also evaluate the untrained algebraic native-coordinate reference:
+Support identity, signed identity, train-fitted PCA, ReLU SAE, and ReLU-TopK SAE. Implement the simple controls and the SAE variants first; adapters may wrap existing transcoder encoders. Explicitly label feature sources requiring native hidden activations and include the prefix needed to compute them in inference costs.
 
-    z_id=h, S_id=I256, q_id=0, B_id=W2, c_id=b2.
+For trainable dictionary atoms, fix their scale using a declared unit-L2-column convention. Handle a projected zero column as an infeasible/dead atom with an explicit policy; never divide by zero or hide rescaling freedom. Do not silently apply incompatible normalization to independently learned prediction heads.
 
-It has zero reconstruction/output errors by construction. Measure its mean
-active native-neuron count. It is a boundary reference, not a learned feature
-discovery result, and its width is 256 rather than 512.
+TopK means: apply ReLU, select at most k positive scores, resolve equal scores by increasing feature ID, and leave other values zero. Zero scores do not count as active. Implement and test this policy consistently across training, reference inference, and export. Count sorting/selection cost. A zero-output feature can still compete for TopK slots; it cannot simply be omitted from score computation.
 
-All regimes learn from h. The old x->y TC is only historical context; its
-reported errors on other populations are not a head-to-head baseline here.
+### 2.3 Common loss units
 
-## 3. Data separation and locks
+For a vector target `t`, use mean squared error over examples and coordinates. Fit the normalization denominator only on FIT:
 
-Reuse exact v0.5 input-key partitions, not the old readout itself:
+```text
+V_t = mean_over_coordinates(var_over_FIT_examples(t))
+NMSE_fitvar(pred,t) = MSE(pred,t) / max(V_t, epsilon)
+```
+
+Report raw MSE, the denominator, and its source split. A constant target has undefined variance-normalized fidelity: report raw error and a `constant_target` flag; do not manufacture a favorable normalized number. Implement a documented numeric floor for optimization only.
+
+Activation sparsity is `mean_examples(sum_features(abs(z)))` when L1 is used, with mean active count reported separately. TopK variants use their fixed activity budget; do not compare nominal lambda values across incompatible reductions. Existing V1 and V2 losses use different reductions, so adapters must convert explicitly.
+
+Interpretability, editability, and runtime are independent outcomes. Low L1, few nonzeros, or few tree nodes alone is not a semantic interpretation or a speedup result.
+
+## 3. Architecture and interfaces
+
+Create a small typed Python implementation; dataclasses plus explicit validation are sufficient. Do not introduce a large service framework.
 
-    FIT: 11,200 original teacher-training inputs
-    SELECT: 2,800 disjoint inputs for checkpoint/lambda selection
+```text
+src/framework/
+  __init__.py, __main__.py, cli.py
+  config.py, registry.py, artifacts.py, provenance.py
+  datasets/           # Boolean, digits8x8, sequence task, legacy adapters
+  teachers/           # MLP, tiny transformer, region adapters, imports
+  features/           # controls, SAE fitting, normalization, serialization
+  methods/            # decision_tree, sparse_c, feature_program, baselines
+  programs/           # explicit executable operators and export
+  metrics/            # fidelity, cost, semantics, edits, timing
+  reporting/          # metric tables, figures, summaries, index publishing
+  execution/          # run DAG, resume, limits, scheduler integration
+configs/framework/
+tests/framework/
+scripts/slurm/framework.sbatch
+references/nir/
+docs/framework/
+```
 
-Load their recorded manifests. Do not reconstruct them from undocumented
-seeds or re-split opportunistically. If counts differ, reconcile provenance
-before training. Do not combine FIT and SELECT for a final refit.
+Folder subdivisions can be simplified; preserve clear boundaries and one public CLI. Extend rather than replace existing `src` modules.
 
-Use the existing v0.7 development banks:
+### 3.1 Required contracts
 
-    V: 21,437 rows, development interpretation/feature selection
-    A: 20,812 rows, subsequent input-disjoint reused audit
+| Contract | Required content and behavior |
+|---|---|
+| `DatasetBundle` | Stable example/group IDs; immutable FIT/SELECT/TEST and optional OOD manifests; labels separate from teacher targets; preprocessing fit on FIT only; fingerprints. |
+| `TeacherArtifact` | Architecture config, weights, checkpoint hash, teacher seed, training provenance, task metrics, eval/frozen state, tokenizer/generator identity where relevant. |
+| `RegionAdapter` | Named boundaries; `capture`, native `forward`, exported native affine parameters, activation kind, and context-managed replacement; preserve prefix, normalization, residual, suffix, masks, and shapes. |
+| `ActivationCache` | Paired inputs, internal states and outputs from one teacher pass; sample/token IDs; teacher/region/data/split/preprocessing/dtype hashes; chunked storage and validation. |
+| `FeatureArtifact` | Encoder/decoder config and tensors, feature IDs, normalization, fit seed/data identity, selected checkpoint, gate and tie policy, training cost. |
+| `MethodArtifact` | Method and family, parent feature IDs, program parameters, native/approximate map labels, inference boundary, model selection lock, export schema, diagnostics. |
+| `CompiledSurrogate` | `predict_region(u)` with no hidden teacher call; deterministic save/load; capability-declared CPU/CUDA backend; explicit operation/cost inventory. |
+| `RunRecord` | Frozen config and fingerprints, dependencies, status, failures, scientific outcome, seeds, commands/jobs/environment, metrics/artifact paths. |
 
-These are reported reference counts, not constants to force. Verify exact
-keys, checksums, exclusions, same-bank one-bit edges, complete four-corner
-contexts, and historical exposure tags. Both exclude FIT/SELECT and every
-protected-final key. Reuse available pairs (7,8), (11,12), (0,1) and nuisance
-flips a15,...,a19. No response-conditioned input sampling.
+Use content hashes for compatibility and stable semantic IDs for readability. A filename match is not compatibility. A teacher key includes dataset/training protocol, architecture, preprocessing and seed; feature keys also include site, loss, gate and training config.
 
-FIT trains parameters and all normalization statistics. SELECT chooses
-checkpoints and designated sparsity operating points. V selects case-study
-features, display panels, and locks descriptive interpretations. New A
-calculations occur only after all such choices are locked. Neither V nor A
-may update learned parameters, choose lambda/checkpoints, or trigger retries
-with scientifically different settings.
+The dependency DAG is: dataset/splits → teacher → paired cache → feature artifacts → method candidates → SELECT locks → TEST evaluation → reports. Shared parents are produced once and reused. Never train a teacher inside a method's fitting function.
 
-A has been examined in previous studies: label it `reused development audit`,
-not untouched confirmation or final generalization. Record teacher-training,
-old-TC-training, and prior-human-analysis exposure separately.
+Method fit APIs accept only FIT/SELECT views. TEST and OOD loaders are available only to evaluation/reporting after candidate selection is locked. Program export must not rely on cached teacher gates or target features at inference.
 
-Never load protected final activations, labels, predictions, or scores. Use
-only exclusion-key manifests as permitted. If required provenance or exact
-bank exclusion cannot be verified, run synthetic checks and report the
-specific learned-stage blocker. Do not invent a replacement population.
+### 3.2 Minimal CLI contract
 
-Cache native h and y once for permitted banks, retaining keys and model hash.
-Teacher targets are detached. Chunk memory use; do not create a
-N_examples x 512 x 256 tensor for every feature removal.
+The commands below are **new APIs to implement**, not claims that these commands work in the current repository:
 
-## 4. Training in normalized units; export exact raw maps
+```bash
+python -m src.framework --help
+python -m src.framework doctor --config configs/framework/pilot.yaml
+python -m src.framework plan --config configs/framework/pilot.yaml
+python -m src.framework run --config configs/framework/pilot.yaml --run-id RUN_ID
+python -m src.framework resume --run-dir RAW_RUN_DIR
+python -m src.framework evaluate --run-dir RAW_RUN_DIR
+python -m src.framework report --run-dir RAW_RUN_DIR
+```
 
-### 4.1 Fit-only global normalization
+`--help`, `doctor`, and `plan` must not train, submit jobs, load protected data, or require CUDA. `doctor` reports capabilities and missing assets without starting workloads. `plan` resolves the DAG and emits exact candidate counts, dependency reuse, seeds, budgets, expected outputs and unsupported combinations. Unknown options fail with usage; they never trigger a default experiment.
 
-Compute on FIT:
+`run` respects explicit device and resource settings. In Engaging it executes within an allocation; Slurm submission is handled by a documented wrapper. Resume validates hashes and restores optimizer, scheduler, all RNG states, sampler position, and counters. Resume interrupted work; do not reinterpret changed configs as continuation.
 
-    mu_h = mean(h)
-    mu_y = mean(y)
-    sigma_h^2 = mean(||h-mu_h||_2^2)
-    sigma_y^2 = mean(||y-mu_y||_2^2)
-    u = (h-mu_h)/sigma_h
-    v = (y-mu_y)/sigma_y
+### 3.3 Config shape
 
-Use one scalar scale per space, not per-neuron whitening. Both variances
-must exceed 1e-12. Verify `mu_y=W2 mu_h+b2` within numerical tolerance.
-This makes a mean predictor's normalized reconstruction loss approximately
-one on FIT. Do not recompute scales on SELECT/V/A.
+Implement and document a versioned schema with this high-level structure. This is a schema sketch; the resolved YAML must contain all actual defaults and child configurations before training, rather than leaving scientific choices implicit:
 
-Train normalized parameters:
+```yaml
+schema_version: 1
+experiment_id: shared_teacher_pilot_v1
+profile: pilot
+benchmarks:
+  - dnf8_nir_style_v1
+  - digits8x8_mlp_v1
+  - tiny_transformer_lookup_gelu_v1
+  - tiny_transformer_lookup_swiglu_v1
+directions: [decision_tree, sparse_c, feature_program]
+seeds: {teacher: 43, split: 1043, feature: 2043, program: 3043}
+execution:
+  learned_device: cuda
+  reference_device: cpu
+  max_concurrent_gpu_jobs: 1
+  max_gpu_seconds: 7200
+  max_cpu_worker_seconds: 14400
+  allow_replication_submission: false
+selection:
+  split: SELECT
+  objective: region_nmse_fitvar
+  report_all_validation_candidates: true
+  test_access_requires_lock: true
+methods:
+  decision_tree: {depths: [2, 4, 8], min_samples_leaf: 4}
+  sparse_c: {up_densities: [0.90, 0.75], down_densities: [0.75]}
+  feature_program: {family: native_bank, max_selected_units: 64}
+reporting: {png_dpi: 300, pdf: true, include_failed_candidates: true}
+```
 
-    z = ReLU(E0 @ u + e0)
-    u_hat = S0 @ z + q0
-    v_hat_free = B0 @ z + c0
+Resolve dataset/teacher/cache/feature/method/edit configs into explicit files, with schema validation rejecting unknown keys and contradictory targets. Include cache row limits, widths, loss weights, optimizer settings, rank tolerances, search caps and backend settings in the lock. CLI overrides must appear in the resolved config and fingerprint.
 
-Export:
+## 4. Benchmarks and shared teachers
 
-    E = E0/sigma_h
-    e = e0 - E0 @ mu_h/sigma_h
-    S = sigma_h*S0; q = mu_h + sigma_h*q0
-    B = sigma_y*B0; c = mu_y + sigma_y*c0
+### 4.1 Required benchmark registry
 
-Missing heads are absent, not populated with a fitted replacement. Test
-normalized/raw forward equality and serialization round-trips.
+| ID | Teacher and data | Main replacement region |
+|---|---|---|
+| `dnf8_nir_style_v1` | Eight bits scaled by 1.5; fixed three-clause DNF below; new or verified imported `8→8→8→2` ReLU teacher. | First two affine maps plus first ReLU: `8→8→8`; remaining ReLU and final `8→2` map are unchanged suffix. Also support D1 whole-teacher mode separately. |
+| `digits8x8_mlp_v1` | `sklearn.datasets.load_digits`; 64 inputs scaled by fixed `/16`; proposed new `64→96→32→10` ReLU teacher. | First two affine maps plus first ReLU: `64→96→32`; remaining ReLU and classifier are suffix. |
+| `tiny_transformer_lookup_gelu_v1` | Proposed causal lookup task; one pre-norm attention block, d_model=32, 4 heads, d_ff=128, context=12, vocab=32; GELU MLP. | Actual post-attention, normalized-input `32→128→32` MLP update, before residual addition. |
+| `tiny_transformer_lookup_swiglu_v1` | Same task and dimensions; separate frozen teacher with SiLU gate, up branch, product, and down projection. | Same MLP boundary; capture both branches and post-product hidden state. |
+| `legacy_v2_canonical` | Optional verified import of existing approved teacher and locked data. | Explicit canonical `20→256→9` region/export; separate from original `12→256→12` outputs. |
 
-### 4.2 Objective and independent scale constraints
+Additional optional configs: CNF and parity/multiplexer controls, wider DNF `8→32→16→2`, Nir-style tanh digits imports, and a pinned pretrained transformer adapter. They are extensions, not extra default pilot runs. Do not call digits8x8 MNIST. Do not silently replace an unavailable historical checkpoint with a freshly trained teacher of similar shape.
 
-For batch averages, sum errors over the coordinates of each normalized
-space and sum latent activations; do not divide L1 by width:
+### 4.2 DNF definition and finite-domain distinction
 
-    L_h = mean_examples sum_256 (u_hat-u)^2
-    L_y = mean_examples sum_9   (v_hat_free-v)^2
-    L_1 = mean_examples sum_512 z_m
-    L = alpha*L_h + beta*L_y + lambda*L_1
+Use the attachment's variable convention, documented explicitly:
 
-Unavailable loss terms are omitted. No label loss, latent-semantic label,
-B-W2S penalty, native-path output loss, hidden intervention loss, or reuse of
-old D2 targets is permitted in training.
+```text
+(x7 AND x2) OR (x5 AND x6) OR (x1 AND x4)
+The attachment uses x0,...,x7: xi corresponds to zero-based column i.
+Clause column IDs: [[7,2],[5,6],[1,4]]; unused inputs: x0 and x3.
+```
 
-Prevent the shrinking-z/enlarging-decoder escape independently for each
-present normalized decoder:
+Add a parity fixture against `dnf_y` over the full cube. Store human names and zero-based column IDs explicitly.
 
-    ||S0[:,m]||_2 <= 1
-    ||B0[:,m]||_2 <= 1
+Enumerate all 256 assignments. For the new pilot, create a deterministic stratified **128 FIT / 64 SELECT / 64 TEST** partition for dictionary/program fitting. Labels may stratify the split but must not enter unsupervised representation/program discovery. Save exact keys.
 
-Initialize each present column at unit norm. After every optimizer update,
-project columns with norm>1 onto their unit balls. Leave shorter columns
-unchanged. Do not rescale encoder rows to undo this projection. Zero columns
-remain zero; no feature resampling. These are norm caps on independently
-learned directions, NOT B=W2S, NOT tied encoder/decoder weights, and NOT a
-combined decoder-norm constraint.
+Teacher training may reproduce the original full-cube protocol, with full-domain training/early-stop exposure explicitly recorded. This does not invalidate a held-out student-input evaluation, but it is not teacher generalization to unseen Boolean assignments. Report three separate quantities: teacher-vs-task accuracy, surrogate-vs-teacher agreement, and surrogate-vs-task accuracy. Never require 100% teacher accuracy implicitly.
 
-Use the same per-head cap for that head in its single-objective baseline.
-Report norms and saturation frequency. The joint latent gauge is constrained
-by both heads; identical lambda does NOT guarantee identical sparsity across
-families. Compare measured sparsity and frontiers, not lambda alone.
+After locking all choices, an additional 256-input exhaustive audit may establish decision agreement on that finite cube. Label it separately from held-out evaluation and from floating-point vector equality. Do not use exhaustive TEST-inclusive scores to choose a fallback or retry.
 
-### 4.3 Initialization, optimizer, checkpoints
+### 4.3 Digits separation
 
-For seed s:
-- Generate E0 rows from standard Gaussian and normalize each to unit norm.
-- e0=0; q0=0; c0=0 in normalized units.
-- Independently generate Gaussian S0/B0 columns and normalize each.
-- Use independent RNG substreams for E0,S0,B0 so missing heads do not shift
-  the draws. For a given seed, a head shared between model families starts
-  from identical parameters. Every lambda starts from the same initialized
-  weights; do not warm-start from another lambda.
-- Shuffle seed is s+1000; pair minibatch ordering across families/lambdas.
-- Do not initialize B from W2S or S from old readouts/dictionaries.
+Group exact duplicate images by their raw pixel hash, then make an approximately stratified 60/20/20 split of groups with a recorded split seed. Report actual sizes and class counts if grouping changes exact proportions. Preserve both group IDs and original row IDs. Train the teacher only on FIT, use SELECT for checkpoint selection, and never select it with TEST scores. Main surrogate training also uses FIT and SELECT, with the distinction recorded.
 
-Adam: lr 1e-3 to 1e-5 cosine over maximum 2,000 epochs; betas (0.9,0.999),
-eps 1e-8, weight_decay=0; batch size 256; no dropout or mixed precision.
-Evaluate SELECT once per epoch. Select the checkpoint with minimum complete
-family training objective evaluated on SELECT, including L1 and its fixed
-lambda. Early-stop after 200 epochs without at least 1e-7 improvement;
-keep the earlier epoch on a tie. Save initial/best/last checkpoints and all
-component losses. No refit after selection.
+Use fixed `/16` scaling in the new benchmark to avoid hidden preprocessing fits. If adapting an older StandardScaler-based model, import its saved FIT statistics and retain that variant's ID. Keep augmented versions of an image in its source split. Shift/contrast OOD tests are separate from clean TEST; do not assume arbitrary transforms preserve labels. Semantic alignment here is a proxy or annotation, not known causal feature truth.
 
-Use float32 CUDA training; retain actual checkpoint weights. Use float64
-for accounting, analytic removal identities, and numerical tests. Disable
-TF32 for reproduction checks. Determinism limitations must be documented;
-do not silently turn off failed tests. If a numerical failure occurs, fix
-implementation and rerun the same configuration with logs preserved, not a
-new scientific hyperparameter configuration.
+### 4.4 True transformer pilot task
 
-The budget is a ceiling, not a promise of convergence. Report late-improving
-runs, dead latents, NaNs, capped epochs, and collapsed codes. No automatic
-rescue epochs or expanded lambda grid.
+Use a fully specified generated indexed-value lookup task, avoiding downloads for the first pilot:
 
-### 4.4 Check that this really is joint learning
+- Query indices are token IDs 0–7; values 8–23; BOS=24, SEP=25, QUERY=26; IDs 27–31 reserved.
+- Sample eight values independently and a query index q uniformly from 0–7. Form the 12-token sequence `[BOS,v0,v1,v2,v3,v4,v5,v6,v7,SEP,QUERY,q]`.
+- Predict v_q from the final query-bearing token q. Use cross-entropy at that position; report query accuracy and query NLL. This is not natural-language perplexity. Placing q at the prediction position makes indexed lookup a direct attention task; arbitrary key/value associative lookup can be a later two-block benchmark.
+- Use learned token/position embeddings, real causal multi-head attention, pre-norm residual connections, final normalization, and a vocabulary head. Dropout defaults to zero in the controlled pilot.
+- Generate and deduplicate 12,000 FIT, 2,000 SELECT and 2,000 TEST sequences using separate seed streams. All token activations from one sequence stay in its split. Cap paired-cache token rows per split in the config and record the sampling policy.
+- The sequence key is the full token sequence, not a row number. Deduplicate across all splits using one shared seen-key registry. Store generator version/config, exact split manifests and hashes. An optional query/composition OOD bank must have its own frozen definition.
 
-Unit-test separate gradient paths BEFORE decoder projection:
+This is a newly proposed task, not a claimed reproduction of Nir's unavailable transformer scripts. Its purpose is to exercise real attention, normalization, residuals, gating and token-batched MLP replacement. Report teacher quality even if it learns imperfectly; do not silently select only successful teachers. Include a FIT-fitted value-frequency baseline and a context-removed/query-only evaluation. Predeclare SELECT query accuracy of 80% as an engineering usefulness flag for this pilot, not a statistical guarantee: below it, retain the teacher and results but label them structural-framework evidence, not compression of a demonstrated competent task solution. Do not rescue a weak teacher by inspecting TEST or extending its budget.
 
-    grad(L_h, E0) can be nonzero; grad(L_h, S0) can be nonzero
-    grad(L_h, B0)=0/None
-    grad(L_y, E0) can be nonzero; grad(L_y, B0) can be nonzero
-    grad(L_y, S0)=0/None
+### 4.5 Legacy adapter
 
-Teacher gradients remain absent. Both losses update the SAME E0/e0 object.
-No second hidden encoder, stop-gradient between one head and z, or bypass
-from h directly to an output head is permitted.
+The existing historical checkpoint is documented as `12→256→12`, teacher seed 3105, SHA256:
 
-As a diagnostic only, record norms and cosine of the two fidelity gradients
-on E0 for 8 fixed FIT minibatches at initialization, epoch 100 if reached,
-and the selected checkpoint. Do not rebalance losses from these measurements.
+```text
+47a61c86e48e58f09bd1d2da167a5a3a904e8fdb5a39c171bf542b6994d49c70
+```
 
-## 5. Whole-code evaluation and fair comparisons
+The canonical export folds input embedding `P_legacy` and output projection `Q_legacy`:
 
-### 5.1 Every run, every available path
+```text
+W_up_canonical = W_up_legacy @ P_legacy
+W_down_canonical = Q_legacy.T @ W_down_legacy
+b_down_canonical = Q_legacy.T @ b_down_legacy
+```
 
-Measure on FIT, SELECT, V, and (after locks) A:
+Verify actual shapes, biases, checkpoint hash, input-key manifests, and hidden/projected-output equality. The export preserves the nine projected semantic scores, not all twelve original output coordinates. Missing assets block this adapter only. Never open historical protected-final activations or labels merely to populate a new report; honor recorded exclusions and prior-exposure labels.
 
-    hidden:       h_hat versus h
-    free output:  B z+c versus y
-    native output: W2 h_hat+b2 versus y
+## 5. D1 — features that yield simple decision trees
 
-For each, report raw MSE, relative RMSE `||error||_F/||target||_F`, and
-FIT-variance-normalized MSE. For outputs, also report each of nine score
-coordinates. Undefined normalizers are N/A, not zero. Optional Boolean
-agreement uses the old threshold 0.5 but never selects models or features.
+### 5.1 Main executable method
 
-Sparsity: strict L0 using z>0, meaningful L0 using z_m>tau_m, and mean L1.
-Define tau_m=max(1e-8,1e-3*RMS_FIT(z_m)) after checkpoint selection. Report
-dead-on-FIT latents, inactive-on-A latents, active supports, and distributions
-of decoder-column norms. Retain negative h_hat and y predictions unchanged.
+For a declared target region, fit:
 
-Report mean-baseline errors and the native-coordinate reference. Do not
-claim speedup from low L0: executing the full teacher to get h plus a coder
-is not an inference replacement.
+```text
+M_hat(u) = T(E(u))
+```
 
-### 5.2 Operating points are selected without looking at A
+Use a multi-output CART regression tree for the common full-vector target. Fit on detached teacher vectors, not ideal task labels. Implement a separate classification-tree mode for teacher decisions; its endpoint and metrics must be visibly different.
 
-Show all sparse-grid results and all three seeds. Never retain only the best
-seed. Zero-lambda controls are marked separately.
+Initial feature sources:
 
-For each family and seed, designate a primary representative by the positive
-lambda with SELECT mean strict L0 closest to 128 in absolute log ratio:
+1. Raw/native region input, with identity extraction.
+2. An input SAE trained on FIT region inputs.
+3. An input-to-region-output transcoder encoder trained only on FIT teacher targets.
 
-    abs(log(max(L0,1e-12)/128))
+PCA, the D2-learned dictionary, and native hidden activations are useful subsequent controls. Native-hidden features are privileged/expensive unless the upstream computation is actually replaced. Charge their full dependency cost.
 
-Tie-break by lower SELECT objective, then smaller lambda. Report the actual
-L0; do not label the comparison matched unless each model being compared
-falls within 25% of the target. Repeat a numeric, secondary table for target
-64 using the same rule. No additional training if the grid lacks overlap.
-No interpolation of learned matrices or feature identities between runs.
+For the first pilot use tree depth budgets `[2,4,8]`, fixed `min_samples_leaf=4` (use 1 only for tiny correctness fixtures), and deterministic random states. Save every candidate; SELECT chooses operating points, not TEST. Add pruning or learned tree-aware feature objectives later behind explicit config IDs. The first implementation must answer how feature choice changes tree complexity; it need not invent an end-to-end differentiable tree learner.
 
-For JOINT vs SAE, examine hidden and native-output errors at comparable
-measured sparsity; inspect the full fidelity/sparsity frontier. A valid
-tradeoff claim must disclose differences in both errors, not choose a point
-only by output error. For JOINT vs TC_H, compare free-output fidelity and
-sparsity; the TC_H hidden/native-path cells remain N/A. Do not assert TC_H
-lost native-state information without a separate measurement.
+### 5.2 Export and measurements
 
-With three seeds, report all points plus mean and range, not unwarranted
-significance or an IID confidence interval over correlated input contexts.
+Export feature IDs, thresholds, child indices, leaf output vectors, node/leaf counts, and feature preprocessing. A reference interpreter must reproduce sklearn predictions including threshold equality semantics and dtype conversion. Report any float32 boundary differences; do not silently evaluate one tree and time another.
 
-## 6. Derive the native map after freezing the coder
+Measure full-vector fidelity, task agreement, maximum depth, number of nodes/leaves, unique features used, distribution of nodes visited, encoder cost, interpreter latency, and complete replacement latency. A small tree after an expensive encoder may be interpretable without being fast.
 
-For every selected checkpoint that has S:
+Whole-teacher D1 is a supported second target mode on DNF/digits. Region-level D1 is equally valid and is the matched comparison for the common MLP-region pilots. These modes must have separate `target_id` values.
 
-    C2_native = W2 @ S                 # 9 x 512
-    gamma_native = W2 @ q + b2         # 9
-    r_h = h - (S @ z + q)
-    y_hat_native = C2_native @ z + gamma_native
+## 6. D2 — dictionaries that simplify native affine computation
 
-Exact accounting:
+### 6.1 Core invariant
 
-    y = C2_native @ z + gamma_native + W2 @ r_h
+For a native affine operator `a = W u + b` and dictionary `u_hat = P E(u) + v`:
 
-For JOINT, also retain:
+```text
+C_native = W @ P
+beta_native = b + W @ v
+a_hat = C_native @ E(u) + beta_native
+```
 
-    y_hat_free - y_hat_native
-      = (B-C2_native) @ z + (c-gamma_native)
+The exact identity is `W @ u_hat + b == a_hat` up to numerical precision. Equality to `W @ u + b` additionally requires adequate reconstruction or task-relevant fidelity. Never claim the representation approximation itself is an exact factorization of the teacher.
 
-Both identities are tests, not discoveries. Do not fit C2_native, use an
-inverse, use old M,d, refit S after training, or optimize B to resemble C2.
-No assumption that S E = I, E S = I, or W2 = C2 E is valid here.
+Retain the original activation and suffix. For a first-affine replacement, execute `activation(a_hat)` and the true unchanged downstream operations. Support arbitrary named affine sites through adapters. Evaluate one-at-a-time substitutions before simultaneous layer substitutions.
 
-Matrix similarity B vs C2 and output-path agreement are consistency
-measurements, not proof of native feature recovery. Redundant coordinates
-can allow different columns to make the same aggregate prediction.
+A baseline learning `W ≈ C @ D` with an independently fitted linear analysis map is a different method family. Likewise a free fitted readout `C_free` is not `C_native`. Label them explicitly if implemented.
 
-For a displayed feature m, show separately:
-- Encoder row E[m,:] and e[m]: how the new encoder computes its activation.
-- Reconstruction column S[:,m]: where its decoded contribution goes in h.
-- Prediction column B[:,m]: its independently learned output write.
-- Native column C2_native[:,m]: actual W2 applied to its reconstruction
-  direction.
+### 6.2 Required baseline ladder
 
-E and S directions are not interchangeable. Gate changes in the new
-encoder are not new native gates.
+1. Original dense native operator/region.
+2. Ordinary reconstruction SAE with induced dense C.
+3. Dense output-aware SAE with induced C, trained with reconstruction plus native preactivation/region fidelity.
+4. Pruned frozen-C control with the same retained coefficient budget; mark `is_induced_readout=false` after independent pruning.
+5. Exact constrained native-C dictionary with matched dense-refit training budget.
 
-## 7. Individual contribution tests: frozen code, fixed heads
+Add a random-mask control and soft `L1(C_native)` variant after the minimal ladder works. Random/pruned methods are valid controls, not substitutes for the exact method.
 
-Run full numerical per-feature summaries for all latent IDs of the primary
-representatives (target 128, all seeds). TC_H has only free-output tests;
-SAE has hidden/native-path tests; JOINT has all three. Do not delete features
-from the final model based on these results.
+A representative differentiable objective is:
 
-### 7.1 Leave one CODE component out, without re-encoding
+```text
+L = L_reconstruction + alpha * L_native_preactivation
+    + beta * L_region_output + lambda_z * R_activation
+    + lambda_C * mean(abs(W @ P))
+```
 
-For each example, compute z ONCE. Define:
+Use the common reductions, fixed teacher weights and decoder norm convention. Record all coefficients. The L1 variant encourages small coefficients; it does not by itself create exact structural zeros. A deployment threshold or quantization rule is a separate, SELECT-locked approximation.
 
-    z_minus_m = z - z_m * unit_m
-    v_h,m = S[:,m] * z_m
-    v_free,m = B[:,m] * z_m
-    v_native,m = C2_native[:,m] * z_m
+### 6.3 Exact-zero implementation
 
-    h_hat_minus_m = h_hat - v_h,m
-    y_free_minus_m = y_hat_free - v_free,m
-    y_native_minus_m = y_hat_native - v_native,m
+Port the principle in `run_c_sparsity_trial`, not its hard-coded three-layer NumPy tail. Use Torch autograd for generic region fidelity and a tested small linear-algebra helper for constraints.
 
-Never re-encode an edited state, refit a head, clip h_hat_minus_m to ReLU,
-or modify the teacher. This is removal from a reconstruction/explanation.
+For atom j and rows S_j required to be zero, constrain:
 
-Define signed marginal loss changes, each relative to its OWN full-code
-baseline, not another path:
+```text
+W[S_j, :] @ P[:, j] = 0
+P[:, j] lies in nullspace(W[S_j, :])
+```
 
-    Delta_h(m) = [E||h-h_hat_minus_m||^2 - E||h-h_hat||^2]/sigma_h^2
-    Delta_free(m) = [E||y-y_free_minus_m||^2 - E||y-y_hat_free||^2]/sigma_y^2
-    Delta_native(m) = [E||y-y_native_minus_m||^2 - E||y-y_hat_native||^2]/sigma_y^2
+Parameterize/project the decoder into that nullspace and normalize nonzero atoms. Compute rank with a saved scale-aware tolerance; audit residuals against that tolerance. Verify both the mathematical induced map and the executed masked map if tiny floating-point residuals are set to literal zero for storage/execution.
 
-Positive: removing the component worsens that loss in this fixed model.
-Negative: removal improves it. Zero need not mean a meaningless feature;
-redundancy, cancellation, task irrelevance, or low support can matter.
+Select masks on FIT/SELECT only. The minimal search may greedily propose the smallest normalized induced coefficients with deterministic ties and feasibility checks, then refit. Label this as a new simple search; do not claim it implements Nir's Gauss–Newton ranking unless it actually does. Preserve an optional later port of that ranking.
 
-Compute efficiently and verify with explicit ablations on small cases:
+For each target density, branch from the same frozen output-aware dense warm checkpoint. Its matched dense-refit control branches from that same checkpoint and receives the same realized extra updates/minibatch sequence. Different requested densities do not inherit fitted weights from each other in the pilot. The frozen-pruning control uses the warm checkpoint and no refit. Store requested and achieved density. If the constraint eliminates an atom's entire nullspace, reject that mask proposal; if the requested budget cannot be reached, record `infeasible_geometry` and the feasible frontier. Do not create zero decoder atoms or silently relax an exact-zero claim.
 
-    ||r+v_m||^2-||r||^2 = 2 r.T v_m + ||v_m||^2
+For generic full-spark tall W with shape `m×d`, a nonzero atom can be orthogonal to at most `d-1` rows, so its C column has at least `m-d+1` nonzeros. This is a conditional geometry diagnostic, not an assertion about every trained W. Check actual ranks. For example, 128×32 expansion may permit no more than 31 exact zeros per atom; a 75%-density target may already be infeasible.
 
-Report global and active-only changes, plus per-output changes. Keep support
-counts. Mark a per-feature active-case summary `limited_support` below 32
-active examples in that bank and `unassessed_active` at zero; keep its numeric
-aggregate contributions visible. These flags never remove its coordinate.
-Use the fixed FIT-derived tau_m for meaningful activity. Cosines/relative
-ratios with a zero denominator are undefined, not successful agreement.
-Loss-change contributions are not additive across simultaneous removals.
+For SwiGLU, the same input decoder P induces both `C_gate = W_gate P` and `C_up = W_up P`. Stack the constrained rows of both matrices when computing nullspaces. Requested up-site density applies to the vertically stacked gate/up C matrix; also save both branch densities. Keep SiLU, multiplication and W_down explicit. Never treat the whole gated block as a single affine map.
 
-### 7.2 Representation magnitude and head-role agreement
+### 6.4 Generalization and cost
 
-Report scale-aware descriptive magnitudes:
+Implement both up-projection and down-projection site selection, with one-at-a-time pilots. In the down case the SAE consumes actual post-activation/post-product h; upstream native work remains in the cost. A simultaneous multi-site mode is an extension with rollout tests, not a sum of isolated local gains.
 
-    A_m = RMS(z_m)*||S[:,m]||/sigma_h
-    N_m = RMS(z_m)*||C2_native[:,m]||/sigma_y
-    T_m = RMS(z_m)*||B[:,m]||/sigma_y
-    G_m = RMS(z_m)*||B[:,m]-C2_native[:,m]||/sigma_y
+Save `C_native`, `C_executed`, masks, biases, retained weights, residual norms, rank/nullspace diagnostics, reconstruction fidelity and region fidelity. Count encoder operations and TopK before claiming savings. Include an inverse/teacher-coordinate control demonstrating that sparse C can move work into E.
 
-Use A-bank RMS only for audit measurements, never to choose features.
-Also report cosine of B and C2 columns when both are nonzero, and aggregate
-head-gap error including offsets. G_m can be nonzero even when the aggregate
-head gap is zero because contributions cancel. Do not add G_m values and
-call the sum aggregate error.
+## 7. D3 — programs between feature activations
 
-Do not assign binary `good feature` labels from these four numbers. Keep
-representation usefulness, free-head usefulness, native-path usefulness,
-role agreement, and support in separate columns. Features only relevant to
-reconstruction are legitimate observations, not automatically rejected.
+### 7.1 Primary hidden-interface formulation
 
-### 7.3 Native anchored response is an algebraic diagnostic here
+For the selected two-affine region, obtain paired native samples `(u,h,y)` from the same teacher pass. Fit two dictionaries using FIT only:
 
-For a hypothetical raw-hidden edit `h - S[:,m] z_m`, the suffix obeys:
+```text
+z_in  = E_in(u)       u_hat = P_in z_in + v_in
+z_h   = E_h(h)        h_hat = P_h z_h + v_h
+```
 
-    F(h)-F(h-S[:,m]z_m) = W2 S[:,m] z_m.
+Freeze the dictionaries in the first implementation. Fit a restricted program:
 
-Verify on small tensors. Do not claim an independent causal validation from
-this equality. The suffix is affine; edited states may be off the native
-post-ReLU manifold, and feature coordinates need not be independently
-manipulable. No large native intervention campaign is authorized.
+```text
+z_h_hat = G(z_in)
+y_hat   = C_out z_h_hat + beta_out
+C_out   = W_down @ P_h
+beta_out= b_down + W_down @ v_h
+```
 
-### 7.4 Natural input contexts and complete accounting
+**Training targets are `E_h(h)` on actual teacher hidden states.** Using `E_h(activation(W_up(P_in z_in + v_in)+b_up))` as the target changes the problem to a reconstructed-input teacher; that is a separate diagnostic/ablation.
 
-For the existing complete four-corner contexts and nuisance flips in V/A,
-run the full native first layer and coder separately at EACH actual input.
-This differs from latent removal, which freezes the original z.
+Inference executes only `E_in → G → C_out`. It must not call the original teacher region, obtain its hidden answers, run E_h on true h, read teacher-derived gate masks, or read cached test activations. Explicit serialized program nodes derived from native weights are allowed and fully charged; the native-guided bank below depends on them. Test isolation by making the original teacher region and target encoder raise an exception during compiled inference, while the exported program remains usable.
 
-For each historical focal pair and selected case feature, report all four
-values of z_m, encoder preactivation, output scores, and signed decoder
-contributions. With corner order 00,01,10,11 compute:
+The output dictionary defines feature identities and their readout; its encoder is needed to produce training/evaluation targets, not in deployment. This is the concrete meaning of obtaining input/output features from two SAEs.
 
-    baseline = z00
-    first = z10-z00
-    second = z01-z00
-    joint = z11-z10-z01+z00
+### 7.2 Alternative output interface
 
-Keep baseline and singles, not only joint coefficients. Verify across every
-context and output:
+Also support an explicit `output_interface=region_output`:
 
-    Delta_ik y_j
-      = sum_m C2_native[j,m] Delta_ik z_m
-        + W2[j,:] Delta_ik r_h.
+```text
+z_y = E_y(y)
+z_y_hat = G(E_in(u))
+y_hat = P_y z_y_hat + v_y
+```
 
-Likewise account for ordinary output values using gamma_native and for
-finite single-bit changes. Sum other features exactly. A small displayed
-subset is never silently substituted for the full model.
+It reconstructs different target features and does not use `W_down P_h`. Keep these variants separate. Implement hidden-interface first; add the output-interface adapter once serialization and metrics work. Never describe both with an ambiguous `D2 C1 D1` expression without specifying nonlinear gates and which matrices are encoders/decoders.
 
-Native nuisance invariance is not assumed: the imperfect teacher can change
-when task-distractor bits change. Compare to its actual changes.
+### 7.3 Minimal learnable G and program language
 
-## 8. Case-study selection without historical feature labels
+Deliver these real baselines:
 
-Lock the primary representatives using SELECT. Use V only to choose two
-main JOINT case studies from seed 9101, target-128 representative:
+1. Linear bridge: `G(z)=target_gate(A z+a)`.
+2. A restricted bridge using a shared bank of native-C-guided nonlinear units and a fitted output combiner.
+3. A dense small neural bridge as a capacity diagnostic, clearly separated from a simple-program claim.
+4. An all-native-bank composed-path control and an exact native program on identity/signed-identity features as compiler controls, not learned discovery.
 
-    output g4 with pair (a7,a8)
-    output g6 with pair (a11,a12)
+For the main nonlinear family use:
 
-Among features with >=32 active V examples and >=16 responsive complete
-contexts for that pair (|Delta_ik z|>tau_m), rank by:
+```text
+q(z) = A z + B Psi(z) + a
+G(z) = target_gate(q(z))
+```
 
-    mean_V_contexts |C2_native[j,m] * Delta_ik z_m|.
-
-Select the highest-scoring feature per case with feature-ID tie-breaks.
-This is deliberately contribution-based case selection, NOT proof of a
-semantic name. Export the top-five shortlist and its signed cancellation,
-and keep the selected case even if its head gap or interpretation is poor.
-If support is inadequate, report no supported case; do not lower criteria.
-The same feature may occur in both cases; that fact must remain visible.
-
-For each selected feature:
-1. Fit a descriptive activation template on V corners, not on audit data:
-   z_m = a_template + b_template * t(pair), with b_template>=0 and a free
-   intercept. Test the full list below; select minimum V MSE, then list
-   order. This does not change the coder or its maps.
-
-       a_i, a_k, AND, OR, XOR, a_i AND NOT a_k,
-       a_k AND NOT a_i, NOR, NOT a_i, NOT a_k
-
-   Also report a constant-template baseline. Retain signed C2/B weights
-   separately from activation-template polarity.
-2. Describe this as a template fit, not a discovered truth label. On A report
-   normalized error (MSE divided by FIT variance of z_m, if >1e-12),
-   variation across backgrounds, gate-pattern frequencies,
-   near-threshold counts, and failures. If the best template is poor, say so.
-3. Choose the first lexicographic complete A background by input keys BEFORE
-   looking at activations. No search for a more dramatic or active example.
-   Report inactive cases as such. Use all available contexts for statistics.
-4. Show actual native h, learned encoder preactivation and gate, z_m,
-   decoded native direction, B/C2 output writes, other-feature contributions,
-   reconstruction residual contribution, offsets, and native output.
-
-For compact native-neuron tables, choose at most six neurons with largest
-`|E[m,r]| std_FIT(h_r)` for encoder-preactivation accounting and a separate
-six with largest `|S[r,m]| RMS_FIT(z_m)` for reconstruction accounting.
-No alignment or one-to-one neuron match is assumed. Show explicit remainder
-for all undisplayed neurons. Retain full tables numerically.
-
-Repeat numerical context and role summaries for the other two seeds and
-all families where their respective paths exist. The two main worked cases
-are illustrations, not the basis for seed-robust claims.
-
-## 9. Tests that must pass before learned conclusions
-
-Implement and run tests for:
-
-1. Canonical teacher export equality, frozen parameters, detached targets.
-2. Exact normalization/raw export identities and checkpoint reload.
-3. Shared-encoder gradient routes, independent decoder parameters,
-   no training loss or gradient through the native-output evaluation path.
-4. Independent decoder unit-ball projections, including zero columns, and
-   no latent shrink/decoder growth escape under the caps.
-5. Native identity reference, C2=W2S, bias, and exact residual accounting.
-6. Analytic one-feature removal versus explicit forward calculation for
-   hidden, free, and native output losses, including negative loss changes.
-7. Anchored linear-native response identity and full four-corner accounting.
-8. A representation-only control: h=(u,v), y=u, identity dictionary.
-   Removing v damages reconstruction but does not damage the output.
-   The report must not label v nonexistent.
-9. A cancellation control: h=a, z=(a,a), S=(1/2,1/2), B=(2,-1), W2=1.
-   Reconstruction and both aggregate outputs are exact, while B != W2S.
-   Individual role-gap metrics must reveal the mismatch rather than declare
-   every feature validated by aggregate fidelity.
-10. A relocation-of-computation control: h=(a,b), z=(a,b,ab), and S selects
-    the first two coordinates. A prediction head for AND can use ab, although
-    the native boundary coordinates are a,b. This is a separate synthetic
-    nonlinear-suffix illustration; do not change the learned teacher or call
-    the extra encoder gate a native gate.
-11. As a mathematical control only, fixed-code unconstrained least squares
-    for linear native outputs can yield B=W2S automatically. This is NOT a
-    post-training head-refitting experiment on our learned models.
-12. Data exclusions/locks, feature-ID preservation, support/zero-denominator
-    handling, unbiased sign retention, readable categorical plotting labels.
-
-Numerical accounting target: FP64 atol 1e-9, rtol 1e-8; legacy FP32 comparison
-start from recorded atol 2e-6, rtol 2e-5. If scaling requires a revised tolerance,
-record the discrepancy and justification; never change scientific error
-criteria to pass a numerical check. Synthetic nonzero-gradient controls must
-be constructed so active gates and nonzero residuals make them meaningful.
-
-## 10. Main figures: only six, one chart per image
-
-No giant full-matrix atlas and no SVG-only delivery. Save PNG at >=200 dpi;
-PDF versions optional. Use Matplotlib defaults, readable 11–12+ point text,
-clear captions, no clipped labels, and explicit entity tick names.
-
-1. **Representation/sparsity frontier.** Mean strict active features on x;
-   hidden FIT-variance-normalized reconstruction MSE on y. SAE and JOINT,
-   all sparse-grid points and seeds; native identity marked separately.
-2. **Output/sparsity frontier.** Same x; normalized output MSE on y, explicitly
-   distinguish JOINT-free, JOINT-native, SAE-native, and TC_H-free. Do not
-   pool or average paths. Show seed points and the declared representatives.
-3. **What individual components do.** Signed Delta_h versus signed
-   Delta_native for all supported features of the representative JOINT model;
-   zero axes visible, negative values retained. Annotate only the two locked
-   cases. Support and free-head effects remain in the associated table.
-4. **Native C2, the main matrix.** Nine named output rows and <=10 new feature
-   columns, annotated signed coefficients. Include the two case features and
-   fill by `||C2[:,m]|| RMS_V(z_m)` with ID ties. Freeze display IDs on V.
-   This is a subset of the full model, not a pruned model. B-column comparisons
-   and the aggregate residual belong in a compact adjacent table, not an
-   unreadable extra full heatmap.
-5. **AND-context case.** Four categorical corners, measured feature activation
-   across all eligible audit backgrounds: show mean and interquartile range,
-   explicitly not an independent-sample confidence interval. Plot the frozen
-   V-fitted template predictions alongside. Explain context-dependence.
-6. **XOR-context case.** Same construction for the second feature. It need not
-   activate like XOR; retain the actual pattern and signed output role.
-
-If a case lacks support, use a clear support-status table and omit its plot.
-Do not invent an attractive replacement. Full contribution examples and
-native input coefficients are readable tables, not extra oversized figures.
-
-A short Markdown workflow at the start of the report must identify actual
-native operations, new encoder gates, learned heads, and the derived path.
-Use categorical labels such as a7, neuron 112, and joint_s9101:f37. Never use
-2.5 as a neuron/feature/corner index. Fractional numeric errors/colorbars are
-valid. Feature IDs are run-local, not old TC identities. Render and visually
-inspect every main figure at intended report size.
-
-## 11. Execution and deliverables
-
-Authorized: implement, validate, train the 30 specified feature-model runs,
-evaluate, debug, generate figures, inspect them, and report end-to-end.
-The teacher is never trained. Use CUDA for learned workloads. Check GPU
-availability without interrupting other jobs. Use tmux for durable execution,
-monitor actual completion, and save commands, logs, status, and provenance.
-Do not ask the researcher to copy/paste shell commands.
-
-Create a new non-overwriting run directory. Archive SPEC/prompt/config and
-source snapshot. Hash old checkpoints/readouts before and after. Record
-software/GPU environment and actual per-run epochs, failures, selected
-checkpoints, loss components, and normalizations. Stream per-feature
-statistics and use analytic deletions to avoid excessive memory.
-
-If CUDA or required source artifacts are absent, finish CPU synthetic checks,
-report concrete blockers, and do not substitute another teacher or invent
-training results. A failed scientific hypothesis is not a blocker requiring
-rescue training. Runtime/numerical fixes preserve all failed logs and keep
-scientific settings unchanged.
-
-Deliver:
-
-    SUMMARY.md                 # <=1,000 words; measured answer and limits
-    REPORT.md                  # compact narrative, six figures, useful tables
-    REPORT.pdf                 # optional, 6–8 legible pages if renderer exists
-    RUN_INDEX.csv              # every authorized configuration and status
-    protocol_lock.json
-    data_lock.json, exposure_counts.json
-    selection_lock.json, case_lock.json
-    normalization.npz
-    controls/                  # synthetic inputs/results and tests
-    runs/<family_seed_lambda>/ # initial/best/last, loss history, metrics
-    matrices/<representative>/
-        W1.npy, b1.npy, W2.npy, b2.npy, D1.npy, C1.npy
-        E.npy, e.npy
-        S.npy, q.npy            # only if present
-        B.npy, c.npy            # only if present
-        C2_native.npy, gamma_native.npy # only if S exists
-        dimensions_and_ids.json
-    whole_code_metrics.csv
-    sparsity_frontiers.csv
-    feature_contributions_V.csv, feature_contributions_A.csv
-    feature_roles_and_support.csv
-    context_metrics.csv
-    worked_cases/              # full native/encoder/code/output accounting
-    figures/                   # six maximum, PNG and optional PDF
-    tests.log, execution.log, commands.sh
-    provenance.json, preservation_verified.json
-
-SUMMARY answers:
-1. Did joint learning improve any measured fidelity/sparsity tradeoff over
-   the corresponding single-head baseline, across seeds?
-2. Do independently good TC predictions also preserve the actual native
-   output when going through reconstructed h? Where do paths disagree?
-3. Which components help reconstruction, free prediction, and native-path
-   prediction; which show cancellation, harmful additions, or little support?
-4. What do the two worked examples explain through original gates and W2S?
-   What remains in other components and the reconstruction residual?
-5. What is algebraic, what is empirical, and what has NOT been established?
-
-The contribution is NOT guaranteed by more parameters or low training loss.
-No causal necessity, unique feature basis, exact D2 inverse, inference speedup,
-or nonlinear downstream mechanism is claimed by this pilot.
-
-## 12. Not authorized in v0.9
-
-No teacher retraining, added teacher layer, softmax/sigmoid output change,
-new task, width sweep, tied B=W2S architecture, B-W2S consistency penalty,
-native-path training loss, old M refit, pseudoinverse feature selection,
-post-hoc reverse decoder, output-regression replacement, adaptive feature
-accept/reject loop, causal-intervention campaign, pruning, symbolic
-replacement, inference optimization, or protected-final scoring.
-
-Stop after the report. This specification explicitly supersedes older bans
-on training a NEW feature model and learning S within a joint coder; it does
-not authorize refitting a reverse S on the old frozen whole-network TC.
-
-## 13. Evidence boundary and background
-
-Source-derived setting: the historical Stage 2 report
-`Pasted markdown(20261027-175620).md` supplies the approved teacher hash and
-architecture; v0.5 supplies FIT/SELECT input manifests; v0.7 `REPORT.pdf` and
-v0.8 Phase I `REPORT(1).pdf` supply canonical notation, V/A banks, and their
-prior-exposure limitations. Reopen the actual repository sources/locks before
-execution. This specification's model objectives, scale caps, p=512, seeds,
-lambda grid, loss changes, and case selection are NEW experimental choices,
-not conclusions already established in those reports.
-
-Relevant primary precedents (background, not copied experimental protocols):
-- Le, Patterson & White (NeurIPS 2018), Supervised autoencoders: Improving
-  generalization performance with unsupervised regularizers.
-  https://proceedings.neurips.cc/paper/2018/hash/2a38a4a9316c49e5a833517c45d31070-Abstract.html
-  Shared reconstruction/prediction architecture; not a native-circuit proof.
-- Braun et al. (NeurIPS 2024), Identifying Functionally Important Features
-  with End-to-End Sparse Dictionary Learning.
-  https://arxiv.org/abs/2405.12241
-  Downstream-aware SAE precedent, NOT the independent-head architecture
-  authorized here.
-
-Do not present the generic two-head architecture as a novel invention. Our
-question is whether this controlled implementation improves discovery and
-interpretation of the frozen teacher's representation and native output map.
+Construct candidates from the input dictionary and actual native weights. For ReLU/GELU, `Psi_r(z) = activation((W_up P_in)[r,:] z + (b_up + W_up v_in)[r])`. For SwiGLU, one candidate is the grouped product of the corresponding SiLU gate and up affine argument, induced by that same P_in. Both affine reads and the multiplication belong to its cost.
+
+A bounded implementable learner greedily adds a shared candidate using FIT residual reduction, refits affine output coefficients with ridge regression on FIT, and selects from the declared candidate budgets on SELECT. Fit to the target encoder's actual pre-gate scores on native h when using linear solves; then apply the true target gate and evaluate pre-gate, code and decoded-output errors separately. The feature-code target remains `E_h(h)`, not a code from reconstructed-input teacher states. A differentiable refit on code/output loss is an explicitly budgeted option, not an invisible extra fit.
+
+Use cached candidate activations and vectorized residual scoring rather than launching a fresh neural fit per candidate. In the pilot allow at most 64 additions and 8,192 candidate-score evaluations per region/seed, with at most one ridge refit per addition. Record the ridge regularization and solver. All candidate evaluations, solves and optional gradient updates count toward the declared resource limits.
+
+Pilot bank budgets are `sorted(unique([min(16,max(1,h_dim//2)), min(64,h_dim)]))`. Thus the tiny DNF gets useful budgets 4 and 8, rather than duplicate oversized budgets. Start with dense parent reads for selected candidates and account for them honestly. Parent restriction and output fan-in masks are optional additional approximations selected on SELECT with their own IDs; their absence must not be described as sparse fan-in. Selected nonlinear-bank size alone is still a valid program complexity axis.
+
+An all-native-bank program with the target encoder's actual weights reproduces `E_h(native_hidden(P_in z + v_in))` up to numerical precision. It equals the original-teacher code only when the input reconstruction is exact. Test both identities in their appropriate controls. Learned output combiners can target the true native codes rather than that reconstruction path.
+
+For differentiable bridge variants, a common loss is feature-code NMSE plus weighted decoded region-output NMSE and explicit complexity penalties/budgets. Report feature and output losses separately: null directions of the decoder can hide feature prediction errors. A generic learned ReLU-hinge bank is a later comparison, not a replacement for the native-guided primary family. Do not use task semantic labels as feature-program targets in the main unsupervised arm.
+
+The exported operation set must distinguish affine maps, ReLU, TopK, GELU, SiLU, multiplication, and output combinations. A ReLU-only approximation to GELU/SwiGLU is labeled approximate. Native smooth/product primitives are retained when the selected program uses them.
+
+Share a unit's execution only when it is literally the same computation. Removing near-duplicate units is an approximation selected on SELECT and tested for fidelity. Charge all remaining reads, gates, products, routing and readout. An attribution graph produced after executing the original teacher is not this replacement program.
+
+### 7.4 Required error diagnostics
+
+Report at least:
+
+- Input SAE reconstruction on natural u.
+- Output SAE reconstruction and its induced native output error.
+- Teacher-code prediction error `G(E_in(u))` versus `E_h(h)`.
+- Final decoded output error and task effect.
+- Original teacher on reconstructed inputs as a separate input-information diagnostic.
+- Dense-bridge comparison and exact compiler control.
+
+The output error decomposition is:
+
+```text
+y_hat - y = C_out * (z_h_hat - z_h) - W_down * r_h
+r_h = h - (P_h z_h + v_h)
+```
+
+Retain the vector residual and cross term when decomposing squared error. Do not add scalar NMSE components as if orthogonal. Failure of one dense bridge is not proof that the input code has irretrievably lost information.
+
+## 8. Transformer-specific design requirements
+
+The region input is the actual normalized tensor entering the MLP, not a guessed raw residual state. The output is the MLP update before residual addition. Keep layer normalization/RMSNorm, attention, residual addition and the remaining network unchanged unless a separately named experiment replaces them.
+
+The adapter must handle `[batch, sequence, hidden]` shapes, token masks, arbitrary evaluation batches and selected token positions. Flatten/unflatten only inside a documented operation. Restore all hooks after evaluation, including exceptions; the original teacher must still produce its baseline output afterward.
+
+Required obstacles and responses:
+
+| Obstacle | Implementation response |
+|---|---|
+| Continuous high-dimensional outputs make constant-leaf trees costly | Use multi-output regression and budget curves; retain negative results; optional affine leaves are a later variant. |
+| Tall up-projections obstruct exact native zeros | Rank/feasibility diagnostics; separate soft approximate sparsity from exact sparsity; include down-projection pilots. |
+| GELU is smooth, SwiGLU includes multiplication | Keep native operations explicit for D2; expose correct primitives/approximation labels in D3. |
+| Encoder work can dominate savings | Time the complete replacement and report a component breakdown. |
+| Good local error may harm the full transformer | Swap the region into the frozen model; evaluate query NLL/accuracy and output distributions, then rollout for multiple sites. |
+| Token caches can leak contexts across splits | Split by original sequence/document before tokenization/capture. |
+| Approximation changes later activation distributions | Preserve local native-input results separately from composed rollout; no hidden recalibration on TEST. |
+| Tiny synthetic results do not imply pretrained LLM behavior | Use explicit dataset/model IDs; provide a pinned-model adapter extension, not a generalization claim. |
+
+Full-model timing is mandatory for any full-model speedup claim. An isolated MLP result may be reported honestly as local. Prefill and cached decode are separate workloads; the tiny lookup task need not implement KV caching for its pilot, and must not label a one-token isolated MLP timing as cached full-model decode.
+
+## 9. Editability and interpretability evaluation
+
+### 9.1 Distinguish three experiments
+
+1. **Activation intervention:** change z for a particular input. Tests the representation's response to intervention.
+2. **Program edit:** change stored tree/C/G parameters and apply the modified surrogate to many inputs. Tests persistent behavioral editing.
+3. **Ablation sensitivity:** measure the effect of deleting a coefficient/unit. Does not establish that a desired edit succeeds.
+
+Store these as different `experiment_kind` values. Do not call a causal ablation score an editability metric.
+
+For a representation intervention at a native state u, compare both decoded and residual-preserving execution where meaningful:
+
+```text
+u_edited = u + P @ (I(E(u)) - E(u))
+```
+
+This preserves the original reconstruction residual. Record whether the baseline is native u or reconstructed u_hat; the two answer different questions. Off-manifold interventions are distinct from natural-input fidelity.
+
+### 9.2 Initial semantic edit benchmark
+
+Use held-out DNF clause-deletion requests. Removing one clause changes inputs where it is the sole satisfied clause and should preserve the others. Define target and preservation sets from the known synthetic rule, with sets fixed before patch search.
+
+Search bounded patches only on FIT/SELECT edit examples, then freeze the patch and evaluate on TEST. Oracle task labels are allowed here as desired edit supervision, not as hidden supervision for the original unsupervised feature learner. Report original surrogate errors, edited task success, and collateral effects; do not count pre-existing errors as editing gains.
+
+Allowed patch families:
+
+- D1: leaf value changes or bounded rule/threshold changes.
+- D2: explicit stored-C coefficient/column patches, or decoder edits with C recomputed; distinguish these. A free C patch generally breaks `C=WP` and must be labeled as an edited surrogate, not an unchanged native factorization.
+- D3: bounded edge/term/constant changes in the exported program.
+
+Use patch budgets `[0,1,2,4]` with the edit unit declared for each family. Report altered parameters, altered nodes/edges, and encoded patch bytes. Do not equate one tree node with one signed SAE-axis edit or one matrix coefficient.
+
+For v1 use one finite patch family per direction: existing leaf-output scalars for D1, stored C coefficients for D2, and existing output-combiner coefficients for D3. Rank permitted scalar locations once using FIT edit-loss gradients; freeze that ordering, use its top-B locations, and optimize only those B scalars for at most 100 updates per request/budget. Use a fixed recorded optimizer/loss and SELECT checkpoint selection. Every budget starts from the same unedited artifact, not a previously edited program. Budget0 is a no-op. The corresponding random control uses a deterministic size-matched random location set with the same update budget. More expressive branch/threshold/decoder edits are extensions. Evaluate desired class behavior after the unchanged suffix, since the DNF region output is the second preactivation rather than the final class logits. This heuristic is an editability measurement under a declared search procedure, not proof of the best possible edit.
+
+For each request and budget, report target success, collateral prediction-change/error on preservation inputs, patch size, search/training cost, and unsupported/infeasible requests. Show success-versus-collateral and success-versus-budget curves. The no-op and random size-matched patch are controls. Failed requests remain in denominators.
+
+A possible later training objective is the expected minimum edit loss under a patch budget:
+
+```text
+L_edit(theta) = E_request [ min_delta_in_budget
+    L_target(f_(theta+delta)) + gamma * L_preserve(f_(theta+delta), f_theta) ]
+```
+
+This is a proposed bilevel extension, not a mandatory first implementation or a universal proxy. The first framework measures editability directly instead of inventing a sparsity term that supposedly guarantees it.
+
+For digits/transformers without a validated semantic edit protocol, report editability as `not_evaluated` with a reason. Structural sensitivity and input-transformation tests may still be reported under their correct names.
+
+### 9.3 Interpretation
+
+On Boolean tasks, match learned features to known clauses/operators using FIT or a designated development bank; freeze assignment, sign, threshold and explanatory templates before TEST. Report support, activation precision/recall, alignment and context dependence, with random/identity controls. Put oracle-feature baselines in a separate category.
+
+On digits, show selected activation examples and decoder directions with exact selection rules; avoid treating pixels or visual motifs as established causal concepts. On transformers, decoder directions and high-activation token contexts are descriptive evidence. Use `not_evaluated` when semantic ground truth is unavailable.
+
+## 10. Cost, timing, and comparison rules
+
+Store five distinct quantities:
+
+1. Structural complexity: active code count, C nonzeros, tree nodes, program parents/hinges.
+2. Storage: complete model bytes, encoder/dictionary/program/readout bytes, and optional serialized packet bits.
+3. Executed operation estimates: dense/sparse matmul, activation, TopK, comparisons, routing, products and decoding.
+4. Measured local replacement latency and peak memory.
+5. Measured full-teacher latency/task fidelity after replacement where available.
+
+Complete replacement cost includes feature extraction, required native prefix work, selection, program, readout and unchanged suffix for the stated boundary. A decoded hidden-state baseline cannot omit the teacher computation needed to obtain that state. Amortizing dictionary storage over many tasks is not amortizing per-input encoder time.
+
+CPU is the primary reference backend for sklearn tree fitting and small exact linear algebra. Torch learned fits use CUDA when requested/available inside an allocation. NumPy legacy code does not become CUDA code because a global DEVICE says CUDA. No silent device fallback.
+
+For latency comparisons: same device, dtype, input shape, batch size, thread settings, inference mode and target boundary; warm up; synchronize CUDA around timed work or use CUDA events; report repetitions and median/p10/p90. Exclude one-time compilation from steady-state timing but report compile cost separately. Never compare a CPU tree time with a GPU teacher time as a speedup ratio.
+
+Benchmark batch sizes `[1,32,256]` for local regions where memory permits; for full transformer sequences use explicit batch/context pairs. Unsupported backends get a capability reason, not zero latency. Avoid hard latency pass/fail thresholds in CI.
+
+Dense tensors containing zeros are a dense backend. Report a reference sparse/indexed backend only if it actually skips the zero operations. It may be slower; retain that result. A custom GPU sparse kernel is not required for v1. Compare ordinary and available optimized native baselines, and name compiler settings for both.
+
+## 11. Candidate selection, statistics, and reproducibility
+
+- Separate `teacher_seed`, `data_seed`, `split_seed`, `feature_seed`, `program_seed` and edit-search seed.
+- Pair methods within a teacher/split. Use shared feature artifacts only when their full training identity matches; an output-aware D2 dictionary is not the same artifact as a reconstruction-only SAE.
+- Select checkpoints and complexity operating points on SELECT. Save all candidates and a `selection_lock.json` before TEST evaluation.
+- Report the complete validation frontier and the locked operating points on TEST. Do not choose a new winner, threshold, fallback, interpretation or seed after seeing TEST.
+- Record all planned configurations, including numerical failures and infeasible geometry. A mean over successful runs must give its coverage and not hide failed teachers/requests.
+- One-seed pilots are integration/scientific exploration, not uncertainty estimates. Later replication should use at least three independently trained teachers per new benchmark and representation seeds nested within teacher seeds. Show raw points; do not treat many SAE seeds on one teacher as independent teacher replications.
+- Keep teacher checkpoint hashes unchanged before/after every arm. Imported artifacts must also carry file and normalized state-tensor fingerprints where appropriate; record both rather than assuming serialization bytes alone define numerical equivalence.
+
+## 12. Bounded implementation stages and run matrix
+
+These limits are proposed defaults for the first implementation, not inferred existing authorization for an unlimited research campaign. The accompanying prompt asks Codex to execute this bounded plan without repeatedly asking about routine reversible steps.
+
+### 12.1 Profiles
+
+| Profile | Purpose | Scope |
+|---|---|---|
+| `smoke` | Correctness and integration | Tiny synthetic fixtures; no accuracy claims; all three directions and GELU/SwiGLU adapters; seconds/minutes per case. |
+| `pilot` | End-to-end measured proof of framework | One teacher seed and one feature/program seed per DNF, digits, GELU transformer, then SwiGLU transformer; sequential gates; budgets below. |
+| `replication` | Later research evidence | Explicit frozen config with 3+ teacher seeds, selected variants and larger data; generate plan but do not automatically submit in v1. |
+
+Initial pilot defaults: teacher seed 43, split seed 1043, feature seed 2043, program seed 3043. These are new reproducibility choices, not claims that all historical tasks used these seeds.
+
+Per teacher: at most 125 epochs for DNF, 150 epochs for digits, 1,500 optimizer steps for the tiny transformer; checkpoint selection on the declared teacher development data. Log actual updates and quality. Use explicit optimizer/batch/LR settings frozen in YAML before execution. Suggested new defaults are Adam lr=0.002 for DNF, 0.001 for digits, AdamW lr=0.001 with zero weight decay for tiny transformer, batch sizes 128/128/128; these can be finalized once before the first pilot, never changed using TEST.
+
+Fit one ordinary input SAE and one hidden SAE per region, with width `2 * native_dim`, TopK `max(1,min(16,native_dim//4))`, at most 1,000 updates, batch128, Adam lr0.001. Freeze selected checkpoints. Include identity/signed-identity controls to distinguish a broken program learner from a lossy dictionary. One dense transcoder per region supplies the D1 encoder/baseline. Do not multiply the SAE grid in the first pass.
+
+Per region:
+
+- D1: three feature sources × three depth budgets = nine tree fits; separate full-teacher/class-only modes remain optional.
+- D2: ordinary induced C; output-aware dense C; exact-C requested densities `[0.90,0.75]` at the up site with matched dense-refit and frozen-pruning controls. Add one down-site density0.75 pilot after the up-site path passes correctness/algebra/provenance checks, even if up-site sparsity is infeasible or performs poorly. Enumerate the dense warm fit, exact-C, matched-refit and pruned controls for the down site too. Infeasible points terminate normally with diagnostics; no rescue sweep.
+- D3: linear bridge, the two native-guided bank budgets defined in §7.3, and one dense-bridge diagnostic on the same fixed dictionaries; native compiler controls are untrained. Deduplicate any coinciding budgets.
+- DNF edit evaluation: three clause deletions, budgets `[0,1,2,4]`, on validation-selected representatives only.
+
+Cap each neural candidate at 1,000 total feature/program updates, including any intermediate-mask training/refits. For exact-C, allow at most 300 total constrained updates per requested density, including all interim-mask refits; its paired dense control receives the same realized number. Bound mask proposals by the finite coefficient inventory and save the actual proposal count. Reuse initial states and minibatch ordering for paired refit controls. Track teacher, feature and method fits separately in the resolved plan; do not hide extra refits in a generic run count. All widths, loss coefficients, search caps, solver settings and encoder penalties must be explicit in resolved YAML before the first learned fit.
+
+Default total pilot limits: **7,200 GPU-seconds and 14,400 CPU worker-seconds**, across task-owned jobs; one GPU at a time, no distributed training. GPU-seconds mean allocated GPUs times elapsed allocation seconds, excluding queue waiting. CPU worker-seconds mean concurrent task-owned CPU fitting/testing workers times elapsed worker seconds, including CPU work inside GPU jobs when separately launched. Count failed attempts, restarts, edits and reporting work; persist cumulative usage so a resume cannot reset it. Scheduler allocation/CPU-core accounting may be reported additionally. Each job has an explicit wall-time limit compatible with the account/partition. Reserve the final 5% of each total budget for checkpointing and reports; stop new fits before that reserve. Reaching the limit yields an `incomplete` run with partial artifacts; do not extend it silently. These limits may be changed by the researcher before launch in the frozen config.
+
+### 12.2 Stage gates
+
+**A — foundation:** audit checkout/assets; archive old docs; implement config/artifact/teacher/cache interfaces, CLI plan/doctor, toy fixtures and provenance tests. No learned result is needed to pass.
+
+**B — DNF vertical slice:** implement all three methods, compiler controls, shared evaluation, DNF edit benchmark, figures and report. Run one bounded DNF pilot. Pass when execution/provenance is correct and results are complete; improvement over the teacher is not required.
+
+**C — digits:** add the real data adapter, continuous target losses and common target-region comparison. Run the bounded digits pilot with the same interfaces and plots.
+
+**D — transformer:** test native hook parity, residuals, normalization, causal masks, GELU/SwiGLU and no-teacher execution; run GELU, then SwiGLU within remaining budget. Report both local and full-model effects. A blocked device/asset or exhausted budget is explicit, not a fabricated passing pilot.
+
+**E — handoff:** regenerate reports from saved metrics, inspect figures, verify links/metadata, summarize negative and positive results, run relevant regressions, commit/push according to AGENTS, and publish exact paths. Leave a launchable replication config and estimated plan, not an unbounded submitted sweep.
+
+## 13. Test requirements
+
+Tests must target scientific/integration risks. Do not assert that a new method must achieve a hoped-for accuracy or speedup. Tiny fixtures should be deterministic and fast; learned pilots belong outside ordinary unit tests.
+
+| Test group | Required assertions |
+|---|---|
+| Packaging/CLI | Wheel/editable install discovers subpackages; CLI works outside checkout; help/plan never train; unknown args fail. |
+| Data separation | Deterministic keys; FIT/SELECT/TEST disjoint at input/group level; transformations/tokens retain group split; FIT-only normalization; sample IDs survive caching. |
+| Teacher identity | One shared checkpoint per comparison; parameters frozen/eval; gradients absent; hashes unchanged; mismatched cache rejected; optional legacy export parity. |
+| Affine/dictionary algebra | Orientations, distinct encoder center/decoder bias, `C=WP`, `beta=b+Wv`, normalization export, residual decomposition, signed-identity round trip. |
+| TopK | k=0 if allowed, k=width, dead scores, positive ties, deterministic device/export semantics; zero-readout competitors cannot be dropped unsafely. |
+| D1 | Multi-output regression/classification labels distinct; depth/leaf budgets; sklearn/export parity including exact threshold boundaries and serialization. |
+| D2 | Feasible nullspace zeros, rank-deficient/full-rank/infeasible cases, nonzero atom normalization, matched refit budget, approximate map labels, stacked SwiGLU constraints. |
+| D3 | Paired native targets; frozen dictionaries; feature/output error accounting; identity exact program; decoded parity; actual inference cannot call replaced teacher or target encoder. |
+| Transformer | Hook/no-op replacement parity; pre-norm boundary; residual exactly once; causal mask; batch/token shape restore; GELU/SiLU/product paths; hooks restored after exceptions. |
+| Editing | Budget0=no-op; immutable original artifact; target/preservation sets; patch serialization; program edit distinct from activation edit; C invariant status updated honestly. |
+| Execution | No-overwrite directories; atomic checkpoint; exact resume with RNG/sampler; changed hash/config rejected; preemption/budget status; unrelated run untouched. |
+| Reporting | Recompute metrics/frontiers from saved rows; include failures and N/A; constant-target handling; missing optional backends; relative artifact links; no hard-coded result claims. |
+
+Use FP64 toy algebra tolerances and separately justified FP32/CUDA tolerances; record maximum residuals. Tests should not demand bitwise equality across fundamentally different floating-point kernels. Require a specific deterministic reference when asserting exact resume or TopK tie semantics.
+
+Run the existing `tests/` suite and the new suite in a CPU allocation using the current repository command. Preserve optional CUDA markers. Existing experiment-specific tests outside `tests/` are not automatically included by the current pytest config; inspect and run the relevant available synthetic subsets without opening historical datasets. Record known asset-dependent skips instead of weakening old tests.
+
+## 14. Required figures and tables
+
+Every scientific figure is generated from saved metrics with a linked source CSV. Export matching legible PNG at 300 dpi and vector PDF where possible. Use consistent method names and units. Show individual seed points when available. A missing capability should produce a status table or explicit N/A, never a made-up line.
+
+| Figure ID | Plot and scientific purpose |
+|---|---|
+| `common/fidelity_vs_latency` | Same-target teacher NMSE/agreement versus measured complete replacement latency; separate devices and batch sizes. |
+| `common/cost_breakdown` | Encoder, gate/routing, program/readout, retained native work; show estimated work separately from measured timing. |
+| `common/local_vs_system_fidelity` | Local region error versus downstream task/NLL change, especially transformer replacements. |
+| `d1/fidelity_vs_tree_size` | Error versus nodes/leaves with a curve per feature source and declared depth budgets. |
+| `d1/encoder_cost_vs_total_cost` | Whether simpler trees actually compensate for extraction work. |
+| `d1/example_tree` | Small validation-selected readable tree/subtree, named features and leaf targets; disclose truncation. |
+| `d2/fidelity_vs_c_density` | Native density and fidelity, exact/approximate/pruned controls distinguished; mark infeasible requested densities. |
+| `d2/structural_vs_executed_cost` | C nonzeros versus real operations/time, including encoder and dense/sparse backend labels. |
+| `d2/c_and_mask_example` | Small selected signed C/mask panel with atom IDs and feasible-zero diagnostics, not an unreadable full atlas. |
+| `d3/fidelity_vs_program_size` | Code error and final decoded error in separate panels/files versus parents/hinges/edges. |
+| `d3/error_accounting` | Input reconstruction, output-code reconstruction, bridge prediction and final error, with cross-term-aware interpretation. |
+| `d3/example_program` | Small exported executable subgraph, real gates and readout weights, declared selection/truncation. |
+| `editing/success_vs_collateral` | DNF desired-edit success against collateral change, patch budgets and units explicit. |
+| `editing/success_vs_budget` | Success, coverage and failures as the allowed patch budget increases. |
+
+Report no more than a small set of main figures per benchmark summary; link diagnostics below. Generate program diagrams with Graphviz if available or a readable tabular fallback. Do not make figure generation depend on a heavy optional renderer.
+
+Common tables: all-run status/coverage, teacher quality, fidelity, structural complexity, actual timing, semantic support, edit outcomes, and ablations. Do not pool incompatible targets/devices into one Pareto frontier. A tiny dictionary or sparse graph is a hypothesis worth measuring, not automatic evidence of interpretability.
+
+## 15. Artifact and result schema
+
+Use current environment variables from `setup.sh`: `MLP_DATASETS`, `MLP_MODEL_WEIGHTS`, `MLP_CHECKPOINTS`, `MLP_RUNS`, and `MLP_LOGS`. Preserve the repository's `results` symlink convention and avoid placing large tensors in its browsable tree.
+
+Raw run example:
+
+```text
+$MLP_RUNS/framework/<run-id>/
+  config.yaml, resolved_plan.json, metadata.json
+  source_manifest.json, environment.json, commands.jsonl
+  data_lock.json, teacher_lock.json, cache_manifest.json
+  selection_lock.json
+  teachers/       # links/references to immutable registered checkpoints
+  features/       # actual feature artifacts and training logs
+  methods/        # candidate checkpoints, exported programs, diagnostics
+  metrics/        # machine-readable raw and aggregate results
+  timing/         # repetitions, settings, compile cost, raw measurements
+  edits/          # requests, patches, locks, per-request outcomes
+  logs/
+```
+
+Published bundle:
+
+```text
+results/framework/<experiment>/<UTC-timestamp-UUID>/
+  config.yaml, metadata.json, SUMMARY.md
+  metrics.csv, run_index.csv
+  figures/        # PNG, PDF, plot-source CSVs
+  tables/
+  logs/           # persistent log links
+```
+
+`SUMMARY.md` explains the research question, shared teacher/targets, actual methods, findings and limits; embeds main PNGs and links PDFs. Include paths to large raw artifacts without copying them into Git or the browsable tree. Record the source commit and validation time.
+
+Required metadata fields include schema version, run/comparison/target IDs, dataset/split/checkpoint/feature hashes, all seeds, actual dtype/device/GPU, package versions, Slurm job IDs/partition/states/exit codes, source snapshot, completed/failed candidate counts, budgets used, start/completion UTC timestamps, and summary validation time.
+
+Keep operational status (`planned`, `running`, `failed`, `incomplete`, `completed`) separate from scientific outcome (`valid`, `infeasible_geometry`, `fidelity_constraint_not_met`, `unsupported_backend`, `not_evaluated`). A correctly reported negative result may be operationally completed.
+
+Use tidy metric rows with at least: run_id, comparison_id, target_id, dataset_id, teacher_hash, method_id, variant_id, feature_id, split, teacher_seed, feature_seed, program_seed, budget, metric, value, unit, n, status, reason. Use null plus a reason for undefined values; JSON must not contain NaN/Infinity. Timing rows additionally include batch/context/thread/compiler settings.
+
+Reserve unique directories before execution and stop on collisions. Atomic writes and lock/index serialization prevent concurrent writers. Update `results/INDEX.md` and `results/latest` only through the existing validated-publication convention. Never mark a Slurm job complete merely because submission succeeded.
+
+## 16. Operational workflow on MIT ORCD
+
+Read the current `AGENTS.md` and `setup.sh` before executing. Login nodes are for editing, submitting and monitoring; run CPU tests in a CPU allocation and CUDA training in a GPU allocation. Slurm supersedes historical tmux instructions. Reuse the approved environment; do not run `conda init`, replace shell startup files, or install competing CUDA toolkit modules without a concrete requirement.
+
+Check account/partition access and requested limits, use `sbatch --test-only`, then submit the frozen task-owned config. Prefer the currently authorized regular GPU partition according to AGENTS. Do not move long work to a preemptable partition contrary to its instructions. Reuse a suitable active allocation only when it belongs to this task and is verified.
+
+Commit validated implementation and frozen experiment configs before submitting research jobs; record that commit in metadata. Monitor `squeue`/`sacct` and actual artifacts, retain job IDs and exit codes, and resume task-owned preempted work under the same scientific config within budget. Do not interfere with unrelated jobs.
+
+If compute or a required capability is unavailable, finish all feasible implementation, plans and synthetic validation, preserve the blocked status, and report the concrete obstacle. Do not invent completed training or substitute unapproved historical assets. The optional legacy adapter must not block the new DNF/digits/transformer work.
+
+## 17. Definition of done
+
+The framework is ready for research when:
+
+1. One command plans a matched comparison and one run command executes it with a shared immutable teacher/cache.
+2. Each direction has a real fitting path, exported inference path, meaningful tests and generated figures.
+3. DNF and digits bounded pilots have actual saved metrics; transformer adapters pass structural tests and their pilot status is supported by real execution records.
+4. All intended pilots are completed within budget, or remaining cases are explicitly `incomplete`/blocked with exact reasons and resume commands. An incomplete pilot is not a completed scientific claim.
+5. Whole-vector fidelity, task fidelity, structural simplicity, execution cost, semantic interpretation and editability are separately reported.
+6. The same exported model is evaluated, serialized, edited and timed; no hidden teacher work occurs inside a claimed replacement.
+7. Current reports regenerate from artifacts, all main figures are inspected, and relevant existing tests still pass.
+8. Changes are reviewed, validated, committed and pushed to the intended branch under the existing Git policy; no datasets/checkpoints/results are committed.
+
+The implementation summary must state what was reused, what was newly implemented, tests run, pilot outcomes/status, measured speedups or slowdowns, important limits, report paths, commit hash, push status and final Git status.
+
+## 18. Sources and evidence boundaries
+
+Repository source links are pinned to the inspected revision; the implementing agent must compare against its current checkout:
+
+- [Existing root SPEC v0.9](https://github.com/rana-shahout/mlp-feature-circuits/blob/8712fe32331caafb9e139ffc43bb204e85ad7ef5/SPEC.md).
+- [Operational and results conventions](https://github.com/rana-shahout/mlp-feature-circuits/blob/8712fe32331caafb9e139ffc43bb204e85ad7ef5/AGENTS.md).
+- [Existing model definitions](https://github.com/rana-shahout/mlp-feature-circuits/blob/8712fe32331caafb9e139ffc43bb204e85ad7ef5/src/models.py).
+- [V1 configuration/runtime assumptions](https://github.com/rana-shahout/mlp-feature-circuits/blob/8712fe32331caafb9e139ffc43bb204e85ad7ef5/src/runtime.py).
+- [V2 approved teacher context](https://github.com/rana-shahout/mlp-feature-circuits/blob/8712fe32331caafb9e139ffc43bb204e85ad7ef5/docs/v2_stage2.md).
+- Supplied `references/nir/dnf_fi_astra_colab.py`, checksum and function map in §1.2; it is a research reference, not a verified complete framework.
+- [scikit-learn decision trees](https://scikit-learn.org/stable/modules/tree.html) and [digits dataset](https://scikit-learn.org/stable/modules/generated/sklearn.datasets.load_digits.html).
+- [PyTorch semi-structured sparsity tutorial](https://docs.pytorch.org/tutorials/advanced/semi_structured_sparse.html), illustrating that acceleration depends on supported representations/kernels; not evidence that arbitrary C masks accelerate this project.
+
+No experimental improvement is asserted by this specification. Its default architectures, lookup task, candidate budgets and stage order are explicit new design choices to be tested.

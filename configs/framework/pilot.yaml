@@ -1,0 +1,15 @@
+schema_version: 1
+profile: pilot
+benchmark: dnf8_nir_style_v1
+teacher_steps: 250
+teacher_lr: 0.002
+feature_steps: 1000
+refit_steps: 75
+row_limit: 4096
+device: cpu
+seeds:
+  data: 43
+  teacher: 43
+  split: 1043
+  feature: 2043
+  program: 3043
