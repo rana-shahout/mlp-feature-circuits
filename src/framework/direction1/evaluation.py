@@ -33,10 +33,22 @@ def evaluate(run, config):
             raise ValueError("Search groups used different teacher checkpoints")
         exploration = [row for record in records for row in record["exploration"]]
         selected = [row for record in records for kind in ("selected", "repeated") for row in record[kind]]
+        # Use a common validation fidelity budget achievable by every family.
+        families = ("raw", *FAMILIES)
+        tolerance = max(min(row["select_nmse"] for row in exploration if row["family"] == family)
+                        for family in families)
+        matched = {}
+        for family in families:
+            best = min((row for row in exploration if row["family"] == family and row["select_nmse"] <= tolerance),
+                       key=lambda row: (row["nodes"], row["select_nmse"], row["macs"]))
+            matched[family] = best["artifact"]
+            if best["artifact"] not in {row["artifact"] for row in selected}:
+                selected.append(best)
         data = read_json(run / "data.json")
         teacher = load_teacher(run, config, "cpu")
         variance = teacher_meta["fit_logit_variance"]
         selection = dict(teacher_hash=teacher_meta["checkpoint_hash"], fit_logit_variance=variance,
+                         matched_select_nmse=tolerance, matched_candidates=matched,
                          candidates=[row | {"artifact_hash": digest(run / row["artifact"])} for row in selected])
         lock_path = run / "selection_lock.json"
         if lock_path.exists() and selection != read_json(lock_path):

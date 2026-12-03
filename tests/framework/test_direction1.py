@@ -98,3 +98,28 @@ def test_analytic_tree_cost_and_configured_search():
     assert [(f["width"], f["k"]) for f in feature_settings(search, "sae")] == [(8, 2), (16, None)]
     assert len(list(tree_settings(search, 2))) == 2
     assert "test" not in inspect.signature(fit_tree).parameters
+
+
+def test_stage_resume_and_counts(tmp_path, monkeypatch):
+    from src.framework.direction1 import evaluation, run
+
+    monkeypatch.setenv("MLP_RUNS", str(tmp_path))
+    monkeypatch.setenv("SLURM_JOB_ID", "cpu-fixture")
+    monkeypatch.setattr(run, "cuda", lambda: torch.device("cpu"))
+    monkeypatch.setattr(torch.cuda, "get_device_name", lambda: "CPU fixture")
+    path = Path("configs/framework/direction1-smoke.yaml")
+    raw = run.init(path, "fixture", publish=False)
+    config = run.config_for(raw)
+    teacher = run.teacher_stage(raw, config)
+    assert teacher["status"] == "ready"
+    assert teacher["fit_rows"] == 512
+    original = run.digest(raw / "teacher.pt")
+    assert run.teacher_stage(raw, config)["checkpoint_hash"] == original
+    for family in ("raw", *FAMILIES):
+        run.search_group(raw, config, family)
+    assert not (raw / "selection_lock.json").exists()
+    sae = run.read_json(raw / "sae" / "complete.json")
+    assert all(row["feature_fit_rows"] == row["tree_fit_rows"] == 512 for row in sae["exploration"])
+    evaluation.evaluate(raw, config)
+    assert run.read_json(raw / "evaluation.json")["test_rows"] == 128
+    assert run.digest(raw / "teacher.pt") == original

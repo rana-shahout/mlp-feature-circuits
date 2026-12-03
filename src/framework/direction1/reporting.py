@@ -70,12 +70,16 @@ def report(run, config):
             shutil.copyfile(run / name, bundle / name) if bundle != run else None
         teacher = read_json(run / "teacher.json")
         eval_meta = read_json(run / "evaluation.json")
-        labels = read_json(run / "selection_lock.json")["candidates"]
-        representatives = {"teacher": "teacher"}
-        for family in tuple(NAMES)[1:]:
-            candidates = [r for r in labels if r["family"] == family and "-seed-" not in r["feature_id"]]
-            if candidates:
-                representatives[family] = min(candidates, key=lambda r: r["select_nmse"])["artifact"]
+        selection = read_json(run / "selection_lock.json")
+        labels = selection["candidates"]
+        matched = selection["matched_candidates"]
+        representatives = {"teacher": "teacher", **matched}
+        by_id = {row["candidate"]: row for row in rows}
+        smallest = min(matched, key=lambda family: int(by_id[matched[family]]["nodes"]))
+        replacements = [by_id[path] for path in matched.values()]
+        speed_counts = {size: sum(float(row[f"speedup_{size}"]) > 1 for row in replacements)
+                        for size in batches}
+        faster = ", ".join(f"{count}/{len(replacements)} at batch {size}" for size, count in speed_counts.items())
         batch_titles = " | ".join(f"Latency ×{size} (µs) / speedup" for size in batches)
         table = [f"| Method | Encoder width / TopK | TEST NMSE / MSE | Nodes | {batch_titles} |",
                  "| --- | --- | ---: | ---: | " + " | ".join("---:" for _ in batches) + " |"]
@@ -98,8 +102,10 @@ def report(run, config):
             f"FIT / SELECT / TEST contain {sizes['fit']:,} / {sizes['select']:,} / {sizes['test']:,} "
             f"unique inputs. Teacher SELECT balanced accuracy was {teacher['select_balanced_accuracy']:.2%}; "
             f"TEST accuracy was {eval_meta['teacher_test_accuracy']:.2%}.\n\n"
-            "The table gives the lowest-SELECT-error representative per family. The figures show the "
-            "locked validation frontier and its feature-seed repeats. These repeats share one teacher. "
+            f"The table compares the smallest tree from each family at a shared SELECT NMSE ceiling "
+            f"of {selection['matched_select_nmse']:.4f}. {NAMES[smallest]} had the fewest nodes at that "
+            f"ceiling. The measured full pipeline beat native CPU latency for {faster}. "
+            "The figures include the locked validation frontier and feature-seed repeats. These repeats share one teacher. "
             "The deployment path uses only the encoder and optimized CART predictor.\n\n"
             + "\n".join(table) + "\n\n"
             "![Final output error versus total tree size](figures/error-vs-nodes.png)\n\n"

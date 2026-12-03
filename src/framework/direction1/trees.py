@@ -92,5 +92,5 @@ def costs(teacher, replacement, sample):
                     width if width and replacement.encoder.k is not None else 0),
                 centering_subtractions=d if width else 0,
                 avg_comparisons=float(np.diff(path.indptr).mean()-1),
-                worst_comparisons=depth, nodes=replacement.tree.tree_.node_count,
-                leaves=replacement.tree.get_n_leaves(), depth=depth)
+                worst_comparisons=int(depth), nodes=int(replacement.tree.tree_.node_count),
+                leaves=int(replacement.tree.get_n_leaves()), depth=int(depth))
