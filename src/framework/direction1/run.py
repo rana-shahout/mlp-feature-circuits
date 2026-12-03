@@ -19,7 +19,7 @@ from sklearn.metrics import balanced_accuracy_score
 
 from src.framework.direction1.artifacts import atomic, digest, read_json, save_json
 from src.framework.direction1.config import load_config
-from src.framework.direction1.data import generate, labels
+from src.framework.direction1.data import digits_splits, generate, labels
 from src.framework.direction1.models import FAMILIES, make_teacher
 from src.framework.direction1.training import cpu_state, freeze, predictions, save_torch, train_feature, train_teacher
 from src.framework.direction1.trees import Replacement, costs, feature_settings, fit_tree, tree_settings
@@ -55,7 +55,7 @@ def init(config_path, run_id, *, publish=True):
     run.mkdir()
     bundle = None
     if publish:
-        directory = Path(os.environ["MLP_POOL_ROOT"]) / "results" / "direction1" / "two-layer-teacher"
+        directory = Path(os.environ["MLP_POOL_ROOT"]) / "results" / "direction1" / ("digits8x8" if config["data"].get("benchmark") else "two-layer-teacher")
         directory.mkdir(parents=True, exist_ok=True)
         bundle = directory / run_id
         bundle.mkdir()
@@ -67,7 +67,7 @@ def init(config_path, run_id, *, publish=True):
               config_hash=digest(run/"config.yaml"), bundle=str(bundle) if bundle else None))
     if bundle:
         metadata = read_json(run / "run.json")
-        metadata.update(seeds={"formula": config["data"]["formula_seed"], "data": config["data"]["data_seed"],
+        metadata.update(seeds={"formula": config["data"].get("formula_seed"), "data": config["data"]["data_seed"],
                                "teacher": config["teacher"]["seed"], "feature": config["search"]["feature_seeds"]},
                         slurm_job_ids=[], checkpoint_paths=[], gpu_type=None)
         save_json(bundle / "metadata.json", metadata)
@@ -85,15 +85,22 @@ def dataset(run, config):
     manifest = run / "data.json"
     if manifest.is_file():
         return read_json(manifest)
-    clauses, splits = generate(config["data"])
+    settings = config["data"]
+    if settings.get("benchmark") == "digits8x8":
+        splits = digits_splits(settings)
+        details = {"source": "sklearn.datasets.load_digits", "preprocessing": "pixels / 16",
+                   "split_row_ids": {name: ids.tolist() for name, (_, _, ids) in splits.items()}}
+    else:
+        clauses, inputs = generate(settings)
+        splits = {name: (x, labels(x, clauses), None) for name, x in inputs.items()}
+        details = {"clauses": clauses, "distribution": "Uniform bits mixed with clause injection"}
     hashes = {}
-    for name, x in splits.items():
+    for name, (x, y, _) in splits.items():
         path = run / f"{name}.npz"
-        atomic(path, lambda target: target.write_bytes(npz(x, labels(x, clauses))))
+        atomic(path, lambda target: target.write_bytes(npz(x, y)))
         hashes[name] = digest(path)
-    data = {"clauses": clauses, "settings": config["data"], "hashes": hashes,
-            "counts": {name: len(x) for name, x in splits.items()},
-            "distribution": "Uniform Boolean input with optional uniform random satisfied-clause injection"}
+    data = details | {"settings": settings, "hashes": hashes,
+                      "counts": {name: len(x) for name, (x, _, _) in splits.items()}}
     save_json(manifest, data)
     return data
 
@@ -163,7 +170,8 @@ def load_teacher(run, config, device):
     metadata = read_json(run / "teacher.json")
     if digest(checkpoint) != metadata["checkpoint_hash"]:
         raise ValueError("Teacher checkpoint hash mismatch")
-    model = make_teacher(config["data"]["input_dim"], config["teacher"]["hidden"])
+    model = make_teacher(config["data"]["input_dim"], config["teacher"]["hidden"],
+                         10 if config["data"].get("benchmark") == "digits8x8" else 2)
     model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     return freeze(model.to(device))
 

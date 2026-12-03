@@ -77,7 +77,8 @@ def fit_epochs(model, optimizer, fit, batch, seed, budget, patience, loss, valid
 def train_teacher(config, fit, fit_y, select, select_y, work):
     opts = config["teacher"]
     torch.manual_seed(opts["seed"])
-    model = make_teacher(fit.shape[1], opts["hidden"]).to(fit.device)
+    model = make_teacher(fit.shape[1], opts["hidden"],
+                         10 if config["data"].get("benchmark") == "digits8x8" else 2).to(fit.device)
     history = []
     best = None
     best_score = -1.0
@@ -103,7 +104,7 @@ def train_teacher(config, fit, fit_y, select, select_y, work):
 
 def train_feature(family, params, settings, teacher, fit, fy, select, sy, center, variance, checkpoint):
     torch.manual_seed(params["seed"])
-    model = FeatureLearner(fit.shape[1], params["width"], params["k"], center, family).to(fit.device)
+    model = FeatureLearner(fit.shape[1], params["width"], params["k"], center, family, fy.shape[1]).to(fit.device)
     optimizer = torch.optim.Adam(model.parameters(), lr=params["lr"])
     xvar, yvar = variance
 

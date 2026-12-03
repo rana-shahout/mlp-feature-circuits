@@ -123,3 +123,22 @@ def test_stage_resume_and_counts(tmp_path, monkeypatch):
     evaluation.evaluate(raw, config)
     assert run.read_json(raw / "evaluation.json")["test_rows"] == 128
     assert run.digest(raw / "teacher.pt") == original
+
+
+def test_digits_splits_and_ten_logit_feature_heads():
+    from src.framework.direction1.data import digits_splits
+
+    config = load_config(Path("configs/framework/direction1-digits.yaml"))
+    splits = digits_splits(config["data"])
+    assert [len(x) for x, _, _ in splits.values()] == [1257, 270, 270]
+    assert len(set(np.concatenate([ids for _, _, ids in splits.values()]))) == 1797
+    for x, y, _ in splits.values():
+        assert set(y) == set(range(10))
+        assert x.min() >= 0 and x.max() <= 1
+    x = torch.from_numpy(splits["fit"][0][:8])
+    teacher = freeze(make_teacher(64, 256, 10))
+    y = teacher(x)
+    for family in FAMILIES:
+        model = FeatureLearner(64, 32, 4, x.mean(0), family, 10)
+        assert all(loss.isfinite() for loss in model.losses(teacher, x, y, 1., 1.))
+    assert y.shape == (8, 10)

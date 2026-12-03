@@ -81,3 +81,24 @@ def generate(settings):
             accepted += len(keep)
         splits[name] = np.concatenate(batches)
     return clauses, splits
+
+
+
+def digits_splits(settings):
+    """Stratified, disjoint sklearn digits row partitions with fixed scaling."""
+    from sklearn.datasets import load_digits
+    from sklearn.model_selection import train_test_split
+
+    digits = load_digits()
+    fit_count, select_count, test_count = settings["sizes"]
+    if len(digits.data) != fit_count + select_count + test_count or settings["input_dim"] != 64:
+        raise ValueError("Digits split sizes must partition all 1,797 images")
+    if len(np.unique(digits.data, axis=0)) != len(digits.data):
+        raise ValueError("Duplicate digit image would require grouped splitting")
+    seed = settings["data_seed"]
+    fit, held = train_test_split(np.arange(len(digits.data)), train_size=fit_count,
+                                 random_state=seed, stratify=digits.target)
+    select, test = train_test_split(held, train_size=select_count, test_size=test_count,
+                                    random_state=seed, stratify=digits.target[held])
+    return {name: (digits.data[ids].astype(np.float32) / 16, digits.target[ids], ids)
+            for name, ids in zip(("fit", "select", "test"), (fit, select, test))}

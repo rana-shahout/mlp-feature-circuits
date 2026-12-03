@@ -10,8 +10,8 @@ from src.models import OriginalMLP
 FAMILIES = ("sae", "tc", "output_aware_sae", "joint")
 
 
-def make_teacher(dim, hidden):
-    return OriginalMLP(dim, hidden, 2)
+def make_teacher(dim, hidden, outputs=2):
+    return OriginalMLP(dim, hidden, outputs)
 
 
 class Encoder(nn.Module):
@@ -27,14 +27,14 @@ class Encoder(nn.Module):
 
 
 class FeatureLearner(nn.Module):
-    def __init__(self, dim, width, k, center, family):
+    def __init__(self, dim, width, k, center, family, outputs=2):
         super().__init__()
         if family not in FAMILIES:
             raise ValueError(f"Invalid feature family {family}")
         self.family = family
         self.encoder = Encoder(dim, width, k, center)
         self.reconstruction = None if family == "tc" else nn.Linear(width, dim)
-        self.prediction = nn.Linear(width, 2) if family in ("tc", "joint") else None
+        self.prediction = nn.Linear(width, outputs) if family in ("tc", "joint") else None
 
     def losses(self, teacher, x, y, xvar, yvar):
         z = self.encoder(x)

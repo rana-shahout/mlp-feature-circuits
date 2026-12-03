@@ -39,6 +39,8 @@ def main():
         from src.framework.direction1.evaluation import evaluate
         evaluate(run, config)
     if args.stage in ("report", "resume"):
+        if config["data"].get("benchmark") == "digits8x8":
+            return
         from src.framework.direction1.reporting import report
         report(run, config)
 

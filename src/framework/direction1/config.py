@@ -17,6 +17,8 @@ def load_config(path):
     }
     if set(config) != sections or config["schema_version"] != 1 or config["campaign"] != "direction1_final_logits":
         raise ValueError("Only Direction 1 final-logit campaigns are accepted")
+    if config["data"].get("benchmark") == "digits8x8":
+        fields["data"] = "benchmark input_dim sizes data_seed"
     for name, group in fields.items():
         if set(config[name]) != set(group.split()):
             raise ValueError(f"Missing or unknown settings in {name}")
