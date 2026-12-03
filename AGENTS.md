@@ -11,11 +11,18 @@
 
 ## Git workflow
 
-- Use the existing SSH remote for GitHub.
-- Review changes before committing.
-- Never commit checkpoints, datasets, virtual environments, credentials, or generated experiment outputs.
-- When the user requests a commit and push, perform both operations and verify that the local and remote commit hashes match.
-- Report the commit hash and final Git status.
+At the end of every completed implementation task:
+
+1. Review all code, configuration, and documentation changes. Run the relevant tests and validate the implementation.
+2. Commit only validated changes related to the current task with a descriptive commit message.
+3. Automatically push the commit to the current intended GitHub branch using the existing SSH remote, without waiting for additional confirmation.
+4. Verify that GitHub has the commit on the intended branch. Report the commit hash, push status, and final Git status in the final summary.
+
+- Never commit credentials, datasets, checkpoints, virtual environments, generated results, or caches.
+- Never force-push, overwrite remote changes, or discard existing user changes.
+- If validation fails or a merge conflict occurs, report the issue and stop before pushing.
+- For research experiments, commit the experiment code and frozen configuration before submitting Slurm jobs, and record the commit hash in the experiment metadata.
+- Do not create commits for discussion-only or analysis-only tasks.
 
 ## GPU scheduling and experiment records
 
