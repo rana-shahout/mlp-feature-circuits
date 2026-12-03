@@ -43,9 +43,9 @@ def plan(config):
            for kind in ("exact", "matched", "pruned") for density in densities]
     width = dict(zip(IDS, (8, 96, 128, 128)))[config["benchmark"]]
     return {"config": config, "teacher_fits": 1, "feature_fits": ["input", "hidden", "transcoder"],
-            "method_candidates": depth_rows + d2 + ["d3_native_compile"] +
+            "method_candidates": depth_rows + d2 + ["d3_native_compile", "d3_dense_bridge"] +
             [f"d3_bank_{size}" for size in sorted({0, min(16, width // 2), min(64, width)})],
-            "unsupported": ["dense bridge", "resume", "legacy import", "complete cost and interpretation reporting"]}
+            "unsupported": ["resume", "legacy import", "complete cost and interpretation reporting"]}
 
 
 def write_json(path, value):
@@ -60,7 +60,7 @@ def run(config, run_id):
     from dataclasses import replace
 
     from src.framework.benchmarks import DNF, LookupTeacher, dnf_inputs, make_dataset, make_teacher
-    from src.framework.fitting import (capture, choose_mask, fit_bridges, fit_features, fit_tree,
+    from src.framework.fitting import (capture, choose_mask, fit_bridges, fit_dense_bridge, fit_features, fit_tree,
                                        induced, refit_dictionary, stacked_weights, train_teacher)
     from src.framework.methods import Affine, compile_native
     from src.framework.editing import edit_metrics, fit_edits
@@ -85,7 +85,9 @@ def run(config, run_id):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     metadata = {"status": "running", "git_commit": revision, "seeds": seeds,
                 "slurm_job_ids": [os.environ["SLURM_JOB_ID"]], "device": config["device"],
-                "partition": os.environ.get("SLURM_JOB_PARTITION"), "checkpoint_paths": []}
+                "partition": os.environ.get("SLURM_JOB_PARTITION") or os.environ.get("MLP_FRAMEWORK_PARTITION"),
+                "gpu_type": torch.cuda.get_device_name() if config["device"] == "cuda" else None,
+                "checkpoint_paths": []}
     write_json(directory / "metadata.json", metadata)
     started = time.monotonic()
     try:
@@ -165,6 +167,8 @@ def run(config, run_id):
             models[name] = program
             diagnostics[name] = {"bank_size": size, "candidate_scores": evaluations}
         models["d3_native_compile"] = compile_native(source, hidden, bank, down)
+        models["d3_dense_bridge"] = fit_dense_bridge(
+            fit_cache, select_cache, source, hidden, down, config["feature_steps"], seeds["program"])
         lock = {}
         with torch.no_grad():
             for name, model_program in models.items():
@@ -191,6 +195,18 @@ def run(config, run_id):
         baseline = torch.cat([model(x) for x in test_inputs.split(128)])
         metadata["teacher_accuracy"] = float((baseline.argmax(-1) == labels).float().mean())
         metadata["teacher_nll"] = float(F.cross_entropy(baseline, labels))
+        with torch.no_grad():
+            select_logits = torch.cat([model(x) for x in select[0].split(128)])
+            metadata["teacher_select_accuracy"] = float((select_logits.argmax(-1) == select[1]).float().mean())
+            if transformer:
+                without_context = test_inputs.clone()
+                without_context[:, 1:9] = 31
+                ablated = torch.cat([model(x) for x in without_context.split(128)])
+                metadata["query_only_accuracy"] = float((ablated.argmax(-1) == labels).float().mean())
+                metadata["fit_value_frequency_accuracy"] = float((labels == fit[1].bincount().argmax()).float().mean())
+                metadata["structural_only"] = metadata["teacher_select_accuracy"] < 0.8
+        if hashlib.sha256(checkpoint.read_bytes()).hexdigest() != teacher_hash:
+            raise ValueError("Teacher checkpoint changed during comparison")
         variance = float(fit_cache.outputs.var(0, unbiased=False).mean())
         rows = []
         timing = []
@@ -224,16 +240,31 @@ def run(config, run_id):
                     u = model.norm_region(state) if transformer else state
                     predictions.append(model.suffix(state, candidate(u)))
                 logits = torch.cat(predictions)
+                d3 = {}
+                if name.startswith("d3"):
+                    true_score = hidden.encoder(test_cache.hidden - hidden.center)
+                    true_code = hidden.encode(test_cache.hidden)
+                    error = candidate.codes(test_cache.inputs) - true_code
+                    reconstruction_error = down(hidden.decoder(true_code)) - test_cache.outputs
+                    decoded_code_error = F.linear(error, candidate.readout.weight)
+                    d3 = {
+                        "pre_gate_mse": float(F.mse_loss(candidate.scores(test_cache.inputs), true_score)),
+                        "code_mse": float(error.square().mean()),
+                        "decoded_reconstruction_mse": float(reconstruction_error.square().mean()),
+                        "decoded_code_mse": float(decoded_code_error.square().mean()),
+                        "decoded_cross_term": float(2 * (decoded_code_error * reconstruction_error).mean()),
+                        "input_reconstruction_mse": float(F.mse_loss(source.reconstruct(test_cache.inputs), test_cache.inputs)),
+                    }
                 rows.append({"method": name, "status": "completed", "select_mse": score,
                              "test_mse": mse, "test_nmse": mse / variance if variance else None,
                              "test_agreement": float((logits.argmax(-1) == baseline.argmax(-1)).float().mean()),
                              "test_accuracy": float((logits.argmax(-1) == labels).float().mean()),
-                             "test_nll": float(F.cross_entropy(logits, labels))})
+                             "test_nll": float(F.cross_entropy(logits, labels)), **d3})
         for name, diag in diagnostics.items():
             if name not in lock:
                 rows.append({"method": name, "status": diag["status"]})
         with (directory / "metrics.csv").open("w") as stream:
-            writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(stream, fieldnames=list(dict.fromkeys(key for row in rows for key in row)))
             writer.writeheader()
             writer.writerows(rows)
         if patches:
@@ -244,6 +275,10 @@ def run(config, run_id):
         write_json(directory / "timing.json", timing)
         metadata["status"] = "incomplete"
         metadata["missing_deliverables"] = plan(config)["unsupported"]
+        metadata["candidate_count"] = len(rows)
+        metadata["evaluated_count"] = len(lock)
+        metadata["semantic_editing"] = "measured" if patches else "not_evaluated: no counterfactual oracle"
+        write_json(directory / "metadata.json", metadata)
         report(directory)
     except BaseException:
         metadata["status"] = "failed"
@@ -254,6 +289,8 @@ def run(config, run_id):
 
 
 def report(directory):
+    from statistics import median
+
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
@@ -275,9 +312,71 @@ def report(directory):
         plt.close(fig)
         links.append(f"![{family.upper()} held-out region NMSE](figures/{family}.png)\n\n"
                      f"[PDF](figures/{family}.pdf) · [Source metrics](metrics.csv)")
+    timing_path = directory / "timing.json"
+    if timing_path.exists():
+        timings = json.loads(timing_path.read_text())
+        metrics = {row["method"]: row for row in rows}
+        source = figures / "fidelity_vs_latency.csv"
+        with source.open("w") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(("method", "device", "batch", "median_us", "test_nmse"))
+            for row in timings:
+                name = row["method"]
+                nmse = "0" if name == "native" else metrics[name]["test_nmse"]
+                writer.writerow((name, row["device"], row["batch"], median(row["latency_us"]), nmse))
+        fig, axes = plt.subplots(1, 3, figsize=(10, 3.5), layout="constrained", sharey=True)
+        for size, ax in zip((1, 32, 256), axes):
+            for family in ("native", "d1", "d2", "d3"):
+                subset = [row for row in timings if row["batch"] == size and row["method"].startswith(family)
+                          and (row["method"] == "native" or metrics[row["method"]]["test_nmse"])]
+                ax.scatter([median(row["latency_us"]) for row in subset],
+                           [0 if row["method"] == "native" else float(metrics[row["method"]]["test_nmse"])
+                            for row in subset], label=family)
+            ax.set_xscale("log")
+            ax.set_xlabel("Median local latency (µs)")
+            ax.set_title(f"Batch {size}")
+        axes[0].set_ylabel("Held-out region NMSE")
+        axes[-1].legend()
+        for extension in ("png", "pdf"):
+            fig.savefig(figures / f"fidelity_vs_latency.{extension}", dpi=300)
+        plt.close(fig)
+        links.append("![Matched local latency and fidelity](figures/fidelity_vs_latency.png)\n\n"
+                     "[PDF](figures/fidelity_vs_latency.pdf) · [Source CSV](figures/fidelity_vs_latency.csv)")
+    edit_path = directory / "edits" / "metrics.json"
+    if edit_path.exists():
+        edit_rows = json.loads(edit_path.read_text())
+        edit_source = figures / "edit_outcomes.csv"
+        with edit_source.open("w") as stream:
+            writer = csv.DictWriter(stream, fieldnames=list(edit_rows[0]))
+            writer.writeheader()
+            writer.writerows(edit_rows)
+        for metric, label in (("budget", "Allowed scalar changes"),
+                              ("collateral_change", "Preservation prediction-change rate")):
+            fig, ax = plt.subplots(figsize=(6, 4), layout="constrained")
+            for control in ("gradient", "random"):
+                subset = [row for row in edit_rows if row["control"] == control
+                          and row[metric] is not None and row["target_success"] is not None]
+                ax.scatter([row[metric] for row in subset], [row["target_success"] for row in subset],
+                           label=control, alpha=0.6)
+            ax.set_xlabel(label)
+            ax.set_ylabel("Held-out target success rate")
+            ax.legend()
+            for extension in ("png", "pdf"):
+                fig.savefig(figures / f"edit_success_vs_{metric}.{extension}", dpi=300)
+            plt.close(fig)
+            links.append(f"[Edit success versus {label.lower()} (PDF)](figures/edit_success_vs_{metric}.pdf)"
+                         " · [Source CSV](figures/edit_outcomes.csv)")
+    metadata = json.loads((directory / "metadata.json").read_text())
+    lock = json.loads((directory / "selection_lock.json").read_text())
+    selected = [row for row in rows if row["method"] in lock["selected"].values()]
+    findings = "\n".join(f'- `{row["method"]}`: NMSE {float(row["test_nmse"]):.3f}, '
+                         f'agreement {float(row["test_agreement"]):.1%}.' for row in selected if row["test_nmse"])
     (directory / "SUMMARY.md").write_text("# Shared-teacher pilot measurements\n\n"
         "These results cover an incomplete pilot. See the run metadata and selection lock for coverage. "
-        "Fidelity is reported for one teacher seed.\n\n" + "\n\n".join(links) + "\n")
+        f"Teacher held-out task accuracy was {metadata['teacher_accuracy']:.1%}. "
+        f"{len([row for row in rows if row['status'] == 'completed'])} of {len(rows)} candidates were evaluated. "
+        "Fidelity is reported for one teacher seed. The following representatives were chosen on SELECT.\n\n"
+        + findings + "\n\n" + "\n\n".join(links) + "\n")
 
 
 def main():

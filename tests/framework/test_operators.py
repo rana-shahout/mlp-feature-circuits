@@ -109,3 +109,37 @@ def test_persistent_edit_noop_and_original_unchanged():
     torch.testing.assert_close(original(select), before)
     assert sum(int(request(torch.cat((fit, select, dataset.test.inputs)), clause)[0].sum())
                for clause in range(3)) == 108
+
+
+def test_dense_bridge_exports_without_teacher_calls(monkeypatch):
+    from src.framework.fitting import capture, fit_dense_bridge, fit_features
+
+    benchmark = BENCHMARKS[0]
+    teacher = make_teacher(benchmark).eval().requires_grad_(False)
+    data = make_dataset(benchmark, 1043, 43)
+    fit = capture(teacher, data.fit.inputs, 128)
+    select = capture(teacher, data.select.inputs, 64)
+    source = fit_features(fit.inputs, select.inputs, 2, 31)
+    target = fit_features(fit.hidden, select.hidden, 2, 32)
+    _, down = teacher.operators()
+    program = fit_dense_bridge(fit, select, source, target, down, 2, 41)
+    monkeypatch.setattr(teacher.region, "forward", lambda _: pytest.fail("called teacher"))
+    assert program(select.inputs).shape == select.outputs.shape
+
+
+@pytest.mark.cuda
+def test_cuda_topk_ties_and_compiled_swiglu():
+    if not torch.cuda.is_available():
+        pytest.skip("CUDA is unavailable")
+    model = make_teacher(SWIGLU).cuda().eval()
+    bank, down = model.operators()
+    x = torch.randn(2, 12, 32, device="cuda")
+    scores = torch.tensor([[2., 2., 1.]], device="cuda")
+    torch.testing.assert_close(topk(scores, 1).cpu(), topk(scores.cpu(), 1))
+
+    def identity(width):
+        op = Affine(torch.eye(width, device="cuda"), x.new_zeros(width))
+        return Dictionary(op, op.bias, op, None, rectify=False)
+
+    program = compile_native(identity(32), identity(128), bank, down)
+    torch.testing.assert_close(program(x), model.region(x))

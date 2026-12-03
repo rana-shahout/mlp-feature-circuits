@@ -253,3 +253,50 @@ def refit_dictionary(fit: Paired, select: Paired, warm: Dictionary, bank: Native
     if best is None:
         raise ValueError("Dictionary refit produced no finite SELECT checkpoint")
     return Dictionary(Affine(best[0], best[1]), warm.center, Affine(best[2], best[3]), warm.k)
+
+
+@dataclass(frozen=True)
+class DenseBridge:
+    source: Dictionary
+    hidden: Affine
+    output: Affine
+    readout: Affine
+    target_k: int | None
+
+    def scores(self, x: Tensor) -> Tensor:
+        return self.output(self.hidden(self.source.encode(x)).relu())
+
+    def codes(self, x: Tensor) -> Tensor:
+        scores = self.scores(x)
+        return scores.relu() if self.target_k is None else topk(scores, self.target_k)
+
+    def __call__(self, x: Tensor) -> Tensor:
+        return self.readout(self.codes(x))
+
+
+def fit_dense_bridge(fit: Paired, select: Paired, source: Dictionary, target: Dictionary,
+                     down: Affine, steps: int, seed: int) -> DenseBridge:
+    torch.manual_seed(seed)
+    fit_codes, select_codes = source.encode(fit.inputs), source.encode(select.inputs)
+    fit_scores = target.encoder(fit.hidden - target.center)
+    select_scores = target.encoder(select.hidden - target.center)
+    model = nn.Sequential(nn.Linear(fit_codes.shape[-1], 64), nn.ReLU(),
+                          nn.Linear(64, fit_scores.shape[-1])).to(fit.inputs)
+    optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
+    generator = torch.Generator().manual_seed(seed)
+    best = None
+    best_loss = float("inf")
+    for step in range(steps):
+        rows = torch.randint(len(fit_codes), (128,), generator=generator)
+        optimizer.zero_grad()
+        F.mse_loss(model(fit_codes[rows]), fit_scores[rows]).backward()
+        optimizer.step()
+        if (step + 1) % max(1, steps // 20) == 0 or step + 1 == steps:
+            with torch.no_grad():
+                loss = float(F.mse_loss(model(select_codes), select_scores))
+                if loss < best_loss:
+                    best, best_loss = deepcopy(model.state_dict()), loss
+    if best is None:
+        raise ValueError("Dense bridge has no finite SELECT checkpoint")
+    model.load_state_dict(best)
+    return DenseBridge(source, affine(model[0]), affine(model[2]), down.compose(target.decoder), target.k)

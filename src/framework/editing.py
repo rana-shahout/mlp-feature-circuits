@@ -6,13 +6,16 @@ import torch
 from torch.nn.functional import cross_entropy
 
 from src.framework.benchmarks import CLAUSES
-from src.framework.fitting import InducedReplacement, TreeReplacement
+from src.framework.fitting import DenseBridge, InducedReplacement, TreeReplacement
 from src.framework.methods import Affine, FeatureProgram
 
 
 def parameter(candidate):
     if isinstance(candidate, TreeReplacement):
         return candidate.tree.values, lambda value: replace(candidate, tree=replace(candidate.tree, values=value))
+    if isinstance(candidate, DenseBridge):
+        return candidate.output.weight, lambda value: replace(
+            candidate, output=Affine(value, candidate.output.bias))
     if isinstance(candidate, FeatureProgram):
         return candidate.combiner.weight, lambda value: replace(
             candidate, combiner=Affine(value, candidate.combiner.bias))
