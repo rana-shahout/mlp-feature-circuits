@@ -9,6 +9,14 @@
 - Submit from the repo root or use `sbatch --chdir="$HOME/mlp-feature-circuits"`. Create the ignored `logs/` directory before submission. Batch logs default to `logs/%x-%j.log`; pass `--output="$MLP_LOGS/%x-%j.log"` for pool logs. Retain job IDs, commands, logs, and `sacct` state and exit codes. Sandbox network restrictions may require scoped approval for Slurm commands.
 - Review the current spec for scientific rules. The provided training, evaluation, and sweep wrappers call the existing Stage 1 entry points. The sweep runs one existing tuning plan in one job, preserving its validation and selection sequence. Its plan must reference the verified baseline run. Avoid concurrent writers to one run.
 
+## Git workflow
+
+- Use the existing SSH remote for GitHub.
+- Review changes before committing.
+- Never commit checkpoints, datasets, virtual environments, credentials, or generated experiment outputs.
+- When the user requests a commit and push, perform both operations and verify that the local and remote commit hashes match.
+- Report the commit hash and final Git status.
+
 ## GPU scheduling and experiment records
 
 - Prefer `mit_normal_gpu` for long-running research experiments when the account has access and the requested resources are available. Use `mit_preemptable` for short tests or experiments with reliable checkpointing and resumption. If a long-running experiment needs to move to `mit_preemptable`, explain the reason and confirm the change with the user before submitting.
