@@ -1,0 +1,46 @@
+schema_version: 1
+campaign: direction1_final_logits
+data:
+  input_dim: 16
+  relevant: 10
+  clauses: 5
+  clause_sizes: [2, 3]
+  sizes: [512, 128, 128]
+  formula_seed: 43
+  data_seed: 1043
+  clause_mixture: 0.35
+teacher:
+  hidden: 32
+  seed: 2043
+  batch: 128
+  epoch_limits: [3]
+  lr: 0.003
+  patience: 3
+  readiness: 0.4
+search:
+  widths: [8, 16]
+  topk_fractions: [0.25, null]
+  learning_rates: [0.003]
+  output_weights: [1.0]
+  joint_input_weights: [1.0]
+  feature_trials: 2
+  feature_seeds: [3043, 3044, 3045]
+  feature_epochs: 2
+  feature_patience: 2
+  feature_batch: 128
+  feature_fit_rows: null
+  tree_trials: 2
+  raw_trials: 2
+  tree_fit_rows: null
+  tree_workers: 1
+  depths: [3, null]
+  leaves: [16, null]
+  min_samples_leaf: [2, 4]
+  pruning_quantiles: [0.25]
+  seed: 4043
+  shortlist_per_family: 1
+timing:
+  threads: 1
+  batches: [1, 256]
+  warmup: 3
+  repeats: 5

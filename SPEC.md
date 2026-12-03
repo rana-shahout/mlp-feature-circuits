@@ -5,6 +5,9 @@
 **Repository:** <https://github.com/rana-shahout/mlp-feature-circuits>  
 **Inspected revision:** `8712fe32331caafb9e139ffc43bb204e85ad7ef5`
 
+The active [Direction 1 specification](docs/framework/direction1.md) supersedes
+conflicting defaults below for the signed DNF final-logit campaign.
+
 ## 0. Goal, scope, and relationship to existing work
 
 Build one reusable experimental framework around frozen teachers, with three independently selectable methods:

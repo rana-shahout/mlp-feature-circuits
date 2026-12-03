@@ -2,6 +2,9 @@
 
 ## Current and historical specifications
 
+The active experiment is [Direction 1 — two-layer teacher](docs/framework/direction1.md).
+It distills final logits on a larger signed DNF benchmark.
+
 The [framework v1.0.0 specification](SPEC.md) and its [handoff prompt](CODEX_PROMPT.md)
 define the shared-teacher research framework. The original Stage 0/1 documentation
 below and the [archived v0.9 specification and prompt](docs/archive/8712fe32331caafb9e139ffc43bb204e85ad7ef5/)
