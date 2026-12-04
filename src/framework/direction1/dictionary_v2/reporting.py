@@ -73,6 +73,13 @@ def audit(root):
     save_json(root/"legacy-audit.json", rows)
 
 
+def anchor_tree(row, family, gate):
+    """Select the three anchor seeds, excluding gate ablations."""
+    settings = row["settings"]
+    return (settings is not None and settings["family"] == family and settings["gate"] == gate
+            and row["id"] == f'{family}-{gate}-{settings["seed"]}')
+
+
 def figures(bundle, metrics, dictionaries, native):
     import matplotlib
     matplotlib.use("Agg")
@@ -107,11 +114,15 @@ def figures(bundle, metrics, dictionaries, native):
             group = [r for r in dictionaries if r["settings"]["family"]==family and r["settings"]["gate"]==gate]
             for j,row in enumerate(group):
                 history = row["history"]
-                for ax, observations in ((axes[0,i],[h["select"]["main"] for h in history]),
-                                         (axes[1,i],[h["train_dead"] for h in history])):
-                    ax.plot([h["step"] for h in history],observations,color=color,alpha=.6,
-                            label=gate if j==0 else None)
-        axes[0,i].set(title=labels[family],ylabel="SELECT objective fidelity")
+                components = {"sae":(("lx","input"),), "tc":(("ly","direct"),),
+                              "oa":(("lx","input"),("oa","preservation")),
+                              "joint":(("lx","input"),("ly","direct"))}
+                updates = [h["step"] for h in history]
+                for (key, label), style in zip(components[family], ("-", "--")):
+                    axes[0,i].plot(updates, [h["select"][key] for h in history], color=color,
+                                   linestyle=style, alpha=.6, label=f"{gate} {label}" if j==0 else None)
+                axes[1,i].plot(updates,[h["train_dead"] for h in history],color=color,alpha=.6)
+        axes[0,i].set(title=labels[family],ylabel="SELECT NMSE")
         axes[1,i].set(xlabel="Optimizer updates",ylabel="Training dead fraction")
         axes[0,i].legend(fontsize=7)
     save(fig,"convergence")
@@ -123,7 +134,7 @@ def figures(bundle, metrics, dictionaries, native):
         for gate,color in colors.items():
             groups = {}
             for row in metrics:
-                if row["id"].startswith(f"{family}-{gate}-"):
+                if anchor_tree(row, family, gate):
                     groups.setdefault(row["budget"],[]).append(row)
             points = sorted(groups.values(),key=lambda group:budget_key(group[0]))
             ax.errorbar([statistics.mean(r["nodes"] for r in g) for g in points],
@@ -208,7 +219,7 @@ def report(root):
                 "Every primary setting uses three feature seeds on one teacher and partition. "
                 "The existing TEST split has prior exposure.\n\n")
         labels = {"sae":"SAE","tc":"TC","oa":"Output-aware SAE","joint":"Joint"}
-        text += "| Objective | Gate | Mean SELECT L0 | Matched / 3 | Converged / 3 | Recovered features per fit |\n"
+        text += "| Objective | Gate | Mean SELECT L0 | Matched / 3 | Converged / 3 | Recovery events per fit |\n"
         text += "| --- | --- | ---: | ---: | ---: | ---: |\n"
         for family in FAMILIES:
             for gate in GATES:
@@ -218,6 +229,21 @@ def report(root):
                 text += (f"| {labels[family]} | {gate} | {activity:.1f} | "
                          f"{sum(r['matched'] for r in group)} | {sum(r['converged'] for r in group)} | {recovered:.1f} |\n")
         text += "\n"
+        text += "Output-aware TopK ablation at a common 128-leaf budget. Values average the three seeds.\n\n"
+        text += "| Recipe | TEST accuracy | TEST logit NMSE | Realized nodes | Final dead fraction | Recovery events |\n"
+        text += "| --- | ---: | ---: | ---: | ---: | ---: |\n"
+        for recipe in ("legacy-recipe","random-unit","aligned-unit","topk"):
+            group = [r for r in all_metrics if r["settings"]["family"]=="oa"
+                     and r["id"]==f'{recipe}-{r["settings"]["seed"]}']
+            trees = [r for r in rows if r["budget"]==128 and any(r["id"]=="oa-"+d["id"] for d in group)]
+            if not trees:
+                continue
+            mean = lambda key: statistics.mean(r[key] for r in trees)
+            dead = statistics.mean(r["history"][-1]["train_dead"] for r in group)
+            recovery = statistics.mean(r["history"][-1]["recovered"] for r in group)
+            text += (f"| {recipe} | {mean('accuracy'):.2%} | {mean('nmse'):.4f} | "
+                     f"{mean('nodes'):.0f} | {dead:.1%} | {recovery:.1f} |\n")
+        text += "\nRecovery counts transitions, so a feature can contribute more than one event.\n\n"
         for name,label in (("dictionary-quality","Dictionary fidelity by achieved L0"),("convergence","Convergence and training dead features"),
                            ("trees","Accuracy versus realized tree size (mean ± sample SD)"),("latency","Logit NMSE versus complete CPU latency")):
             text += f"![{label}](figures/{name}.png)\n\n[PDF](figures/{name}.pdf)\n\n"

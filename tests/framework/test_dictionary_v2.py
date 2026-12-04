@@ -1,5 +1,4 @@
 import itertools
-import tempfile
 from pathlib import Path
 
 import joblib
@@ -129,3 +128,13 @@ def test_resume_and_selective_features(tmp_path):
     torch.testing.assert_close(resumed.encoder(x)[:,[1,4]],resumed.encoder.features(x,[1,4]))
     with pytest.raises(ValueError,match="identity"):
         fit(p,{"teacher":"different"},teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"resume.pt")
+
+
+
+def test_tree_curves_exclude_nonanchor_sparsity_levels():
+    from src.framework.direction1.dictionary_v2.reporting import anchor_tree
+
+    row = {"settings": {"family": "oa", "gate": "topk", "seed": 43}, "id": "oa-topk-43"}
+    assert anchor_tree(row, "oa", "topk")
+    assert not anchor_tree(row | {"id": "oa-topk-k8-43"}, "oa", "topk")
+    assert not anchor_tree(row | {"id": "oa-topk-k32-43"}, "oa", "topk")
