@@ -240,11 +240,13 @@ def main():
     parser.add_argument("--dataset")
     parser.add_argument("--config", type=Path)
     parser.add_argument("--index", type=int)
+    parser.add_argument("--shards", type=int, default=1)
     args = parser.parse_args()
     if args.stage == "init":
         initialize(args.config, args.dataset, args.run_dir.name)
     elif args.stage == "fit":
-        fit_task(args.run_dir, args.index)
+        for index in range(args.index, len(read_json(args.run_dir / "plan.json")), args.shards):
+            fit_task(args.run_dir, index)
     elif args.stage == "smoke":
         tasks = read_json(args.run_dir / "plan.json")
         fit_task(args.run_dir, 0, smoke=True)

@@ -10,8 +10,8 @@
 source ./scripts/slurm/common.sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
 test "$2" = --run-dir
-cd "$3/source"
+cd "${SENSITIVITY_SOURCE:-$3/source}"
 if [[ "$1" == fit ]]; then
-    set -- "$@" --index "${SLURM_ARRAY_TASK_ID:?}"
+    set -- "$@" --index "${SLURM_ARRAY_TASK_ID:?}" --shards 24
 fi
 exec python -m src.framework.direction1.sensitivity "$@"
