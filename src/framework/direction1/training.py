@@ -28,7 +28,7 @@ def predictions(model, x, batch=2048):
     return torch.cat([model(chunk) for chunk in x.split(batch)])
 
 
-def fit_epochs(model, optimizer, fit, batch, seed, budget, patience, loss, validation, checkpoint):
+def fit_epochs(model, optimizer, fit, batch, seed, budget, patience, loss, validation, checkpoint, post_step=None):
     generator = torch.Generator(device=fit.device).manual_seed(seed)
     best, best_score, stale, start = None, -float("inf"), 0, 0
     history = []
@@ -48,6 +48,8 @@ def fit_epochs(model, optimizer, fit, batch, seed, budget, patience, loss, valid
             value = loss(ids)
             value.backward()
             optimizer.step()
+            if post_step is not None:
+                post_step()
             total += value.detach() * len(ids)
         model.eval()
         with torch.no_grad():
