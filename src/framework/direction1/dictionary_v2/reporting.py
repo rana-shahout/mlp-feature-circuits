@@ -84,6 +84,7 @@ def figures(bundle, metrics, dictionaries, native):
     import matplotlib
     matplotlib.use("Agg")
     from matplotlib import pyplot as plt
+    from matplotlib.ticker import LogLocator, NullFormatter, ScalarFormatter
 
     labels = dict(sae="SAE", tc="TC", oa="Output-aware SAE", joint="Joint")
     colors = dict(zip(GATES, ("#286393","#cc791e","#2a855d","#92458e")))
@@ -156,6 +157,9 @@ def figures(bundle, metrics, dictionaries, native):
         ax.scatter([r[key] for r in raw],[r["nmse"] for r in raw],c="#555555",label="Raw")
         ax.scatter(native[key],0,c="black",marker="D",label="Teacher")
         ax.set(xscale="log",xlabel=f"Complete CPU latency (µs), batch {batch}",ylabel="TEST logit NMSE")
+        ax.xaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+        ax.xaxis.set_major_formatter(ScalarFormatter())
+        ax.xaxis.set_minor_formatter(NullFormatter())
         ax.legend(fontsize=7)
     save(fig,"latency")
 
