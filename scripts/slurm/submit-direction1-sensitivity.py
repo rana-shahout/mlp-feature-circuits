@@ -62,7 +62,10 @@ def main():
         args = [*options, script, stage, "--run-dir", str(raw)]
         if other:
             args += ["--other-run", str(other)]
-        subprocess.run(["sbatch", "--test-only", *args], check=True)
+        # Resource validation is independent of parent eligibility. Slurm's
+        # test-only mode can reject held dependencies without testing resources.
+        check_args = [arg for arg in args if not arg.startswith("--dependency=")]
+        subprocess.run(["sbatch", "--test-only", *check_args], check=True)
         command = ["sbatch", "--parsable", *args]
         job = subprocess.check_output(command, text=True).strip().split(";")[0]
         if not job.isdigit():
@@ -81,7 +84,10 @@ def main():
         smoke = submit(run, "smoke", ["--partition=mit_preemptable", "--gpus=l40s:1",
                                        "--time=00:06:00", "--mem=6G"])
         gpu = ["--partition=mit_normal_gpu", "--gpus=l40s:1", "--kill-on-invalid-dep=yes"]
-        fits = submit(run, "fit", gpu + ["--array=0-23%1", "--time=01:30:00"], "afterok:"+smoke)
+        smoke_state = subprocess.check_output(["sacct", "-X", "-j", smoke, "-n", "-P",
+                                               "-o", "State,ExitCode"], text=True).strip()
+        smoke_gate = None if smoke_state == "COMPLETED|0:0" else "afterok:"+smoke
+        fits = submit(run, "fit", gpu + ["--array=0-23%1", "--time=01:30:00"], smoke_gate)
         calibration = submit(run, "calibrate", gpu + ["--time=01:00:00"], "afterok:"+fits)
         finishes.append(submit(run, "finish", ["--partition=mit_normal", "--time=02:00:00"],
                                "afterany:"+calibration))
