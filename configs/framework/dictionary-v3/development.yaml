@@ -1,0 +1,53 @@
+schema: 3
+datasets:
+  dnf: 20261203T174023Z-47e1bae2-6dec-4a8c-a5bf-314e5ba28c5f
+  digits8x8: 20261203T184642Z-998425d6-05ea-4f78-83fb-026834511e27
+seeds: [3043, 3044, 3045]
+targets:
+  relative_l0: 0.10
+  input_nmse: 0.10
+  output_nmse: 0.02
+  dead_fraction: 0.05
+  relative_fidelity_change: 0.05
+  relative_activity_change: 0.05
+  max_gap: 0.02
+search:
+  anchors: [[128, 16], [256, 32]]
+  edge_cases: [[64, 8], [512, 64]]
+  coefficients:
+    relu: [0.0001, 0.003, 0.09]
+    jump: [0.00003, 0.0009, 0.027]
+  refine: 2
+  calibration_steps: 6000
+  dense_width: 512
+  dense_seeds: [3043]
+training:
+  steps: 20000
+  review_steps: 15000
+  min_steps: 10000
+  eval_every: 1000
+  batch: 256
+  lr: 0.003
+  threshold_lr_ratio: 0.20
+  betas: [0.9, 0.999]
+  adam_eps: 0.00000001
+  weight_decay: 0.0
+  lr_warmup: 400
+  sparsity_warmup: 2400
+  schedule: cosine
+  clip: 5.0
+  aux: 0.03125
+  aux_k: 32
+  dead_after: 8192
+  calibration_rows: 4096
+  diagnostic_rows: 4096
+  bandwidth: 0.5
+  score_scale: 0.15
+  normalization: unit
+  initialization: aligned
+  learned_center: false
+  controller_gain: 0.5
+  recycle_every: 0
+  recycle_limit: 8
+  alpha: 1.0
+  beta: 1.0

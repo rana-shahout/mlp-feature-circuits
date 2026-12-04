@@ -12,6 +12,9 @@ The versioned [Direction 1 dictionary-learning v2 specification](DICTIONARY_LEAR
 adds a separate frozen-teacher validation campaign. Earlier procedures below
 remain the historical reference.
 
+[Dictionary Learning v3](docs/framework/dictionary-v3.md) defines a separate
+FIT/SELECT-only dictionary-quality stage before further Direction 1 program learning.
+
 ## 0. Goal, scope, and relationship to existing work
 
 Build one reusable experimental framework around frozen teachers, with three independently selectable methods:
