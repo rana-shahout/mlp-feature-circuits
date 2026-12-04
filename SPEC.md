@@ -8,6 +8,10 @@
 The active [Direction 1 specification](docs/framework/direction1.md) supersedes
 conflicting defaults below for the signed DNF final-logit campaign.
 
+The versioned [Direction 1 dictionary-learning v2 specification](DICTIONARY_LEARNING.md)
+adds a separate frozen-teacher validation campaign. Earlier procedures below
+remain the historical reference.
+
 ## 0. Goal, scope, and relationship to existing work
 
 Build one reusable experimental framework around frozen teachers, with three independently selectable methods:
