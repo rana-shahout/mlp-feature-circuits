@@ -1,6 +1,7 @@
 """Register the complete CART campaign or resume a registered dataset."""
 
 import argparse
+from collections import defaultdict
 from datetime import datetime, timezone
 import os
 from pathlib import Path
@@ -14,6 +15,17 @@ import yaml
 from src.framework.direction1.artifacts import digest, read_json, save_json
 from src.framework.direction1.cart.campaign import PROVENANCE, inventory
 from src.framework.direction1.cart.report import index
+
+
+def historical_tc(run_root, dataset):
+    groups = defaultdict(list)
+    for path in (run_root / "dictionary-v2" / dataset).glob("*/trees/selection.json"):
+        for row in read_json(path):
+            if row["id"].startswith("tc-") and row["id"].endswith(("-3043", "-3044", "-3045")):
+                groups[row["id"]].append(row)
+    return {key: dict(budgets=len(rows), distinct_nodes=len({row["nodes"] for row in rows}))
+            for key, rows in groups.items()}
+
 
 
 def register(dataset):
@@ -45,7 +57,7 @@ def register(dataset):
                     source=str(source), dictionary_run=str(source_run),
                     dictionary_identity={k: dictionary[k] for k in PROVENANCE},
                     dictionary_targets=dictionary_plan["targets"], git_commit=revision,
-                    split_hashes=data["hashes"],
+                    split_hashes=data["hashes"], historical_tc=historical_tc(run_root, dataset),
                     hashes={k: digest(raw / k) for k in ("config.yaml", "inventory.json")})
     save_json(raw / "manifest.json", manifest)
     save_json(bundle / "metadata.json", manifest | dict(status="planned", seeds=plan["dictionary_seeds"],
@@ -61,8 +73,13 @@ def register(dataset):
     return raw
 
 
-def spec(indices, limit):
-    return ",".join(str(i) for i in indices) + f"%{limit}"
+def shards(raw, stage, indices, size, limit):
+    directory = raw / "slurm-shards"
+    directory.mkdir(exist_ok=True)
+    path = directory / f"{stage}-{uuid.uuid4()}.json"
+    groups = [indices[i:i + size] for i in range(0, len(indices), size)]
+    save_json(path, groups)
+    return f"--array=0-{len(groups)-1}%{limit}", ["--indices-file", str(path)]
 
 
 def schedule(raw, *, development=False, barriers=()):
@@ -73,13 +90,18 @@ def schedule(raw, *, development=False, barriers=()):
     missing = [e for e in entries if e.get("encoder") and not e["encoder_hash"]]
     dataset = manifest["dataset"]
 
-    def submit(stage, flags=(), dependencies=()):
+    def submit(stage, flags=(), dependencies=(), *, indices=None):
         dependencies = [job for job in dependencies if job]
         gpu = stage == "seed"
         request = [f"--partition={'mit_normal_gpu' if gpu else 'mit_normal'}",
                    f"--job-name=cart-{dataset}-{stage}", f"--output={bundle}/logs/%x-%A_%a.log",
-                   *(["--gpus=l40s:1", "--time=01:30:00", "--mem=12G"] if gpu else []), *flags]
+                   *(["--gpus=l40s:1", "--time=03:00:00", "--mem=12G"] if gpu else []), *flags]
         invocation = ["scripts/slurm/cart-study.sbatch", stage, str(raw)]
+        if indices is not None:
+            size = 8 if gpu or dataset == "dnf" else 12
+            array, arguments = shards(raw, stage, indices, size, 1 if gpu else 10)
+            request.append(array)
+            invocation.extend(arguments)
         subprocess.run(["sbatch", "--test-only", *request, *invocation], check=True)
         if dependencies:
             request += ["--dependency=afterok:" + ":".join(dependencies), "--kill-on-invalid-dep=yes"]
@@ -100,7 +122,7 @@ def schedule(raw, *, development=False, barriers=()):
         return schedule_development(raw, entries, missing, submit)
     seal = barriers
     tests = [i for i, e in enumerate(entries) if not (raw / "trees" / e["id"] / "test-done.json").exists()]
-    evaluation = submit("test", ["--array=" + spec(tests, 10), "--time=02:00:00"], seal) if tests else None
+    evaluation = submit("test", ["--time=02:00:00"], seal, indices=tests) if tests else None
     if not (bundle / "SUMMARY.md").exists():
         submit("report", ["--time=02:00:00", "--mem=24G"], [*seal, evaluation])
 
@@ -111,18 +133,18 @@ def schedule_development(raw, entries, missing, submit):
     smoke = None if (raw / "smoke-done.json").exists() else submit("smoke", ["--time=02:00:00"])
     need_seed = [i for i, e in enumerate(missing)
                  if not Path(e["encoder"]).with_name("certificate.json").exists()]
-    seeds = submit("seed", ["--array=" + spec(need_seed, 1)], [smoke]) if need_seed else None
+    seeds = submit("seed", dependencies=[smoke], indices=need_seed) if need_seed else None
     primary = []
     for new in (False, True):
         need = [i for i, e in enumerate(entries) if (e in missing) == new and
                 not (raw / "trees" / e["id"] / "primary-done.json").exists()]
         if need:
-            primary.append(submit("primary", ["--array=" + spec(need, 10)], [smoke, seeds if new else None]))
+            primary.append(submit("primary", dependencies=[smoke, seeds if new else None], indices=need))
     refine = (None if (raw / "refinement.json").exists()
               else submit("refine", ["--time=00:30:00"], primary))
     need_extra = [i for i, e in enumerate(entries)
                   if not (raw / "trees" / e["id"] / "extra-done.json").exists()]
-    extra = submit("extra", ["--array=" + spec(need_extra, 10)], [refine]) if need_extra else None
+    extra = submit("extra", dependencies=[refine], indices=need_extra) if need_extra else None
     seal = submit("lock", ["--time=01:00:00"], [refine, extra])
     return seal
 

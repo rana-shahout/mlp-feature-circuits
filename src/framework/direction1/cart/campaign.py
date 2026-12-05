@@ -219,12 +219,12 @@ def fit_candidate(raw, manifest, plan, entry, phase):
             tree_path = directory / f"{key}.joblib"
             paths = leaf_paths(model) if model is not None else None
             features = paths[2] if paths else 0
-            nodes = model.tree_.node_count if model else 1
+            nodes = int(model.tree_.node_count) if model else 1
             row = dict(key=key, study=study, budget=budget, settings=settings,
                        tree_parameters=model.get_params() if model else None,
-                       nodes=nodes, leaves=model.get_n_leaves() if model else 1,
-                       depth=model.get_depth() if model else 0, features=features,
-                       internal=nodes - (model.get_n_leaves() if model else 1),
+                       nodes=nodes, leaves=int(model.get_n_leaves()) if model else 1,
+                       depth=int(model.get_depth()) if model else 0, features=features,
+                       internal=nodes - (int(model.get_n_leaves()) if model else 1),
                        full_macs=macs["full_macs"],
                        static_macs=macs["input"] * features if macs["selective"] else None)
             if study == "depth" and budget is not None:
@@ -319,6 +319,7 @@ def main():
     parser.add_argument("stage", choices=("smoke", "seed", "primary", "refine", "extra", "lock", "test", "report"))
     parser.add_argument("raw", type=Path)
     parser.add_argument("--index", type=int, default=int(os.environ.get("SLURM_ARRAY_TASK_ID", 0)))
+    parser.add_argument("--indices-file", type=Path)
     args = parser.parse_args()
     raw, stage = args.raw, args.stage
     manifest, plan, entries = context(raw)
@@ -326,12 +327,17 @@ def main():
         smoke(raw, manifest, plan, entries)
     elif stage in ("refine", "lock"):
         freeze(raw, manifest, plan, entries, stage == "lock")
-    elif stage == "seed":
-        new_seed(raw, manifest, [e for e in entries if e.get("encoder") and not e["encoder_hash"]][args.index])
-    elif stage in ("primary", "extra"):
-        fit_candidate(raw, manifest, plan, entries[args.index], stage)
-    elif stage == "test":
-        test_candidate(raw, manifest, entries[args.index])
+    elif stage in ("seed", "primary", "extra", "test"):
+        indices = read_json(args.indices_file)[args.index] if args.indices_file else [args.index]
+        if stage == "seed":
+            entries = [e for e in entries if e.get("encoder") and not e["encoder_hash"]]
+        for i in indices:
+            if stage == "seed":
+                new_seed(raw, manifest, entries[i])
+            elif stage == "test":
+                test_candidate(raw, manifest, entries[i])
+            else:
+                fit_candidate(raw, manifest, plan, entries[i], stage)
     else:
         from .report import report
         report(raw, manifest, plan, entries)

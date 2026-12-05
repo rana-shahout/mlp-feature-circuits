@@ -233,6 +233,7 @@ def figures(bundle, groups, teacher, selections):
 
 
 def report(raw, manifest, plan, entries):
+    from scipy.stats import spearmanr
     from .campaign import fit_rows
     bundle = Path(manifest["bundle"])
     rows, per_seed, quality = {}, [], {}
@@ -298,6 +299,20 @@ def report(raw, manifest, plan, entries):
                                             attained=bool(best), budget=best["budget"] if best else None,
                                             nodes=best["test"]["nodes"][0] if best else None,
                                             depth=best["test"]["depth"][0] if best else None))
+    associations = []
+    for k in (16, 64, 256):
+        for family in OBJECTIVES:
+            comparable = [row for row in per_seed if row["study"] == "leaf" and row["budget"] == k
+                          and row["stage"] == "anchor"
+                          and quality[row["dictionary"]]["settings"]["family"] == family]
+            for metric in ("lx", "ly", "oa", "probe", "l0", "dead_fraction"):
+                pairs = [(quality[r["dictionary"]][metric], r["select_nmse"]) for r in comparable
+                         if quality[r["dictionary"]][metric] is not None]
+                if len(pairs) > 2:
+                    left, right = zip(*pairs)
+                    rho = float(spearmanr(left, right).statistic) if len(set(left)) > 1 and len(set(right)) > 1 else None
+                    associations.append(dict(family=family, budget=k, quality_metric=metric, n=len(pairs), rho=rho))
+    write_csv(bundle / "quality-associations.csv", associations)
     write_csv(bundle / "metrics.csv", per_seed)
     write_csv(bundle / "coverage.csv", coverage)
     write_csv(bundle / "observed-thresholds.csv", target_rows)
@@ -325,11 +340,16 @@ def report(raw, manifest, plan, entries):
              "Depth budgets remain separate even when realized sizes coincide. "
              "Refinement uses development-stage sizes. Selective extraction figures report structure and "
              "analytical MACs in the metrics rather than latency.\n\n")
+    historical = list(manifest.get("historical_tc", {}).values())
+    if historical:
+        requested = sorted({r["budgets"] for r in historical})
+        realized = sorted({r["distinct_nodes"] for r in historical})
+        text += f"The archived v2 TC SELECT fits used {requested} budgets per seed and realized {realized} distinct sizes. These are separate protocols.\n\n"
     for stem, label in (("size-accuracy", "Accuracy versus nodes"), ("depth-accuracy", "Accuracy versus permitted depth"),
                         ("size-nmse", "Output NMSE versus nodes"), ("structure-distinct", "Distinct features per path")):
         text += f"![{label}](figures/{stem}.png)\n\n[PDF](figures/{stem}.pdf)\n\n"
     text += ("[Per-seed metrics and fitted tree paths](metrics.csv) · [Coverage](coverage.csv) · "
-             "[Aggregates](aggregates.json) · [Dictionary quality](dictionary-quality.json) · "
+             "[Aggregates](aggregates.json) · [Dictionary quality](dictionary-quality.json) · [SELECT associations](quality-associations.csv) · "
              "[SELECT-locked comparisons](select-comparisons.json) · [Exploratory threshold crossings](observed-thresholds.csv) · "
              "[All fixed configurations](figures/all-configurations.pdf) · [Supplementary figures](figures/)\n")
     atomic(bundle / "SUMMARY.md", lambda tmp: tmp.write_text(text))

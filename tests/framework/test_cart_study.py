@@ -37,3 +37,26 @@ def test_aggregation_and_plot_deduplication():
     curves = [dict(study="leaf", budget=i, seed_nodes=nodes)
               for i, nodes in [(2, [3, 3]), (3, [5, 3]), (4, [5, 3]), (5, [5, 5])]]
     assert [row["budget"] for row in ordered(curves, "leaf")] == [2, 3, 5]
+
+
+def test_development_serializes_artifacts_and_resumes(tmp_path, monkeypatch):
+    from src.framework.direction1.cart import campaign
+
+    x = np.arange(16, dtype=np.float32).reshape(-1, 1)
+    y = np.column_stack([x[:, 0], -x[:, 0]])
+    labels = y.argmax(axis=1)
+
+    def load(raw, manifest, entry, directory):
+        return {"fit": (x, y, labels), "select": (x, y, labels)}, {
+            "input": 1, "full_macs": 1, "selective": True}
+
+    monkeypatch.setattr(campaign, "banks", load)
+    entry = dict(id="fixture", primary=True)
+    plan = dict(leaf_budgets=[2, None], depth_budgets=[1, None], tree_seed=7,
+                secondary_budgets=[], secondary=[])
+    campaign.fit_candidate(tmp_path, {}, plan, entry, "primary")
+    rows = campaign.fit_rows(tmp_path, entry)
+    assert len(rows) == 5
+    assert len(list(tmp_path.glob("trees/*/*.joblib"))) == 4
+    campaign.fit_candidate(tmp_path, {}, plan, entry, "primary")
+    assert campaign.fit_rows(tmp_path, entry) == rows
