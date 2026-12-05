@@ -12,10 +12,11 @@ import yaml
 from src.framework.direction1.artifacts import atomic, digest, read_json, save_json
 from src.framework.direction1.run import config_for, cuda, load_teacher, lock, split
 from src.framework.direction1.training import save_torch
-from src.framework.direction1.dictionary_v2.objectives import Dictionary
 
-from .diagnostics import probe, rank, readiness, relevant, utilization
-from .optimization import fit
+from ..dictionary.calibration import rank, refine
+from ..dictionary.diagnostics import probe, readiness, relevant, utilization
+from ..dictionary.objectives import Dictionary
+from ..dictionary.optimization import fit
 
 FAMILIES = ("sae","tc","oa","joint")
 GATES = ("relu","topk","batchtopk","jump")
@@ -95,23 +96,6 @@ def exact_controls(teacher,x,y,plan):
     torch.testing.assert_close(reconstruction.input_head(reconstruction.encoder(x)),x,atol=1e-6,rtol=1e-6)
     torch.testing.assert_close(tc.output_head(tc.encoder(x)),teacher(x),atol=2e-5,rtol=2e-5)
     return dict(input_mse=error_x,native_tc_mse=error_y)
-
-
-def refine(trials,target):
-    """Propose geometric interpolation or one-sided expansion in coefficient space."""
-    points=sorted((r["coefficient"],r["l0"]) for r in trials)
-    brackets=[(a,b) for a,b in zip(points,points[1:]) if (a[1]-target)*(b[1]-target)<0]
-    if brackets:
-        a,b=min(brackets,key=lambda ab: abs(ab[0][1]-target)+abs(ab[1][1]-target))
-        return (a[0]*b[0])**.5
-    best=min(range(len(points)), key=lambda i:abs(points[i][1]-target))
-    if best==0 and points[0][1]<target:
-        return points[0][0]/5
-    if best==len(points)-1 and points[-1][1]>target:
-        return points[-1][0]*5
-    neighbors=[i for i in (best-1,best+1) if 0<=i<len(points)]
-    i=min(neighbors,key=lambda i:abs(points[i][1]-target))
-    return (points[i][0]*points[best][0])**.5
 
 
 def run_family(raw,family,smoke=False):

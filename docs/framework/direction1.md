@@ -1,6 +1,9 @@
 # Direction 1 — two-layer teacher
 
-The active research experiment targets the final logits of a 64 → 256 → 2
+For current dictionary training and loading, start with the
+[canonical v3 guide](../../DICTIONARY_LEARNING.md).
+
+The historical research experiment targets the final logits of a 64 → 256 → 2
 teacher with one hidden ReLU. It uses the existing `OriginalMLP` directly.
 The historical three-layer/local-region framework remains available separately.
 This campaign schedules only signed DNF final-logit experiments.
@@ -53,7 +56,7 @@ comparison table, with full metrics and timings linked separately.
 
 `configs/framework/direction1-digits.yaml` uses sklearn's 1,797 unique
 8×8 digit images, fixed pixels/16 scaling, and a stratified 1,257/270/270
-split. The current digits model is 64 → 256 → 10, with final logits as the
+split. The digits model is 64 → 256 → 10, with final logits as the
 target. Search uses a digits-specific depth, leaf-count and leaf-size grid.
 
 `python -m src.framework.direction1.analysis --run-dir RAW_RUN --out NEW_REPORT`

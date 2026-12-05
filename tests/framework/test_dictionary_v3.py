@@ -5,10 +5,13 @@ import pytest
 import torch
 import yaml
 
-from src.framework.direction1.dictionary_v3.campaign import FAMILIES, GATES, exact_controls, parameters, refine
-from src.framework.direction1.dictionary_v3.diagnostics import probe, utilization
-from src.framework.direction1.dictionary_v3.optimization import fit,recycle
-from src.framework.direction1.dictionary_v2.objectives import Dictionary
+from src.framework.direction1.dictionary.calibration import refine
+from src.framework.direction1.dictionary.checkpoints import load_dictionary, load_encoder
+from src.framework.direction1.dictionary.diagnostics import probe, utilization
+from src.framework.direction1.dictionary.objectives import Dictionary
+from src.framework.direction1.dictionary.optimization import fit
+from src.framework.direction1.dictionary.recovery import recycle
+from src.framework.direction1.dictionary_v3.campaign import FAMILIES, GATES, exact_controls, parameters
 from src.models import OriginalMLP
 
 
@@ -42,6 +45,25 @@ def test_training_probe_and_diagnostics(tmp_path,family,gate):
     assert 0 <= probe(model,x[:32],y[:32],x[32:],y[32:],8)["select"]["agreement"] <= 1
     assert diag["training"]["dead"]==history[best]["dead"]
     assert all(p.grad is None for p in teacher.parameters())
+
+    restored = load_dictionary(tmp_path / "state.pt", x[:32], y[:32])
+    torch.save(model.encoder.export(), tmp_path / "encoder.pt")
+    exported = load_encoder(tmp_path / "encoder.pt")
+    indices = [3, 0, 5]
+    expected = model.encoder(x)
+    torch.testing.assert_close(restored.encoder(x), expected)
+    torch.testing.assert_close(exported(x), expected)
+    for original, loaded in ((model.input_head, restored.input_head),
+                             (model.output_head, restored.output_head)):
+        if original is not None:
+            torch.testing.assert_close(original(expected), loaded(expected))
+        else:
+            assert loaded is None
+    if gate == "topk":
+        with pytest.raises(ValueError, match="Competitive TopK"):
+            exported.features(x, indices)
+    else:
+        torch.testing.assert_close(exported.features(x, indices), expected[:, indices])
 
 
 def test_refinement_and_recovery():

@@ -1,6 +1,5 @@
 """Frozen-teacher dictionary validation and independent CART stages."""
 
-import argparse
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
@@ -192,28 +191,8 @@ def fit_trees(root):
         save_json(folder/"selection.json", rows)
 
 
-def main():
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage",choices=("init","smoke","fit","trees","report","audit"))
-    parser.add_argument("--run-dir",type=Path)
-    parser.add_argument("--config",type=Path)
-    parser.add_argument("--dataset")
-    parser.add_argument("--family",choices=FAMILIES)
-    args=parser.parse_args()
-    if args.stage == "init":
-        print(register(args.config,args.dataset,args.run_dir.name))
-    elif args.stage == "smoke":
-        for family in FAMILIES:
-            train(args.run_dir,family,smoke=True)
-    elif args.stage == "fit":
-        index = int(os.environ.get("SLURM_ARRAY_TASK_ID","0"))
-        train(args.run_dir,args.family or FAMILIES[index])
-    elif args.stage == "trees":
-        fit_trees(args.run_dir)
-    else:
-        from .reporting import audit, report
-        (audit if args.stage == "audit" else report)(args.run_dir)
-
-
 if __name__ == "__main__":
-    main()
+    raise SystemExit(
+        "Dictionary v2 is historical. Replay it at the recorded Git commit. "
+        "Use scripts/slurm/submit-dictionary-v3.py for new dictionary training."
+    )

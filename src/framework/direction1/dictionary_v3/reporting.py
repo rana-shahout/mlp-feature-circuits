@@ -15,7 +15,7 @@ from src.framework.direction1.artifacts import atomic, read_json, save_json
 from src.framework.direction1.run import csv_write, lock
 
 from .campaign import FAMILIES, GATES, context
-from .diagnostics import relevant
+from ..dictionary.diagnostics import relevant
 
 NAMES = {"sae":"SAE","tc":"TC","oa":"Output-aware SAE","joint":"Joint SAE + TC"}
 COLORS = dict(zip(GATES,("#26709a","#c2651b","#217958","#964389")))

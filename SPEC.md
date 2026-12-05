@@ -5,15 +5,13 @@
 **Repository:** <https://github.com/rana-shahout/mlp-feature-circuits>  
 **Inspected revision:** `8712fe32331caafb9e139ffc43bb204e85ad7ef5`
 
-The active [Direction 1 specification](docs/framework/direction1.md) supersedes
-conflicting defaults below for the signed DNF final-logit campaign.
-
-The versioned [Direction 1 dictionary-learning v2 specification](DICTIONARY_LEARNING.md)
-adds a separate frozen-teacher validation campaign. Earlier procedures below
-remain the historical reference.
-
-[Dictionary Learning v3](docs/framework/dictionary-v3.md) defines a separate
-FIT/SELECT-only dictionary-quality stage before further Direction 1 program learning.
+[Dictionary Learning v3](DICTIONARY_LEARNING.md) is the canonical Direction 1
+dictionary workflow. It develops dictionaries on frozen DNF and Digits8x8
+teachers using FIT and SELECT. No sparse configuration met all existing
+three-seed readiness criteria. The [final-logit tree study](docs/framework/direction1.md)
+and [Dictionary Learning v2](docs/archive/dictionary-learning-v2.md) are
+historical experiments. The shared-teacher specification below remains the
+reference for the broader framework.
 
 ## 0. Goal, scope, and relationship to existing work
 

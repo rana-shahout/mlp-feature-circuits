@@ -1,5 +1,7 @@
 # Direction 1 controlled sensitivity
 
+This historical campaign predates the [canonical v3 workflow](../../DICTIONARY_LEARNING.md).
+
 The frozen run specification is `configs/framework/sensitivity/v1.yaml`. Each
 dataset uses its archived two-layer teacher, cached FIT/SELECT logits and fixed
 split hashes. No teacher is retrained. Overlapping A/B/C training settings

@@ -7,6 +7,7 @@ import pytest
 import torch
 import yaml
 
+from src.framework.direction1.dictionary.checkpoints import load_dictionary
 from src.framework.direction1.dictionary_v2.campaign import FAMILIES, GATES, settings
 from src.framework.direction1.dictionary_v2.gates import Jump, batch_topk, topk
 from src.framework.direction1.dictionary_v2.objectives import Dictionary
@@ -126,6 +127,9 @@ def test_resume_and_selective_features(tmp_path):
     direct,_=fit(*args,tmp_path/"direct.pt")
     torch.testing.assert_close(resumed.encoder(x),direct.encoder(x),rtol=0,atol=0)
     torch.testing.assert_close(resumed.encoder(x)[:,[1,4]],resumed.encoder.features(x,[1,4]))
+    restored = load_dictionary(tmp_path / "resume.pt", x[:32], y[:32])
+    torch.testing.assert_close(restored.encoder(x), resumed.encoder(x), rtol=0, atol=0)
+
     with pytest.raises(ValueError,match="identity"):
         fit(p,{"teacher":"different"},teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"resume.pt")
 
