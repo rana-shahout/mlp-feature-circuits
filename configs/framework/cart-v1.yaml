@@ -1,0 +1,18 @@
+version: 1
+tree_seed: 4043
+dictionary_seeds: [3043, 3044, 3045, 3046, 3047]
+leaf_budgets: [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1280, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, null]
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, null]
+refinement_cap: 8
+refinement_ratio: 1.45
+secondary_budgets: [16, 64, 256]
+secondary:
+  - {min_samples_leaf: 2}
+  - {min_samples_leaf: 4}
+  - {min_samples_leaf: 8}
+  - {min_samples_leaf: 16}
+  - {min_samples_split: 8}
+  - {min_samples_split: 32}
+  - {pruning_factor: 0.0001}
+  - {pruning_factor: 0.001}
+targets: [0.90, 0.95, 0.98, 0.99]
