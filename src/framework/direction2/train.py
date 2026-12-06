@@ -40,7 +40,7 @@ def fit(teacher, layer, fit_bank, select_bank, family, plan, seed, path, identit
         projection, rank = null_projectors(model.W, model.support, plan["rank_rtol"])
         if (rank >= model.W.shape[1]).any():
             raise ValueError("Forbidden rows leave no decoder direction")
-        model.projectors = projection.to(model.W)
+        model.projectors = projection
     model.enforce()
     optimizer = torch.optim.Adam(model.parameters(), lr=plan["lr"])
     generator = torch.Generator(device=fit_bank[0].device).manual_seed(seed + (10000 if base is not None else 0))

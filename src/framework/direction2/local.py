@@ -72,7 +72,7 @@ class LocalDictionary(Dictionary):
     def enforce(self, normalize=True):
         if self.native and self.projectors is not None:
             weight = self.input_head.weight
-            weight.copy_(torch.einsum("kij,jk->ik", self.projectors, weight))
+            weight.copy_(torch.einsum("kij,jk->ik", self.projectors, weight.double()))
             if (weight.norm(dim=0) < 1e-8).any():
                 raise ValueError("Constrained decoder atom collapsed")
         if not self.native:
@@ -93,7 +93,7 @@ class LocalDictionary(Dictionary):
         self.project()
         if self.native and self.projectors is not None:
             grad = self.input_head.weight.grad
-            grad.copy_(torch.einsum("kij,jk->ik", self.projectors, grad))
+            grad.copy_(torch.einsum("kij,jk->ik", self.projectors, grad.double()))
         elif not self.native:
             self.output_head.weight.grad.masked_fill_(~self.support, 0)
 
@@ -171,7 +171,13 @@ def activation_support(c, z, retain):
 
 @torch.no_grad()
 def export(model, tolerance, *, posthoc=False, support=None, fit_codes=None):
-    c, b = model.readout()
+    if model.native:
+        # Certify the exported float32 decoder against frozen W in float64,
+        # without letting a float32 reduction determine structural feasibility.
+        c = model.W.double() @ model.input_head.weight.double()
+        b = (model.b.double() + model.W.double() @ model.input_head.bias.double()).to(model.b)
+    else:
+        c, b = model.readout()
     support = model.support if support is None else support
     residual = float((c * ~support).abs().max())
     limit = tolerance * max(1., float(c.abs().max()))
@@ -179,7 +185,8 @@ def export(model, tolerance, *, posthoc=False, support=None, fit_codes=None):
         raise ValueError(f"Forbidden coefficient residual {residual} exceeds {limit}")
     executed = c.masked_fill(~support, 0)
     if posthoc:
-        b = b + (c - executed) @ fit_codes.mean(0)
+        b = b + ((c - executed) @ fit_codes.mean(0).to(c)).to(b)
+    executed = executed.to(model.W)
     return dict(encoder=model.encoder.export(), C=executed.detach().cpu(), bias=b.detach().cpu(),
                 support=support.cpu(), residual=residual, residual_limit=limit,
                 decoder=None if model.input_head is None else {
