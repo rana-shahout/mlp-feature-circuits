@@ -15,6 +15,7 @@ from src.framework.direction1.dictionary.objectives import Dictionary
 from src.framework.direction1.dictionary.optimization import fit
 from src.framework.direction1.dictionary.repair import settings_for
 from src.framework.direction1.dictionary.selection import selection_indices
+from src.framework.direction1.trees import fit_tree
 from src.models import OriginalMLP
 
 
@@ -68,6 +69,8 @@ def test_ccp_alpha_and_split_firewall(tmp_path):
     y=np.column_stack([x[:,0],-x[:,0]])
     a=cart_fit(x,y,{"ccp_alpha":1e6},7,1)
     assert a.tree_.node_count==1 and a.ccp_alpha==1e6
+    older, alpha=fit_tree({"ccp_alpha":1e6},x.astype(np.float32),y,7)
+    assert older.tree_.node_count==1 and alpha==1e6
     with pytest.raises(ValueError,match="not both"):
         cart_fit(x,y,{"ccp_alpha":.1,"pruning_factor":.1},7,1)
     for name in ("test","tree-validation-reserved"):
