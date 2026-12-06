@@ -20,3 +20,32 @@ def refine(trials,target):
     neighbors=[i for i in (best-1,best+1) if 0<=i<len(points)]
     i=min(neighbors,key=lambda i:abs(points[i][1]-target))
     return (points[i][0]*points[best][0])**.5
+
+
+def calibrate_deployment(encoder, fit, batch, method):
+    """Find the nearest attainable global FIT activity with a strict cutoff."""
+    import torch
+
+    if method == "batch_minimum" or encoder.mechanism != "batchtopk":
+        return encoder.calibrate(fit, batch)
+    if method != "fit_global_quantile_v1":
+        raise ValueError(f"Unknown deployment calibration: {method}")
+    with torch.no_grad():
+        scores = torch.cat([encoder.scores(chunk).flatten() for chunk in fit.split(batch)])
+        desired = len(fit) * encoder.k
+        positive = scores[scores > 0]
+        if len(positive) <= desired:
+            threshold = scores.new_zeros(())
+            achieved = len(positive)
+            ties = 0
+        else:
+            cutoff = positive.kthvalue(len(positive) - desired + 1).values
+            above = int((positive > cutoff).sum())
+            ties = int((positive == cutoff).sum())
+            include = desired - above >= above + ties - desired
+            threshold = torch.nextafter(cutoff, cutoff.new_tensor(0.)) if include else cutoff
+            achieved = above + (ties if include else 0)
+        encoder.cutoff.copy_(threshold)
+    return {"method": method, "threshold": float(threshold), "requested_l0": encoder.k,
+            "calibration_l0": achieved / len(fit), "rows": len(fit),
+            "exact": achieved == desired, "cutoff_ties": ties}

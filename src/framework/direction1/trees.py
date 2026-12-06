@@ -50,7 +50,10 @@ def tree_settings(options, trials):
 def fit_tree(settings, x, y, seed):
     parameters = {key: value for key, value in settings.items() if key != "pruning_quantile"}
     quantile = settings["pruning_quantile"]
-    ccp = 0.0
+    ccp = parameters.pop("ccp_alpha", None)
+    if quantile is not None and ccp is not None:
+        raise ValueError("Specify ccp_alpha or pruning_quantile, not both")
+    ccp = 0.0 if ccp is None else ccp
     if quantile is not None:
         path = DecisionTreeRegressor(random_state=seed, **parameters).cost_complexity_pruning_path(x, y)
         # Exclude the final root-only breakpoint when the path has alternatives.

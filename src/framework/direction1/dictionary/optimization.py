@@ -7,15 +7,17 @@ import torch
 
 from src.framework.direction1.training import cpu_state, save_torch
 
-from .calibration import rank
+from .calibration import calibrate_deployment, rank
 from .diagnostics import stable
 from .evaluation import evaluate
 from .objectives import Dictionary
 from .recovery import recycle
+from .selection import selection_indices
 
 
 def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=None):
-    identity = dict(version=3,settings=settings,provenance=provenance,targets=targets)
+    version = settings.get("schema", 3)
+    identity = dict(version=version,settings=settings,provenance=provenance,targets=targets)
     teacher.eval().requires_grad_(False)
     torch.manual_seed(settings["seed"])
     model = Dictionary(fx,fy,settings)
@@ -34,10 +36,12 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
     best = None
     best_index = None
     best_ever = ever.clone()
+    alternatives = {}
+    selection = {}
     if path.exists():
         state = torch.load(path,map_location="cpu",weights_only=True)
         if state["identity"] != identity:
-            raise ValueError("Incompatible v3 checkpoint or optimization identity")
+            raise ValueError("Incompatible dictionary checkpoint or optimization identity")
         model.load_state_dict(state["current"])
         model.encoder.bandwidth = state["bandwidth"]
         optimizer.load_state_dict(state["optimizer"])
@@ -46,6 +50,7 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         start,recovery,replacements = state["step"],state["recovery"],state["replacements"]
         coefficient,history = state["coefficient"],state["history"]
         best,best_index,best_ever = state["best"],state["best_index"],state["best_ever"]
+        alternatives,selection = state.get("alternatives",{}),state.get("selection",{})
         if state["finished"]:
             model.load_state_dict(best)
             return model,history,best_index,best_ever.to(fx.device)
@@ -63,8 +68,9 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         return (*score[:2],not row["stable"],score[2])
 
     def record(step, block):
-        nonlocal best,best_index,best_ever,coefficient
-        calibration = model.encoder.calibrate(fx[:settings["calibration_rows"]],batch)
+        nonlocal best,best_index,best_ever,coefficient,selection
+        calibration = calibrate_deployment(model.encoder, fx[:settings["calibration_rows"]], batch,
+                                           settings.get("calibration", "batch_minimum"))
         selected = evaluate(model,teacher,sx,sy,batch)
         sampled = evaluate(model,teacher,fx[:settings["diagnostic_rows"]],fy[:settings["diagnostic_rows"]],batch)
         batch_reference = evaluate(model,teacher,sx,sy,batch,train_gate=True) if calibration else None
@@ -72,9 +78,26 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
                    fit=sampled,select_batch_gate=batch_reference,calibration=calibration,
                    coefficient=coefficient,recovered=recovery,resampled=replacements,
                    dead=int((model.age>=settings["dead_after"]).sum()),optimization=block,stable=False)
-        row["stable"] = step>=span and stable(history+[row],settings["family"],targets)
+        minimum_for_stability = (max(settings["lr_warmup"],settings["sparsity_warmup"])
+                                 if version == 4 else span)
+        row["stable"] = step>=minimum_for_stability and stable(history+[row],settings,targets)
+        row["passes"] = step*batch/len(fx)
         history.append(row)
-        if (best_index is None or (step>=span and history[best_index]["step"]<span)
+        if version == 4:
+            selection = selection_indices(history,settings,targets["relative_l0"])
+            current = len(history)-1
+            for key in ("feasible","unconstrained","fallback"):
+                if selection[key] == current:
+                    alternatives[key] = (cpu_state(model),ever.cpu().clone())
+            key = "feasible" if selection["feasible"] is not None else "fallback"
+            if key in alternatives:
+                best,best_ever = alternatives[key]
+                best_index = selection["selected"]
+            elif best is None:
+                # A stopped warmup can be resumed, but is explicitly provisional.
+                best,best_ever,best_index = cpu_state(model),ever.cpu().clone(),current
+            row["selection"] = selection.copy()
+        elif (best_index is None or (step>=span and history[best_index]["step"]<span)
                 or ((step>=span or history[best_index]["step"]<span)
                     and ordering(row)<ordering(history[best_index]))):
             best,best_index,best_ever=cpu_state(model),len(history)-1,ever.cpu().clone()
@@ -126,10 +149,17 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
                              threshold_grad=threshold_grad,lr=rate,lambda_used=strength))
             finished=step==cap or history[-1]["stable"] and (dense or
                 abs(history[-1]["select"]["l0"]-settings["k"]) <= targets["relative_l0"]*settings["k"])
+            reason = "maximum_passes" if step==cap else "stability" if finished else "paused"
+            if version == 4 and step < cap:
+                selected_step=history[best_index]["step"]
+                finished = step>=span and selection["selected"] is not None and step-selected_step>=settings["patience_steps"]
+                reason="validation_patience" if finished else "paused"
+            history[-1]["stopping_reason"]=reason
             save_torch(path,dict(identity=identity,current=cpu_state(model),best=best,best_index=best_index,
                     best_ever=best_ever,ever=ever.cpu(),optimizer=optimizer.state_dict(),sampler=generator.get_state(),
                     bandwidth=model.encoder.bandwidth,step=step,history=history,coefficient=coefficient,
-                    recovery=recovery,replacements=replacements,finished=finished))
+                    recovery=recovery,replacements=replacements,finished=finished,
+                    selection=selection,alternatives=alternatives))
             if finished:
                 break
     model.load_state_dict(best)

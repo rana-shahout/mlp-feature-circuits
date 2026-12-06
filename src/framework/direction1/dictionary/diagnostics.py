@@ -59,8 +59,26 @@ def utilization(model, fit_x, fit_y, select_x, select_y, teacher, batch, ever):
     return out
 
 
-def relevant(family):
+def legacy_relevant(family):
     return {"sae":("lx",),"tc":("ly",),"oa":("lx","oa"),"joint":("lx","ly","oa")}[family]
+
+
+def relevant(settings):
+    """Active fidelity targets only, with explicit historical dispatch."""
+    if isinstance(settings, str):
+        return legacy_relevant(settings)
+    family = settings["family"]
+    if settings.get("schema", 3) == 3 and settings["alpha"] and settings["beta"]:
+        return legacy_relevant(family)
+    if family in ("sae", "tc"):
+        return ("lx",) if family == "sae" else ("ly",)
+    return tuple(key for weight, key in ((settings["alpha"], "lx"),
+                  (settings["beta"], "oa" if family == "oa" else "ly")) if weight)
+
+
+def fidelity_gaps(settings, diag):
+    return {key: diag["select"][key] - diag["fit"][key] for key in relevant(settings)}
+
 
 
 def stable(history, family, targets):
@@ -76,18 +94,56 @@ def stable(history, family, targets):
 
 def readiness(family, diag, converged, k, targets, dense=False):
     fit, val = diag["fit"], diag["select"]
-    output = "oa" if family == "oa" else "ly"
+    keys = relevant(family)
     issues = []
     if not dense and abs(val["l0"]-k) > targets["relative_l0"]*k:
         issues.append("activity_mismatch")
-    if family != "tc" and val["lx"] >= targets["input_nmse"]:
+    if "lx" in keys and val["lx"] >= targets["input_nmse"]:
         issues.append("input_fidelity")
-    if family != "sae" and val[output] >= targets["output_nmse"]:
+    if any(val[key] >= targets["output_nmse"] for key in keys if key != "lx"):
         issues.append("output_fidelity")
     if diag["training"]["dead"]/diag["training"]["width"] >= targets["dead_fraction"]:
         issues.append("dead_features")
     if not converged:
         issues.append("unconverged")
-    if any(val[key]-fit[key]>targets["max_gap"] for key in relevant(family)):
+    gaps = fidelity_gaps(family, diag)
+    if isinstance(family, dict) and family.get("schema") == 4:
+        issues.extend(f"generalization_gap_{key}" for key, gap in gaps.items() if gap > targets["max_gap"])
+    elif any(gap > targets["max_gap"] for gap in gaps.values()):
         issues.append("generalization_gap")
     return issues
+
+
+@torch.no_grad()
+def development_probe(model, fit_x, fit_y, select_x, select_y, batch, strengths):
+    """FIT-standardized float64 eigensolve, with SELECT choosing ridge strength."""
+    x = codes(model,fit_x,batch).double()
+    z = codes(model,select_x,batch).double()
+    sig = x.std(0,unbiased=False)
+    used = sig > 1e-10
+    center = x.mean(0)[used]
+    x = (x[:,used]-center)/sig[used]
+    z = (z[:,used]-center)/sig[used]
+    target = fit_y.double()
+    bias = target.mean(0)
+    cov = x.T@x/len(x)
+    spectrum,vectors = torch.linalg.eigh(cov)
+    rhs = vectors.T@(x.T@(target-bias)/len(x))
+    cutoff = max(float(spectrum.max())*1e-10,1e-12) if len(spectrum) else 1e-12
+
+    def score(prediction, labels):
+        return dict(nmse=float((prediction-labels).square().mean()/model.variance[1]),
+                    agreement=float(prediction.argmax(1).eq(labels.argmax(1)).float().mean()))
+
+    trials=[]
+    for strength in strengths:
+        if strength:
+            inverse=(spectrum.clamp_min(0)+strength).reciprocal()
+        else:
+            inverse=torch.where(spectrum>cutoff,spectrum.reciprocal(),0)
+        w=vectors@(rhs*inverse[:,None])
+        trials.append(dict(ridge=strength,fit=score(x@w+bias,target),
+                           select=score(z@w+bias,select_y.double())))
+    return dict(selected=min(trials,key=lambda r:r["select"]["nmse"]),trials=trials,
+                live=int(used.sum()),effective_rank=int((spectrum>cutoff).sum()),
+                fit_rows=len(x),solver="standardized_float64_truncated_covariance")

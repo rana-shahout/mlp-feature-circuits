@@ -16,6 +16,11 @@ def grids(plan, rows, primary=True):
             if k < rows:
                 for regularization in plan["secondary"]:
                     yield "secondary", k, {"max_leaf_nodes": k, **regularization}
+        for depth in plan.get("secondary_depth_budgets", ()):
+            for regularization in plan["secondary"]:
+                if any(k in regularization for k in ("max_depth","max_leaf_nodes")):
+                    raise ValueError("Depth regularization cannot override the depth budget")
+                yield "depth_regularized", depth, {"max_depth":depth,**regularization}
 
 
 def fit(x, y, settings, seed, variance):
@@ -23,7 +28,10 @@ def fit(x, y, settings, seed, variance):
                    max_leaf_nodes=None, min_samples_split=2, min_samples_leaf=1,
                    max_features=None, ccp_alpha=0., random_state=seed)
     options.update(settings)
-    options["ccp_alpha"] = options.pop("pruning_factor", 0.) * variance
+    if "pruning_factor" in settings:
+        if "ccp_alpha" in settings:
+            raise ValueError("Specify ccp_alpha or pruning_factor, not both")
+        options["ccp_alpha"] = options.pop("pruning_factor") * variance
     return DecisionTreeRegressor(**options).fit(x, y)
 
 

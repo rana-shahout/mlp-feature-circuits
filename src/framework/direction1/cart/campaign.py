@@ -20,6 +20,7 @@ from ..dictionary.optimization import fit as train_dictionary
 from ..dictionary.campaign import context as dictionary_context
 from ..run import config_for, cuda, load_teacher, lock, split
 from ..training import save_torch
+from .cache import cached_features
 from .core import fidelity, fit, grids, leaf_paths, measure, refine
 
 PROVENANCE = ("teacher_hash", "target_hash", "split_hashes", "config_hash", "git_commit")
@@ -101,7 +102,7 @@ def new_seed(raw, manifest, entry):
             improving = (last["select"]["main"] < .98 * before["select"]["main"] or
                          abs(last["select"]["l0"] - settings["k"]) <
                          .9 * abs(before["select"]["l0"] - settings["k"]))
-            gap = max(last["select"][k] - last["fit"][k] for k in relevant(settings["family"]))
+            gap = max(last["select"][k] - last["fit"][k] for k in relevant(settings))
             if improving and gap <= targets["max_gap"] and not last["stable"]:
                 model, history, best, ever = train_dictionary(*args)
                 extended = True
@@ -112,7 +113,7 @@ def new_seed(raw, manifest, entry):
             stage=entry["stage"], settings=settings, **diag, probe=details,
             converged=history[best]["stable"], selected_step=history[best]["step"],
             last_step=history[-1]["step"], history=history, extended_after_review=extended,
-            readiness=readiness(settings["family"], diag, history[best]["stable"],
+            readiness=readiness(settings, diag, history[best]["stable"],
                                 settings["k"], targets, settings.get("dense", False)),
             gpu=torch.cuda.get_device_name(), slurm_job=os.environ["SLURM_JOB_ID"],
         ))
@@ -171,17 +172,10 @@ def banks(raw, manifest, entry, directory, final=False):
             if encoder is None:
                 z = np.asarray(x, order="F")
             else:
-                path = directory / f"{name}.npy"
-                if not path.exists():
-                    def write(target):
-                        cache = np.lib.format.open_memmap(target, mode="w+", dtype=np.float32,
-                                                         shape=(len(x), encoder.affine.out_features),
-                                                         fortran_order=True)
-                        for start in range(0, len(x), 2048):
-                            cache[start:start + 2048] = encoder(torch.from_numpy(x[start:start + 2048])).numpy()
-                        cache.flush()
-                    atomic(path, write)
-                z = np.load(path, mmap_mode="r")
+                z = cached_features(directory / f"{name}.npy",encoder,x,
+                                    dict(encoder_sha256=digest(entry["encoder"]),
+                                         checkpoint_sha256=digest(entry["checkpoint"]),
+                                         split=name,split_sha256=manifest["split_hashes"][name]))
             output[name] = z, y, labels
     dim = x.shape[1]
     selective = encoder is not None and (encoder.mechanism != "topk" or encoder.k == z.shape[1])
@@ -202,11 +196,11 @@ def fit_candidate(raw, manifest, plan, entry, phase):
         macs["mean"] = logits.astype(np.float64).mean(axis=0)
         base = list(grids(plan, len(x), entry["primary"]))
         if phase == "primary":
-            tasks = [t for t in base if t[0] != "secondary"]
+            tasks = [t for t in base if t[0] not in ("secondary","depth_regularized")]
         else:
             tasks = [("refined", k, {"max_leaf_nodes": k}) for k in read_json(raw / "refinement.json")
                      if k < len(x)]
-            tasks += [t for t in base if t[0] == "secondary"]
+            tasks += [t for t in base if t[0] in ("secondary","depth_regularized")]
 
         def one(item):
             study, budget, settings = item
@@ -227,7 +221,7 @@ def fit_candidate(raw, manifest, plan, entry, phase):
                        internal=nodes - (int(model.get_n_leaves()) if model else 1),
                        full_macs=macs["full_macs"],
                        static_macs=macs["input"] * features if macs["selective"] else None)
-            if study == "depth" and budget is not None:
+            if study in ("depth","depth_regularized") and budget is not None:
                 assert row["depth"] <= budget and nodes <= 2**(budget + 1) - 1
             if model is not None:
                 atomic(tree_path, lambda tmp: joblib.dump(model, tmp, compress=1))

@@ -52,17 +52,17 @@ def select_comparisons(entries, rows):
             continue
         entry = primary[group]
         p = entry["settings"]
-        if p is None:
-            continue
         trial = trials[0]
         values = averaged(trials, ("nodes", "accuracy", "agreement", "nmse"), "select")
         study = trial["study"]
-        if study == "depth":
+        if study in ("depth","depth_regularized"):
             axis = "depth", trial["budget"]
         else:
             axis = "node_band", math.ceil(math.log2(values["nodes"][0]))
         l0 = matched[group]
-        match = "matched" if all(abs(value - p["k"]) <= .10 * p["k"] for value in l0) else "unmatched"
+        match = "raw" if p is None else ("matched" if l0 and
+                all(abs(value-p["k"]) <= .10*p["k"] for value in l0) else "unmatched")
+        p = p or {"family":"raw","width":0,"k":0}
         if study in ("constant", "leaf", "refined"):
             frontiers[p["family"], p["width"], p["k"], match].append(
                 (values["nodes"][0], -values["accuracy"][0], group, key))
@@ -313,6 +313,10 @@ def report(raw, manifest, plan, entries):
                     rho = float(spearmanr(left, right).statistic) if len(set(left)) > 1 and len(set(right)) > 1 else None
                     associations.append(dict(family=family, budget=k, quality_metric=metric, n=len(pairs), rho=rho))
     write_csv(bundle / "quality-associations.csv", associations)
+    for row in per_seed:
+        dictionary=quality.get(row["dictionary"])
+        if dictionary:
+            row.update(dict_actual_l0=dictionary["l0"],dict_readiness_flags=dictionary["readiness"])
     write_csv(bundle / "metrics.csv", per_seed)
     write_csv(bundle / "coverage.csv", coverage)
     write_csv(bundle / "observed-thresholds.csv", target_rows)
@@ -336,7 +340,7 @@ def report(raw, manifest, plan, entries):
         lines = [r for r in primary if r["family"] == family]
         text += (f'| {name} | {len(lines)} | {min(r["points_plotted"] for r in lines)}–{max(r["points_plotted"] for r in lines)} | '
                  f'{min(r["min_distinct"] for r in lines)}–{max(r["max_distinct"] for r in lines)} |\n')
-    text += ("\nSize curves retain one measured budget per distinct vector of seed node counts. "
+    text += ("\nMain curves are fixed anchors, including dictionaries with readiness failures. The metrics carry actual L0 and readiness flags. SELECT comparisons include Raw CART and any fitted secondary regularizers. Size curves retain one measured budget per distinct vector of seed node counts. "
              "Depth budgets remain separate even when realized sizes coincide. "
              "Refinement uses development-stage sizes. Selective extraction figures report structure and "
              "analytical MACs in the metrics rather than latency.\n\n")

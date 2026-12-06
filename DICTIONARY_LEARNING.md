@@ -1,5 +1,7 @@
 # Direction 1 dictionary learning
 
+The [v4 digits repair](docs/framework/dictionary-repair-v4.md) uses the shared trainer with a new checkpoint schema. The protocol below documents the historical v3 experiments.
+
 **Dictionary Learning v3** is the canonical protocol for DNF and Digits8x8.
 It uses the original frozen two-layer teachers, FIT and SELECT partitions,
 and cached final logits. No sparse configuration met all existing three-seed

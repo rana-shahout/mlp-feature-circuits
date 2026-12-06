@@ -19,6 +19,8 @@ class Dictionary(nn.Module):
         self.register_buffer("variance", torch.stack((vx, vy)))
         alpha, beta = settings["alpha"], settings["beta"]
         family, width, k = settings["family"], settings["width"], settings["k"]
+        if family in ("joint", "oa") and (min(alpha, beta) < 0 or not (alpha or beta)):
+            raise ValueError("Dictionary objective requires a positive active weight")
         rx = family == "sae" or (family == "oa" and (alpha or beta)) or (family == "joint" and alpha)
         ry = family == "tc" or (family == "joint" and beta)
         self.encoder = Encoder(x.shape[1], width, settings["gate"], k, x.mean(0),

@@ -15,16 +15,16 @@ def load_encoder(path, *, device="cpu"):
 
 
 def load_dictionary(path, fit_inputs, fit_logits):
-    """Restore the selected v2 or v3 training model on the FIT tensor device."""
+    """Restore the selected v2–v4 training model on the FIT tensor device."""
     state = torch.load(path, map_location="cpu", weights_only=True)
     identity = state["identity"]
     version = identity.get("version")
     if version == 2:
         settings = identity["configuration"]
-    elif version == 3:
+    elif version in (3, 4):
         settings = identity["settings"]
     else:
-        raise ValueError("Expected a v2 or v3 dictionary checkpoint")
+        raise ValueError("Expected a v2, v3 or v4 dictionary checkpoint")
     model = Dictionary(fit_inputs, fit_logits, settings)
     model.load_state_dict(state["best"])
     model.encoder.bandwidth = state["bandwidth"]

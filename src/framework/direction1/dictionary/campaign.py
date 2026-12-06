@@ -132,7 +132,7 @@ def run_family(raw,family,smoke=False):
                 before,last=history[-4],history[-1]
                 improving=(last["select"]["main"] < .98*before["select"]["main"] or
                     abs(last["select"]["l0"]-settings["k"]) < .9*abs(before["select"]["l0"]-settings["k"]))
-                gap=max(last["select"][key]-last["fit"][key] for key in relevant(family))
+                gap=max(last["select"][key]-last["fit"][key] for key in relevant(settings))
                 extended=bool(improving and gap <= plan["targets"]["max_gap"] and not last["stable"])
                 if extended:
                     model,history,best,ever=fit(settings,provenance,plan["targets"],teacher,fx,fy,sx,sy,checkpoint)
@@ -141,7 +141,7 @@ def run_family(raw,family,smoke=False):
             row=dict(stage=stage,name=name,settings=settings,fit=diag["fit"],select=diag["select"],
                      training=diag["training"],probe=details,converged=history[best]["stable"],
                      selected_step=history[best]["step"],last_step=history[-1]["step"],history=history,
-                     readiness=readiness(family,diag,history[best]["stable"],settings["k"],
+                     readiness=readiness(settings,diag,history[best]["stable"],settings["k"],
                                          plan["targets"],settings.get("dense",False)),
                      gpu=torch.cuda.get_device_name(),slurm_job=os.environ["SLURM_JOB_ID"],
                      checkpoint=str(checkpoint), resumed_from=str(resume_from) if resume_from else None,
