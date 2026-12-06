@@ -13,10 +13,10 @@ from src.framework.direction1.artifacts import atomic, digest, read_json, save_j
 from src.framework.direction1.run import config_for, cuda, load_teacher, lock, split
 from src.framework.direction1.training import save_torch
 
-from ..dictionary.calibration import rank, refine
-from ..dictionary.diagnostics import probe, readiness, relevant, utilization
-from ..dictionary.objectives import Dictionary
-from ..dictionary.optimization import fit
+from .calibration import rank, refine
+from .diagnostics import probe, readiness, relevant, utilization
+from .objectives import Dictionary
+from .optimization import fit
 
 FAMILIES = ("sae","tc","oa","joint")
 GATES = ("relu","topk","batchtopk","jump")

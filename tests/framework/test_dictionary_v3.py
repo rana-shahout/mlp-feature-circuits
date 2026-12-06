@@ -11,7 +11,7 @@ from src.framework.direction1.dictionary.diagnostics import probe, utilization
 from src.framework.direction1.dictionary.objectives import Dictionary
 from src.framework.direction1.dictionary.optimization import fit
 from src.framework.direction1.dictionary.recovery import recycle
-from src.framework.direction1.dictionary_v3.campaign import FAMILIES, GATES, exact_controls, parameters
+from src.framework.direction1.dictionary.campaign import FAMILIES, GATES, exact_controls, parameters
 from src.models import OriginalMLP
 
 

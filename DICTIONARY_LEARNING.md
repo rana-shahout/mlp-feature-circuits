@@ -95,11 +95,10 @@ source snapshot. Substitute its path for `RAW` and the objective ID for
 research environment active.
 
 ```bash
-cd /path/to/RAW/source
-python -m src.framework.direction1.dictionary_v3.campaign fit \
-  --run-dir /path/to/RAW --family FAMILY
+bash scripts/slurm/dictionary-v3.sbatch fit --run-dir /path/to/RAW --family FAMILY
 ```
 
+The wrapper uses the campaign module in the registered source snapshot.
 The optimizer checks the complete stored identity on resume. Use the
 recorded Git revision for historical [v2](docs/archive/dictionary-learning-v2.md)
 and [v1 sensitivity](docs/framework/sensitivity.md) experiments.
@@ -108,7 +107,8 @@ and [v1 sensitivity](docs/framework/sensitivity.md) experiments.
 
 Use the [checkpoint catalog](results/direction1/dictionary-v3/CHECKPOINTS.md)
 to locate the candidate directory. Encoder exports use PyTorch object
-serialization. Load them from trusted local runs only.
+serialization. Load them from trusted local runs only. The legacy
+`dictionary_v2.gates.Encoder` import remains available for older exports.
 
 ```python
 from src.framework.direction1.dictionary.checkpoints import load_dictionary, load_encoder
@@ -143,7 +143,7 @@ Start in [the canonical package](src/framework/direction1/dictionary/).
 4. `evaluation.py` measures losses and activity. `diagnostics.py` adds the
    linear probe, utilization, stability and readiness. `checkpoints.py`
    loads selected models and encoder exports.
-5. [The v3 campaign](src/framework/direction1/dictionary_v3/campaign.py)
+5. [The v3 campaign](src/framework/direction1/dictionary/campaign.py)
    owns frozen inputs, experimental stages and configuration. Its
    `reporting.py` publishes the FIT/SELECT-only comparisons.
 

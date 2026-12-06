@@ -17,7 +17,7 @@ from ..artifacts import atomic, digest, read_json, save_json
 from ..dictionary.checkpoints import load_encoder
 from ..dictionary.diagnostics import probe, readiness, relevant, utilization
 from ..dictionary.optimization import fit as train_dictionary
-from ..dictionary_v3.campaign import context as dictionary_context
+from ..dictionary.campaign import context as dictionary_context
 from ..run import config_for, cuda, load_teacher, lock, split
 from ..training import save_torch
 from .core import fidelity, fit, grids, leaf_paths, measure, refine

@@ -7,8 +7,8 @@ import subprocess
 import uuid
 
 from src.framework.direction1.artifacts import read_json, save_json
-from src.framework.direction1.dictionary_v3.campaign import register
-from src.framework.direction1.dictionary_v3.reporting import index_row
+from src.framework.direction1.dictionary.campaign import register
+from src.framework.direction1.dictionary.reporting import index_row
 
 
 def main():

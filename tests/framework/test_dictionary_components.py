@@ -8,21 +8,22 @@ import torch
 import yaml
 
 from src.framework.direction1.dictionary.checkpoints import load_dictionary
-from src.framework.direction1.dictionary_v2.campaign import FAMILIES, GATES, settings
-from src.framework.direction1.dictionary_v2.gates import Jump, batch_topk, topk
-from src.framework.direction1.dictionary_v2.objectives import Dictionary
-from src.framework.direction1.dictionary_v2.training import fit
+from src.framework.direction1.dictionary.campaign import FAMILIES, GATES, parameters
+from src.framework.direction1.dictionary.gates import Jump, batch_topk, topk
+from src.framework.direction1.dictionary.objectives import Dictionary
+from src.framework.direction1.dictionary.optimization import fit
 from src.framework.direction1.trees import Replacement, fit_tree
 from src.framework.methods import topk as reference
 from src.models import OriginalMLP
 
 
+PLAN = yaml.safe_load(Path("configs/framework/dictionary-v3/development.yaml").read_text())
+
+
 def config(family, gate, **overrides):
-    plan = yaml.safe_load(Path("configs/framework/dictionary-v2/validation.yaml").read_text())
-    return settings(plan | {"width": 8,"target_l0": 3},family,gate,43,
-                    coefficient=.015 if gate in ("relu","jump") else 0,
-                    steps=6, min_steps=2, eval_every=2, batch=8, lr_warmup=0,
-                    sparsity_warmup=0,dead_after=12) | overrides
+    return parameters(PLAN, family, gate, 8, 3, 43, steps=6, min_steps=2,
+                      eval_every=2, batch=8, lr_warmup=0, sparsity_warmup=0,
+                      dead_after=12, **{"lambda": .015 if gate in ("relu", "jump") else 0}) | overrides
 
 
 def fixture():
@@ -36,8 +37,8 @@ def fixture():
 def test_training_export_and_tree(tmp_path,family,gate):
     x,y,teacher = fixture()
     p=config(family,gate)
-    m, history=fit(p,{"teacher":"fixture"},teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"model.pt")
-    assert len(history)>=3 and history[-1]["optimization"]["gradient"]>0
+    m, history, _, _=fit(p,{"teacher":"fixture"},PLAN["targets"],teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"model.pt")
+    assert len(history)>=3 and history[-1]["optimization"]["grad"]>0
     assert all(parameter.grad is None for parameter in teacher.parameters())
     torch.testing.assert_close(m.norm_squared(),torch.ones(8),atol=1e-5,rtol=1e-5)
     e=m.encoder.export()
@@ -51,7 +52,7 @@ def test_training_export_and_tree(tmp_path,family,gate):
     np.testing.assert_allclose(joblib.load(tmp_path/"tree").predict(x[32:].numpy()),
                                tree.predict(e(x[32:]).numpy()))
     if gate=="jump":
-        assert any(row["optimization"]["threshold_gradient"] > 0 for row in history[1:])
+        assert any(row["optimization"]["threshold_grad"] > 0 for row in history[1:])
 
 
 def test_gates_and_surrogate_gradients():
@@ -121,24 +122,32 @@ def test_joint_normalization_and_scale_invariance():
 def test_resume_and_selective_features(tmp_path):
     x,y,teacher=fixture()
     p=config("joint","batchtopk")
-    args=(p,{"teacher":"fixture"},teacher,x[:32],y[:32],x[32:],y[32:])
+    args=(p,{"teacher":"fixture"},PLAN["targets"],teacher,x[:32],y[:32],x[32:],y[32:])
     fit(*args,tmp_path/"resume.pt",stop=2)
-    resumed,_=fit(*args,tmp_path/"resume.pt")
-    direct,_=fit(*args,tmp_path/"direct.pt")
+    resumed,_,_,_=fit(*args,tmp_path/"resume.pt")
+    direct,_,_,_=fit(*args,tmp_path/"direct.pt")
     torch.testing.assert_close(resumed.encoder(x),direct.encoder(x),rtol=0,atol=0)
     torch.testing.assert_close(resumed.encoder(x)[:,[1,4]],resumed.encoder.features(x,[1,4]))
     restored = load_dictionary(tmp_path / "resume.pt", x[:32], y[:32])
     torch.testing.assert_close(restored.encoder(x), resumed.encoder(x), rtol=0, atol=0)
 
     with pytest.raises(ValueError,match="identity"):
-        fit(p,{"teacher":"different"},teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"resume.pt")
+        fit(p,{"teacher":"different"},PLAN["targets"],teacher,x[:32],y[:32],x[32:],y[32:],tmp_path/"resume.pt")
 
 
+def test_v2_checkpoint_loader(tmp_path):
+    x, y, _ = fixture()
+    p = config("joint", "jump")
+    model = Dictionary(x, y, p)
+    path = tmp_path / "v2.pt"
+    torch.save(dict(identity=dict(version=2, configuration=p), best=model.state_dict(),
+                    bandwidth=model.encoder.bandwidth), path)
+    restored = load_dictionary(path, x, y)
+    torch.testing.assert_close(restored.encoder(x), model.encoder(x), rtol=0, atol=0)
 
-def test_tree_curves_exclude_nonanchor_sparsity_levels():
-    from src.framework.direction1.dictionary_v2.reporting import anchor_tree
 
-    row = {"settings": {"family": "oa", "gate": "topk", "seed": 43}, "id": "oa-topk-43"}
-    assert anchor_tree(row, "oa", "topk")
-    assert not anchor_tree(row | {"id": "oa-topk-k8-43"}, "oa", "topk")
-    assert not anchor_tree(row | {"id": "oa-topk-k32-43"}, "oa", "topk")
+def test_legacy_encoder_import_for_pickles():
+    from src.framework.direction1.dictionary.gates import Encoder
+    from src.framework.direction1.dictionary_v2.gates import Encoder as LegacyEncoder
+
+    assert LegacyEncoder is Encoder
