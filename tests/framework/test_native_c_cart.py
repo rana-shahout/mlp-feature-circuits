@@ -222,7 +222,13 @@ def test_small_dictionary_to_cart_report(tmp_path):
     cart.seal(raw, config, select=validation_choices)
     for idx in range(2):
         cart.test_stage(raw, idx)
+    fixture_development = raw / "development" / "fixture"
+    fixture_development.mkdir(parents=True)
+    development_parent = {key: value for key, value in entry.items() if key != "width"}
+    save_json(fixture_development / "pair.json", {"parent": development_parent, "stages": [],
+                                                "failure": "fixture rejected"})
     publish(raw, config)
+    assert "fixture rejected" in (bundle / "accepted-and-rejected-settings.csv").read_text()
     assert read_json(bundle / "metadata.json")["complete_test_entries"] == 2
     assert (bundle / "figures" / "dnf-k2-nodes-nmse.pdf").is_file()
     assert "-sparse-stage1" in (bundle / "metrics.csv").read_text()

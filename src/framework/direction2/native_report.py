@@ -96,8 +96,9 @@ def quality_records(raw):
         for path in sorted((raw / mode).glob("*/pair.json")):
             result = read_json(path)
             entry = result["parent"]
-            keys = {key: entry[key] for key in ("dataset", "objective", "k", "seed", "width")}
-            base = keys | {"phase": mode, "parent_sha256": entry["checkpoint_sha256"]}
+            keys = {key: entry[key] for key in ("dataset", "objective", "k", "seed")}
+            width = entry["width"] if "width" in entry else entry["settings"]["width"]
+            base = keys | {"width": width, "phase": mode, "parent_sha256": entry["checkpoint_sha256"]}
             stages = result["stages"]
             if result["failure"] or not stages:
                 decisions.append(base | dict(accepted=False, failure=result["failure"]))

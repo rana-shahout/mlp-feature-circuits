@@ -88,7 +88,7 @@ def submit(bundle, action, resume, smoke_job):
         raise ValueError("This phase already has submissions. Use --resume after those jobs end.")
 
     def queue(stage, *, dataset=None, count=None, cap=2, deps=(), gpu=False, hours=1, memory=12,
-              afterany=False):
+              afterany=False, stage_code=code):
         if resume:
             known = [j for j in meta["jobs"] if j["action"] == action and j["stage"] == stage
                      and j["dataset"] == dataset]
@@ -97,14 +97,14 @@ def submit(bundle, action, resume, smoke_job):
                 if job in active:
                     return job
         partition = "mit_normal_gpu" if gpu else "mit_normal"
-        command = ["sbatch", "--parsable", f"--chdir={code}", f"--partition={partition}",
+        command = ["sbatch", "--parsable", f"--chdir={stage_code}", f"--partition={partition}",
                    f"--time={hours:02}:00:00", f"--mem={memory}G", f"--job-name=ncart-{stage}",
                    f"--output={bundle}/logs/%x-%A_%a.log"]
         if gpu:
             command += ["--gpus=l40s:1"]
         if count is not None:
             command += [f"--array=0-{count-1}%{cap}"]
-        argv = [str(code / "scripts/slurm/native-c-cart.sbatch"), stage, str(raw)]
+        argv = [str(stage_code / "scripts/slurm/native-c-cart.sbatch"), stage, str(raw)]
         if dataset:
             argv += ["--dataset", dataset]
         subprocess.run(command + ["--test-only"] + argv, check=True)
@@ -166,7 +166,19 @@ def submit(bundle, action, resume, smoke_job):
         sealed = queue("seal", deps=[extra])
         banks = [queue("prepare-test", dataset=d, deps=[sealed]) for d in DATASETS]
         tested = queue("test", count=maximum_entries, cap=6, deps=banks, hours=3)
-        queue("report", deps=[tested], afterany=True)
+        report_revision = git_bytes(["rev-parse", "HEAD"]).decode().strip()
+        report_code = code
+        if report_revision != meta["git_commit"]:
+            report_code = raw / f"report-code-{report_revision[:12]}"
+            if not report_code.exists():
+                report_code.mkdir()
+                with subprocess.Popen(["git", "archive", report_revision], stdout=subprocess.PIPE) as git:
+                    subprocess.run(["tar", "-xf", "-", "-C", str(report_code)], stdin=git.stdout, check=True)
+                    if git.wait():
+                        raise RuntimeError("Git reporting snapshot failed")
+                (report_code / ".venv").symlink_to(Path(os.environ["VIRTUAL_ENV"]), target_is_directory=True)
+        meta["report_git_commit"] = report_revision
+        queue("report", deps=[tested], afterany=True, stage_code=report_code)
 
 
 def main():
