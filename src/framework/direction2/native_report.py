@@ -58,45 +58,72 @@ def curve_label(point):
     return f"{name}{suffix}"
 
 
-def depth_overview(folder, rows, config, refs, *, split="test"):
-    """Overlay all measured variants for a cohort at the requested depth settings."""
+def depth_overview(folder, rows, config, refs, *, split="test", realized=False):
+    """Give each family its own panel and each measured sparsity its own curve."""
     created = []
+    budgets = config["depth_budgets"]
+    unlimited = max(n for n in [0, *budgets] if n is not None) + 6
     for dataset in DATASETS:
         for k in [*config["primary_k"][dataset], *config["supplementary_k"].get(dataset, [])]:
-            candidates = [r for r in rows if r["dataset"] == dataset and r["split"] == split
-                          and r["study"] in ("depth", "constant") and (r["k"] == k or r["arm"] == "raw")]
+            candidates = [r for r in rows if r["dataset"] == dataset and r["split"] == split and r["k"] == k
+                          and r["study"] in ("depth", "constant")
+                          and r["arm"] not in ("raw", "source")]
             if not candidates:
                 continue
-            fig, axes = plt.subplots(1, 2 if dataset != "absolute-value" else 1, squeeze=False,
-                                     figsize=(13 if dataset != "absolute-value" else 8, 4.8),
-                                     layout="constrained")
-            for ax, metric in zip(axes.flat, ("mse", "accuracy")):
-                for family in ("raw", *FAMILIES):
-                    arms = {r["arm"] for r in candidates if r["objective"] == family}
-                    for arm in sorted(arms, key=list(MARKERS).index):
-                        points = [r for r in candidates if r["objective"] == family and r["arm"] == arm]
-                        points.sort(key=lambda r: (r["study"] != "constant", r["budget"] is None, r["budget"] or 0))
-                        unlimited = max(n for n in [0, *config["depth_budgets"]] if n is not None) + 4
+            metrics = ("nmse",) if dataset == "absolute-value" else ("accuracy", "nmse")
+            for metric in metrics:
+                fig, axes = plt.subplots(2, 2, figsize=(10, 7), squeeze=False, layout="constrained")
+                for ax, family in zip(axes.flat, FAMILIES):
+                    series = defaultdict(list)
+                    for point in candidates:
+                        if point["objective"] == family:
+                            series[point["arm"], point["cohort"]].append(point)
+                    sparse_index = 0
+                    for (arm, cohort), points in sorted(series.items()):
+                        points.sort(key=lambda r: (r["study"] != "constant", r["budget"] is None,
+                                                   r["budget"] or 0))
                         x = [0 if p["study"] == "constant" else
                              (unlimited if p["budget"] is None else p["budget"]) for p in points]
-                        target = "" if family == "raw" else f"{NAMES[family]} · "
-                        ax.plot(x, [r[metric] for r in points], marker=MARKERS[arm], markersize=4,
-                                linestyle=ARMS.get(arm.removeprefix("supplementary-"), ":"),
-                                color=report.COLORS[family], label=f"{target}{curve_label(points[0])}")
-                if metric == "accuracy" and dataset in refs:
-                    ax.axhline(refs[dataset], color="gray", linestyle=":", label="Teacher")
-                ax.set(xlabel="Permitted maximum tree depth",
-                       ylabel="Teacher-output MSE" if metric == "mse" else "Task accuracy")
-                ticks = [n for n in (0, 4, 8, 12, 16, 20, 32, 48, 64) if n == 0 or n in config["depth_budgets"]]
-                if any(r["budget"] is None and r["study"] == "depth" for r in candidates):
-                    ticks.append(unlimited)
-                ax.set_xticks(ticks, ["Unlimited" if x == unlimited else str(x) for x in ticks])
-                ax.legend(fontsize=7)
-            fig.suptitle(f"{dataset} · K={k} · {split.title()}" +
-                         (" (partial sweeps)" if split == "validation" else ""))
-            token = f"{dataset}-k{k}-{split}-depth-curves"
-            report.export(fig, folder, token)
-            created.append(token)
+                        sparse = arm.endswith("sparse")
+                        if sparse:
+                            marker = ("^", "v", "P", "*")[sparse_index % 4]
+                            style = ("--", "-.", ":", "--")[sparse_index % 4]
+                            sparse_index += 1
+                            density = points[0].get("density")
+                            label = (f"{1 - density:.1%} C-sparse ({density:.1%} retained)"
+                                     if density is not None else "C-sparse")
+                        else:
+                            marker, style = MARKERS[arm], "-"
+                            label = "Dense" if arm == "dense" else "Dense (matched earlier stage)"
+                        if realized:
+                            x = [p["depth"] for p in points]
+                        counts = [r["n"] for r in points]
+                        count = str(counts[0]) if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
+                        ax.errorbar(x, [r[metric] for r in points],
+                                    yerr=[r.get(f"{metric}_sd") or 0 for r in points],
+                                    xerr=[r.get("depth_sd") or 0 for r in points] if realized else None,
+                                    color=report.COLORS[family], marker=marker, linestyle=style,
+                                    markersize=4, linewidth=1, label=f"{label} · n={count}")
+                    if metric == "accuracy" and dataset in refs:
+                        ax.axhline(refs[dataset], color="gray", linestyle=":", label="Teacher")
+                    ticks = [n for n in (0, 4, 8, 12, 16, 20, 32, 48, 64) if n == 0 or n in budgets]
+                    if any(r["budget"] is None and r["study"] == "depth" for r in candidates):
+                        ticks.append(unlimited)
+                    if not realized:
+                        ax.set_xticks(ticks, ["∞" if x == unlimited else str(x) for x in ticks])
+                    ax.set(title=NAMES[family], xlabel="Realized maximum CART depth" if realized
+                           else "Permitted maximum CART depth",
+                           ylabel="Teacher-output NMSE" if metric == "nmse" else "Task accuracy")
+                    if series:
+                        ax.legend(fontsize=8)
+                    else:
+                        ax.text(.5, .5, "No qualified dictionary pair", transform=ax.transAxes, ha="center")
+                fig.suptitle(f"{dataset} · K={k} · {split.title()}" +
+                             (" (partial sweeps)" if split == "validation" else ""))
+                depth = "realized-depth" if realized else "depth"
+                token = f"{dataset}-k{k}-{split}-family-{depth}-{metric}"
+                report.export(fig, folder, token)
+                created.append(token)
     return created
 
 
@@ -188,6 +215,7 @@ def quality_records(raw):
 def figures(folder, rows, quality, audit, config, refs):
     folder.mkdir(exist_ok=True)
     created = depth_overview(folder, rows, config, refs)
+    created.extend(depth_overview(folder, rows, config, refs, realized=True))
     specs = (("permitted-depth-accuracy", "depth", "budget", "accuracy"),
              ("permitted-depth-nmse", "depth", "budget", "nmse"),
              ("realized-depth-mse", "depth", "depth", "mse"),
