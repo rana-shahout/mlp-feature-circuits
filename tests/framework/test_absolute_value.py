@@ -132,7 +132,7 @@ def test_direction1_quality_only_uses_fit_and_select(tmp_path, device):
 
     if device == "cuda" and not torch.cuda.is_available():
         pytest.skip("CUDA is unavailable")
-    config = yaml.safe_load(Path("configs/framework/absolute-value-direction1-v1.yaml").read_text())
+    config = yaml.safe_load(Path("configs/framework/absolute-value-direction1-v2.yaml").read_text())
     config.update(dimension=4, splits=dict(fit=dict(rows=96, seed=11), select=dict(rows=48, seed=12),
                                           test=dict(rows=32, seed=13)))
     config["teacher"].update(width=16, steps=6, batch_size=32, select_nmse_target=100)

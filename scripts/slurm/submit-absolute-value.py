@@ -18,7 +18,7 @@ from src.framework.direction1.dictionary.repair_report import index
 HEADING = "## Absolute Value — Controlled Continuous Benchmark"
 
 
-def register(config, source=None):
+def register(config, source=None, teacher_source=None):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + str(uuid.uuid4())
     requested = yaml.safe_load(config.read_text())
     quality = requested.get("direction1_quality", False)
@@ -59,11 +59,38 @@ def register(config, source=None):
                                teachers_sha256=digest(base_raw / "teachers.json"))
         plan["source"] = source_identity
         committed = yaml.safe_dump(plan, sort_keys=False).encode()
+    reused_teacher = None
+    if teacher_source is not None:
+        if not quality or source is not None:
+            raise ValueError("Teacher reuse requires the Direction 1 configuration")
+        previous = read_json(teacher_source / "metadata.json")
+        previous_config = yaml.safe_load((teacher_source / "config.yaml").read_text())
+        if digest(teacher_source / "config.yaml") != previous["config_sha256"] or any(
+            plan[key] != previous_config[key] for key in ("dimension", "sparsity", "splits", "teacher")
+        ):
+            raise ValueError("Reused teacher configuration differs")
+        old_raw = Path(previous["raw"])
+        trained = read_json(old_raw / "teacher-256.json")
+        job = next(job for job in previous["jobs"] if job["phase"] == "teacher-256")
+        outcome = slurm_outcome(job["id"])
+        if (outcome.get("State"), outcome.get("ExitCode")) != ("COMPLETED", "0:0") or (
+            trained["nmse"] >= plan["teacher"]["select_nmse_target"]
+            or digest(trained["checkpoint"]) != trained["sha256"]
+        ):
+            raise ValueError("Source teacher did not complete with required fidelity")
+        reused_teacher = dict(bundle=str(teacher_source), git_commit=previous["git_commit"],
+                              config_sha256=previous["config_sha256"], job=job["id"], outcome=outcome,
+                              teacher_sha256=trained["sha256"])
     for path in (raw, bundle):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.mkdir()
         (path / "config.yaml").write_bytes(committed)
     (bundle / "logs").mkdir()
+    if reused_teacher is not None:
+        from src.framework.absolute_value.run import data_path
+        data = data_path(old_raw, plan["sparsity"])
+        (raw / data.name).symlink_to(data, target_is_directory=True)
+        save_json(raw / "teacher-256.json", trained)
     if source_identity is not None:
         for item in [base_raw / "teachers.json", *sorted(base_raw.glob("s-*"))]:
             (raw / item.name).symlink_to(item, target_is_directory=item.is_dir())
@@ -81,7 +108,8 @@ def register(config, source=None):
                            rotation=cfg["rotation_seed"], teacher=cfg["teacher"]["initialization_seed"],
                            teacher_sampler=cfg["teacher"]["sampler_seed"],
                            development=cfg["pilot"]["development_seed"], repeated=cfg["pilot"]["evaluation_seeds"]),
-                jobs=[], slurm_job_ids=[], checkpoint_paths=[], source=source_identity, direction1_quality=quality)
+                jobs=[], slurm_job_ids=[], checkpoint_paths=[], source=source_identity, direction1_quality=quality,
+                reused_teacher=reused_teacher)
     save_json(bundle / "metadata.json", meta)
     if quality:
         from src.framework.absolute_value.quality_report import archive_primary, update_latest
@@ -134,8 +162,9 @@ def submit(bundle):
 
     if meta.get("direction1_quality"):
         smoke = job("smoke", "mit_preemptable", "00:05:00")
-        teacher = job("teacher-256", "mit_normal_gpu,mit_preemptable", "00:10:00", [smoke])
-        then = [teacher]
+        reused = meta.get("reused_teacher") is not None
+        teacher = smoke if reused else job("teacher-256", "mit_normal_gpu,mit_preemptable", "00:10:00", [smoke])
+        then = [] if reused else [teacher]
         for family in ("sae", "tc", "oa", "joint"):
             then.append(job(f"quality-{family}", "mit_normal_gpu,mit_preemptable", "00:12:00", [teacher]))
         job("collect", "mit_quicktest", "00:10:00", [smoke, *then])
@@ -180,7 +209,10 @@ def collect(bundle):
                                 if path.stem.endswith(("trained", "exact", "-32", "-64"))]
     meta["checkpoint_paths"] += [str(path) for path in sorted(raw.glob("dictionary/*/*/*/state.pt"))]
     meta["checkpoint_paths"] += [str(path) for path in sorted(raw.glob("quality/*/*/state.pt"))]
-    expected = 6 if meta.get("direction1_quality") else 2 if meta.get("source") else 4
+    if meta.get("direction1_quality"):
+        expected = 5 if meta.get("reused_teacher") else 6
+    else:
+        expected = 2 if meta.get("source") else 4
     successful = len(relevant) == expected and all(
         job["outcome"].get("State") == "COMPLETED" and job["outcome"].get("ExitCode") == "0:0"
         for job in relevant)
@@ -208,9 +240,10 @@ if __name__ == "__main__":
     parser.add_argument("action", choices=("register", "submit", "collect", "finalize"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--teacher-source", type=Path)
     args = parser.parse_args()
     if args.action == "register":
-        print(register(args.path, args.source))
+        print(register(args.path, args.source, args.teacher_source))
     elif args.action == "submit":
         submit(args.path)
     elif args.action == "collect":

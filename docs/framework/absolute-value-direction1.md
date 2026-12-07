@@ -17,8 +17,15 @@ SAE and joint also report output preservation through the teacher on decoded
 inputs. The previous TC reconstruction result was an evaluation-only FIT linear
 probe. Current TC results omit decoder reconstruction and preservation metrics.
 
-Register `configs/framework/absolute-value-direction1-v1.yaml` with
+Register `configs/framework/absolute-value-direction1-v2.yaml` with
 `scripts/slurm/submit-absolute-value.py register`, then pass the printed bundle
 to its `submit` action. Registration moves the earlier absolute-value pilot
 links to the historical index and preserves their underlying artifacts. The
 optional mixed control is documented in [the historical pilot](absolute-value.md).
+
+The v2 configuration uses the first 1,024 FIT rows to calibrate deployment.
+With 8,192 rows, the numerical cutoff margin excluded score gaps near the
+requested 32 active features. The calibration audit checked that the smaller
+sample retained the rounding guard and reached the intended SELECT activity.
+To reuse the verified frozen teacher and FIT/SELECT data from the earlier
+attempt, supply its bundle using `--teacher-source` during registration.
