@@ -87,8 +87,8 @@ def submit(bundle, action, resume, smoke_job):
     if not resume and any(j["action"] == action for j in meta["jobs"]):
         raise ValueError("This phase already has submissions. Use --resume after those jobs end.")
 
-    def queue(stage, *, dataset=None, count=None, cap=2, deps=(), gpu=False, hours=1, memory=12,
-              afterany=False, stage_code=code):
+    def queue(stage, *, dataset=None, count=None, indices=None, cap=2, deps=(), gpu=False, hours=1,
+              memory=12, afterany=False, stage_code=code):
         if resume:
             known = [j for j in meta["jobs"] if j["action"] == action and j["stage"] == stage
                      and j["dataset"] == dataset]
@@ -102,7 +102,9 @@ def submit(bundle, action, resume, smoke_job):
                    f"--output={bundle}/logs/%x-%A_%a.log"]
         if gpu:
             command += ["--gpus=l40s:1"]
-        if count is not None:
+        if indices is not None:
+            command += [f"--array={','.join(map(str, indices))}%{cap}"]
+        elif count is not None:
             command += [f"--array=0-{count-1}%{cap}"]
         argv = [str(stage_code / "scripts/slurm/native-c-cart.sbatch"), stage, str(raw)]
         if dataset:
@@ -117,7 +119,9 @@ def submit(bundle, action, resume, smoke_job):
         job = subprocess.check_output(command, text=True).strip().split(";")[0]
         meta["jobs"].append(dict(id=int(job), stage=stage, action=action, partition=partition,
                                  gpu="l40s" if gpu else None, dataset=dataset, dependency=list(deps),
-                                 command=shlex.join(command), array_size=count))
+                                 command=shlex.join(command),
+                                 array_size=len(indices) if indices is not None else count,
+                                 array_indices=indices))
         meta["slurm_job_ids"].append(int(job))
         meta.update(status="running", gpu_type="l40s" if gpu else meta["gpu_type"])
         save_json(record, meta)
@@ -151,13 +155,19 @@ def submit(bundle, action, resume, smoke_job):
         previous = None
         maximum_entries = 5 * len(DATASETS)
         for dataset in DATASETS:
-            entries = evaluation_parents(raw, dataset)
-            for entry in entries:
+            indices = []
+            for idx, entry in enumerate(evaluation_parents(raw, dataset)):
                 choice = recipe["choices"][group_key(entry)]
                 if choice:
+                    indices.append(idx)
                     maximum_entries += 3 + 2 * len(choice["supplementary_stages"])
-            if entries:
-                previous = queue("evaluation", dataset=dataset, count=len(entries), cap=2,
+                else:
+                    path = raw / "evaluation" / entry["id"] / "pair.json"
+                    path.parent.mkdir(exist_ok=True, parents=True)
+                    if not path.exists():
+                        save_json(path, dict(parent=entry, stages=[], failure="No qualifying development density"))
+            if indices:
+                previous = queue("evaluation", dataset=dataset, indices=indices, cap=2,
                                  deps=[previous] if previous else [], gpu=True, hours=2)
         qualified = queue("quality", deps=[previous] if previous else [])
         base = queue("base", count=maximum_entries, cap=6, deps=[qualified], hours=6, memory=12)
