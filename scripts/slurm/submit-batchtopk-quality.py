@@ -15,7 +15,7 @@ from src.framework.direction1.dictionary.campaign import verified
 from src.framework.direction1.dictionary.batch_quality_report import index
 
 
-def register():
+def register(reuse_audit=None):
     config=Path("configs/framework/batchtopk-quality-v1.yaml")
     plan=yaml.safe_load(config.read_text())
     name=datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz")+"-"+str(uuid.uuid4())
@@ -46,6 +46,15 @@ def register():
             raise RuntimeError("Snapshot failed")
     manifest=dict(run_id=name,raw=str(raw),bundle=str(bundle),git_commit=commit,config_sha256=digest(config),
                   sources={k:str(v) for k,v in sources.items()},identities=identities)
+    if reuse_audit is not None:
+        audited=read_json(reuse_audit/"manifest.json")
+        audit=reuse_audit/"historical-audit.json"
+        if audited["identities"]!=identities or audited["config_sha256"]!=manifest["config_sha256"]:
+            raise ValueError("Cannot reuse an audit of different inputs")
+        if len(read_json(audit))!=40:
+            raise ValueError("Cannot reuse incomplete checkpoint audit")
+        (raw/"historical-audit.json").write_bytes(audit.read_bytes())
+        manifest["reused_audit"]=dict(source=str(reuse_audit),git_commit=audited["git_commit"],sha256=digest(audit))
     save_json(raw/"manifest.json",manifest)
     save_json(bundle/"metadata.json",manifest|dict(status="planned",seeds=plan["evaluation_seeds"],
               gpu_type="l40s",slurm_job_ids=[],jobs=[],checkpoint_paths=[]))
@@ -84,8 +93,8 @@ def schedule(raw, launch, queue_after_smoke=False):
     cpu=["--partition=mit_normal"]
     gpu=["--partition=mit_normal_gpu","--gpus=l40s:1"]
     if not launch:
-        job=submit("audit",cpu+["--time=00:40:00"])
-        submit("smoke",["--partition=mit_preemptable","--gpus=l40s:1","--time=00:10:00"],dependencies=[job])
+        dependency=[] if manifest.get("reused_audit") else [submit("audit",cpu+["--time=00:12:00"])]
+        submit("smoke",["--partition=mit_preemptable","--gpus=l40s:1","--time=00:05:00"],dependencies=dependency)
         return
     smoke=next(j for j in meta["jobs"] if j["stage"]=="smoke")
     smoke_id=str(smoke["id"])
@@ -113,9 +122,10 @@ if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--launch",type=Path)
     cli.add_argument("--queue-after-smoke",action="store_true")
+    cli.add_argument("--reuse-audit",type=Path)
     args=cli.parse_args()
     if subprocess.check_output(["git","status","--porcelain"],text=True):
         raise SystemExit("Submit from a clean committed checkout")
-    raw=args.launch or register()
+    raw=args.launch or register(args.reuse_audit)
     print(raw,flush=True)
     schedule(raw,args.launch is not None,args.queue_after_smoke)

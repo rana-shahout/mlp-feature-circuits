@@ -1,9 +1,11 @@
 from pathlib import Path
 
+import json
+
 import torch
 import yaml
 
-from src.framework.direction1.dictionary.batch_quality import scores_report, settings
+from src.framework.direction1.dictionary.batch_quality import scores_report, settings, smoke
 from src.framework.direction1.dictionary.calibration import calibrate_deployment
 from src.framework.direction1.dictionary.diagnostics import update_ridge_head
 from src.framework.direction1.dictionary.objectives import Dictionary
@@ -67,3 +69,18 @@ def test_alternating_ridge_fits_the_deployment_codes_and_export_is_independent(t
     torch.testing.assert_close(restored.cutoff,model.encoder.cutoff)
     torch.testing.assert_close(restored.features(x,[6,2,1]),z[:,[6,2,1]])
     torch.testing.assert_close(torch.cat([restored(c) for c in x.split(3)]),z)
+
+
+
+def test_quality_smoke_publishes_all_objectives(tmp_path):
+    from src.framework.direction1.artifacts import digest
+
+    config=tmp_path/"config.yaml"
+    config.write_text(yaml.safe_dump(PLAN))
+    (tmp_path/"manifest.json").write_text(json.dumps({"config_sha256":digest(config)}))
+    smoke(tmp_path,torch.device("cpu"))
+    for family in PLAN["families"]:
+        output=tmp_path/"fits"/"fixture"/"smoke"/family
+        assert (output/"encoder.pt").is_file()
+        assert (output/"state.pt").is_file()
+        assert (output/"metrics.json").is_file()

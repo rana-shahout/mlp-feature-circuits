@@ -112,16 +112,22 @@ def run_fit(raw, dataset, group, label, inputs, s, parent=None):
                     for name,x in (("fit",fx),("select",sx))}
         competitive = {name:evaluate(model, teacher, x, y, s["batch"], train_gate=True)
                        for name,x,y in (("fit",fx,fy),("select",sx,sy))}
-        encoder = model.encoder.export()
-        torch.testing.assert_close(encoder(sx[:7]), encoder.features(sx[:7], list(range(s["width"]))))
-        torch.testing.assert_close(encoder(sx[:7]), torch.cat([encoder(a) for a in sx[:7].split(1)]))
-        save_torch(folder/"encoder.pt", encoder)
+        deployed = model.encoder
+        sample = sx[:7]
+        columns = torch.arange(0, s["width"], 3).tolist()
+        expected = deployed(sample)
+        torch.testing.assert_close(expected[:, columns], deployed.features(sample, columns))
+        torch.testing.assert_close(expected, torch.cat([deployed(a) for a in sample.split(1)]))
+        save_torch(folder/"encoder.pt", deployed.export())
+        from .checkpoints import load_encoder
+        restored = load_encoder(folder/"encoder.pt", device=sx.device)
+        torch.testing.assert_close(expected, restored(sample))
         row = dict(dataset=dataset, group=group, label=label, settings=s, provenance=prov,
                    selected=history[index], initial=history[0], last=history[-1], probe=probe, competitive=competitive,
                    score_audit=activity, checkpoint=str(path), encoder=str(folder/"encoder.pt"),
                    flags=readiness(s,diag,history[index]["stable"],s["k"],plan["targets"],s["dense"]),
                    gaps=fidelity_gaps(s,diag), runtime=time.monotonic()-started,
-                   job=os.environ.get("SLURM_JOB_ID"), gpu=torch.cuda.get_device_name(), **diag)
+                   job=os.environ.get("SLURM_JOB_ID"), gpu=torch.cuda.get_device_name(sx.device) if sx.is_cuda else None, **diag)
         save_json(folder/"metrics.json", row)
         return row
 
