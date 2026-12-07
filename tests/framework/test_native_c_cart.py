@@ -231,6 +231,7 @@ def test_small_dictionary_to_cart_report(tmp_path):
     assert "fixture rejected" in (bundle / "accepted-and-rejected-settings.csv").read_text()
     assert read_json(bundle / "metadata.json")["complete_test_entries"] == 2
     assert (bundle / "figures" / "dnf-k2-nodes-nmse.pdf").is_file()
+    assert (bundle / "figures" / "dnf-k2-test-depth-curves.pdf").is_file()
     assert "-sparse-stage1" in (bundle / "metrics.csv").read_text()
 
 
