@@ -1,0 +1,26 @@
+version: 2
+cart_seeds: [4043, 4049, 4051, 4057, 4073]
+sources:
+  dnf:
+    bundle: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+    primary_k: 64
+    test_exposure: Earlier Direction 1 CART campaigns evaluated the established DNF TEST split. Exploratory.
+  mnist:
+    bundle: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+    primary_k: 64
+    test_exposure: Official t10k files were acquired and checksummed. No model evaluation on these rows was found in the inspected source campaigns.
+  absolute-value:
+    bundle: direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c
+    primary_k: 16
+    supplementary_k: [8, 32]
+    test_exposure: The corrected campaign reserved this seed and never materialized TEST. Earlier historical generator runs recorded distribution statistics for the same seed. No model scores were found.
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 28, 32, 40, 48, 64, null]
+leaf_budgets: [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1280, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, null]
+secondary_budgets: [16, 64, 256, 1024]
+secondary_depth_budgets: [4, 8, 12, 16]
+secondary: [{min_samples_leaf: 1}, {min_samples_leaf: 4}, {min_samples_leaf: 16}]
+refinement_cap: 6
+refinement_ratio: 1.45
+agreement_targets: [0.90, 0.95, 0.98, 0.99]
+nmse_targets: [0.10, 0.05, 0.02, 0.01]
+per_array_concurrency: 32
