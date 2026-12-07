@@ -79,16 +79,23 @@ def submit(bundle, action, resume, smoke_job):
         raise ValueError("Campaign completed or frozen configuration changed")
     options = yaml.safe_load((raw / "config.yaml").read_text())
     code = raw / "code"
+    active = set()
     if resume and meta["slurm_job_ids"]:
         ids = ",".join(map(str, meta["slurm_job_ids"]))
-        active = subprocess.check_output(["squeue", "-h", "-j", ids], text=True)
-        if active.strip():
-            raise ValueError("Campaign still has active Slurm jobs")
+        response = subprocess.check_output(["squeue", "-h", "-r", "-j", ids, "-o", "%A"], text=True)
+        active = set(response.split())
     if not resume and any(j["action"] == action for j in meta["jobs"]):
         raise ValueError("This phase already has submissions. Use --resume after those jobs end.")
 
     def queue(stage, *, dataset=None, count=None, cap=2, deps=(), gpu=False, hours=1, memory=12,
               afterany=False):
+        if resume:
+            known = [j for j in meta["jobs"] if j["action"] == action and j["stage"] == stage
+                     and j["dataset"] == dataset]
+            for row in reversed(known):
+                job = str(row["id"])
+                if job in active:
+                    return job
         partition = "mit_normal_gpu" if gpu else "mit_normal"
         command = ["sbatch", "--parsable", f"--chdir={code}", f"--partition={partition}",
                    f"--time={hours:02}:00:00", f"--mem={memory}G", f"--job-name=ncart-{stage}",
@@ -119,7 +126,14 @@ def submit(bundle, action, resume, smoke_job):
         return job
 
     if action == "development":
-        previous = str(smoke_job) if smoke_job else None
+        if smoke_job:
+            response = subprocess.check_output(["sacct", "-nPX", "-j", str(smoke_job),
+                                                "-o", "JobID,State,ExitCode"], text=True)
+            if f"{smoke_job}|COMPLETED|0:0" not in response.splitlines():
+                raise ValueError("The CUDA smoke must complete successfully before submitting development")
+            meta["cuda_smoke_job_id"] = smoke_job
+            save_json(record, meta)
+        previous = None
         for dataset in DATASETS:
             source = queue("source", dataset=dataset)
             spec = options["sources"][dataset]
