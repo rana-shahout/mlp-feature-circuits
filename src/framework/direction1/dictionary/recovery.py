@@ -45,7 +45,7 @@ def recycle(model, optimizer, teacher, x, y, limit):
 
 
 @torch.no_grad()
-def recover_starved(model, optimizer, teacher, x, y, limit):
+def recover_starved(model, optimizer, teacher, x, y, limit, *, decoder_update=None):
     """Re-seed dead rows on hard FIT examples from the active objective."""
     dead = (model.age >= model.settings["dead_after"]).nonzero().flatten()[:min(limit, len(x))]
     if not len(dead):
@@ -76,8 +76,13 @@ def recover_starved(model, optimizer, teacher, x, y, limit):
     encoder.bias[dead] = 1.05 * margin - (centered[hard] * weight).sum(1)
     resets = [(encoder.weight, 0), (encoder.bias, 0)]
     for head, residual, _, _ in residuals:
-        head.weight[:, dead] = residual[hard].T / margin
-        resets.append((head.weight, 1))
+        proposed = residual[hard].T / margin
+        if decoder_update is None:
+            head.weight[:, dead] = proposed
+            parameter = head.weight
+        else:
+            parameter = decoder_update(head, dead, proposed)
+        resets.append((parameter, 1))
     for parameter, axis in resets:
         reset_moments(optimizer, parameter, axis, dead)
     # Keep ages until the training gate actually fires.

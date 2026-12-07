@@ -264,7 +264,7 @@ def refinement(raw, config):
         save_json(path, revised)
 
 
-def seal(raw, config):
+def seal(raw, config, *, select=None):
     manifests = {d: digest(dataset_dir(raw, d) / "source.json") for d in DATASETS}
     refinements = {d: digest(dataset_dir(raw, d) / "refinement.json") for d in DATASETS}
     locks = {}
@@ -279,7 +279,7 @@ def seal(raw, config):
             raise ValueError(f"Incomplete validation sweep: {entry['id']} ({len(actual)}/{len(expected)})")
         locks[entry["id"]] = {p.name: digest(p) for p in sorted(model_location(raw, entry).glob("*.fit.json"))}
     from .batchtopk_report import validation_choices
-    selections = validation_choices(raw, config)
+    selections = (select or validation_choices)(raw, config)
     candidate = dict(config=digest(raw / "config.yaml"), manifests=manifests, refinements=refinements,
                      validation_records=locks, selections=selections)
     path = raw / "test-lock.json"

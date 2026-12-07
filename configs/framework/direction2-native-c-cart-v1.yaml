@@ -1,0 +1,39 @@
+version: 1
+cart_config: configs/framework/cart-batchtopk-v2.yaml
+densities: [1.0, 0.98, 0.95, 0.90, 0.85, 0.80, 0.775, 0.76]
+primary_k:
+  dnf: [64]
+  mnist: [64]
+  absolute-value: [8, 16]
+supplementary_k:
+  absolute-value: [32]
+development_seeds: {dnf: 6143, mnist: 6143, absolute-value: 65003}
+training:
+  steps: 400
+  evaluate_every: 100
+  lr: 0.0003
+  pre_weight: 0.0
+  min_norm: 1.0e-7
+  rank_rtol: 1.0e-10
+  conversion_atol: 2.0e-6
+  structural_atol: 2.0e-6
+  structural_rtol: 2.0e-6
+quality:
+  relative_l0: 0.10
+  paired_relative_l0: 0.05
+  input_nmse: 0.10
+  output_nmse: 0.02
+  dead_fraction: 0.05
+  max_gap: 0.02
+  relative_fidelity_change: 0.05
+  relative_activity_change: 0.05
+  paired_absolute_nmse_budget: 0.002
+  paired_relative_nmse_budget: 0.10
+reference:
+  name: nir-joint-encoder-decoder-adaptation
+  family: oa
+  alpha: 1.0
+  beta: 1.0
+  pre_weight: 0.25
+  historical_warm_steps: 4000
+  historical_refit_steps: 4000
