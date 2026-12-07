@@ -35,21 +35,22 @@ def capture(model, inputs: Tensor, row_limit: int) -> Paired:
     return Paired(*(torch.cat(parts)[:row_limit] for parts in zip(*batches)))
 
 
-def train_teacher(model, fit, select, steps, batch_size, lr, seed, *, adamw=False):
+def train_teacher(model, fit, select, steps, batch_size, lr, seed, *, adamw=False, regression=False):
+    loss_fn = F.mse_loss if regression else F.cross_entropy
     optimizer_type = torch.optim.AdamW if adamw else torch.optim.Adam
     optimizer = optimizer_type(model.parameters(), lr=lr, weight_decay=0)
-    generator = torch.Generator().manual_seed(seed)
+    generator = torch.Generator(device=fit[0].device).manual_seed(seed)
     best_loss = float("inf")
     best = None
     stride = max(1, steps // 25)
     for step in range(steps):
-        rows = torch.randint(len(fit[0]), (batch_size,), generator=generator)
+        rows = torch.randint(len(fit[0]), (batch_size,), generator=generator, device=fit[0].device)
         optimizer.zero_grad()
-        F.cross_entropy(model(fit[0][rows]), fit[1][rows]).backward()
+        loss_fn(model(fit[0][rows]), fit[1][rows]).backward()
         optimizer.step()
         if (step + 1) % stride == 0 or step + 1 == steps:
             with torch.no_grad():
-                loss = F.cross_entropy(torch.cat([model(x) for x in select[0].split(batch_size)]), select[1])
+                loss = loss_fn(torch.cat([model(x) for x in select[0].split(batch_size)]), select[1])
             if loss < best_loss:
                 best_loss = float(loss)
                 best = deepcopy(model.state_dict())

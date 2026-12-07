@@ -28,13 +28,27 @@ def calibrate_deployment(encoder, fit, batch, method):
 
     if method == "batch_minimum" or encoder.mechanism != "batchtopk":
         return encoder.calibrate(fit, batch)
-    if method != "fit_global_quantile_v1":
+    if method not in ("fit_global_quantile_v1", "fit_global_margin_v1"):
         raise ValueError(f"Unknown deployment calibration: {method}")
     with torch.no_grad():
         scores = torch.cat([encoder.scores(chunk).flatten() for chunk in fit.split(batch)])
         desired = len(fit) * encoder.k
         positive = scores[scores > 0]
-        if len(positive) <= desired:
+        if method == "fit_global_margin_v1":
+            # Repeated inputs can create a large mass exactly at the quantile.
+            # Choose an open score gap wider than a float32 rounding guard,
+            # minimizing the activity deviation over all such gaps.
+            values = positive.sort().values
+            peak = scores.abs().max().clamp_min(1.)
+            guard = 32 * torch.finfo(scores.dtype).eps * peak
+            bounds = torch.cat((scores.new_zeros(1), values, (peak + guard * 4).reshape(1)))
+            gaps = bounds[1:] - bounds[:-1]
+            valid = torch.where(gaps > guard * 2)[0]
+            boundary = valid[(len(values) - valid - desired).abs().argmin()]
+            threshold = bounds[boundary] + gaps[boundary] / 2
+            achieved = len(values) - int(boundary)
+            ties = 0
+        elif len(positive) <= desired:
             threshold = scores.new_zeros(())
             achieved = len(positive)
             ties = 0
