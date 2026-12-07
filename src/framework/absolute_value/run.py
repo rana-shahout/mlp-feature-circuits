@@ -19,12 +19,16 @@ from .core import GroundTruth, exact_teacher, generate, observe, oracle, orthogo
 from .metrics import feature_quality, interference, regression, support_counts, variance
 
 
-def dataset(folder, config, sparsity, q):
+def dataset(folder, config, sparsity, q, *, reserve_test=False):
     folder.mkdir(exist_ok=True)
     files = {}
     for split, spec in config["splits"].items():
+        if split == "test" and reserve_test:
+            files[split] = dict(**spec, status="reserved")
+            continue
         truth = generate(spec["rows"], config["dimension"], sparsity, spec["seed"])
-        for variant, rotation in (("standard", None), ("mixed", q)):
+        variants = [("standard", None)] if q is None else [("standard", None), ("mixed", q)]
+        for variant, rotation in variants:
             data = observe(truth, rotation)
             save_torch(folder / f"{split}-{variant}.pt", dict(x=data.x, y=data.y))
         save_torch(folder / f"{split}-evaluation-only.pt", vars(truth))
@@ -37,7 +41,8 @@ def dataset(folder, config, sparsity, q):
                             positive_frequency=truth.positive.ne(0).double().mean(0).tolist(),
                             negative_frequency=truth.negative.ne(0).double().mean(0).tolist(),
                             active_count_histogram=active.sum(1).bincount(minlength=active.shape[1]+1).tolist())
-    save_torch(folder / "rotation-evaluation-only.pt", q)
+    if q is not None:
+        save_torch(folder / "rotation-evaluation-only.pt", q)
     save_json(folder / "manifest.json", dict(sparsity=sparsity, dimension=config["dimension"],
               expected_active=config["dimension"] * (1 - sparsity), rotation_seed=config["rotation_seed"],
               numpy_version=np.__version__, torch_version=str(torch.__version__),
@@ -153,23 +158,28 @@ def teachers(root, config, device):
 
 
 def dictionary_trial(run, plan, model, bank, provenance, family, width, k, seed):
-    # This routine receives observed inputs and frozen teacher outputs only.
+    opts = settings(plan, "absolute_value", family, seed, len(bank[0]), k, plan["passes"], width=width)
+    fitted, history, index, ever, _ = fit_trial(run, opts, plan["targets"], model, bank, provenance)
+    return fitted, history[index], int((~ever).sum())
+
+
+def fit_trial(run, opts, targets, model, bank, provenance):
+    # Optimization receives observed inputs and frozen final teacher outputs only.
     run.mkdir(exist_ok=True, parents=True)
-    fx, fy, sx, sy = bank
-    opts = settings(plan, "absolute_value", family, seed, len(fx), k, plan["passes"], width=width)
-    opts["calibration"] = "fit_global_margin_v1"
-    fitted, history, index, ever = fit(opts, provenance, plan["targets"], model, *bank, run / "state.pt")
+    sx = bank[2]
+    opts = opts | {"calibration": "fit_global_margin_v1"}
+    fitted, history, index, ever = fit(opts, provenance, targets, model, *bank, run / "state.pt")
     save_torch(run / "encoder.pt", fitted.encoder.export())
     restored = load_encoder(run / "encoder.pt", device=sx.device)
     sample = sx[:7]
-    chosen = list(range(0, width, 3))
+    chosen = list(range(0, opts["width"], 3))
     with torch.no_grad():
         expected = fitted.encoder(sample)
         torch.testing.assert_close(expected, restored(sample))
         torch.testing.assert_close(expected[:, chosen], restored.features(sample, chosen), atol=2e-6, rtol=2e-6)
         torch.testing.assert_close(expected, torch.cat([restored(x) for x in sample.split(1)]),
                                    atol=2e-6, rtol=2e-6)
-    return fitted, history[index], int((~ever).sum())
+    return fitted, history, index, ever, {"rows": len(sample), "subset_columns": len(chosen)}
 
 
 @torch.no_grad()
@@ -264,7 +274,8 @@ def pilot(root, config, device, variant):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("teachers", "standard", "mixed", "compressed-64", "compressed-32"))
+    parser.add_argument("phase", choices=("teachers", "standard", "mixed", "compressed-64", "compressed-32",
+                                        "teacher-256", "quality-sae", "quality-tc", "quality-oa", "quality-joint"))
     parser.add_argument("config", type=Path)
     parser.add_argument("run", type=Path)
     args = parser.parse_args()
@@ -274,13 +285,22 @@ def main():
         raise RuntimeError("Benchmark execution requires a CUDA allocation")
     device = torch.device("cuda")
     config_hash = digest(args.config)
-    teacher_runtime = args.run / "runtime-teachers.json"
+    teacher_stage = "teacher-256" if config.get("direction1_quality") else "teachers"
+    teacher_runtime = args.run / f"runtime-{teacher_stage}.json"
     if teacher_runtime.exists() and read_json(teacher_runtime)["config_sha256"] != config_hash:
         raise ValueError("Frozen benchmark configuration changed")
     save_json(args.run / f"runtime-{args.phase}.json",
               dict(job=os.environ.get("SLURM_JOB_ID"), partition=os.environ.get("SLURM_JOB_PARTITION"),
                    gpu=torch.cuda.get_device_name(), config_sha256=config_hash))
-    if args.phase == "teachers":
+    if config.get("direction1_quality"):
+        from .quality import quality, train_standard
+        if args.phase == "teacher-256":
+            train_standard(args.run, config, device)
+        elif args.phase.startswith("quality-"):
+            quality(args.run, config, device, args.phase.removeprefix("quality-"))
+        else:
+            parser.error("Use a Direction 1 quality phase with this configuration")
+    elif args.phase == "teachers":
         teachers(args.run, config, device)
     else:
         pilot(args.run, config, device, args.phase)

@@ -122,3 +122,36 @@ def test_regression_dictionary_and_deployment(tmp_path, device):
         scores = dictionary_metrics(result, model, bank, sy, fit_truth.signed.abs(), (fit_truth, select_truth),
                                     support_counts(fit_truth.signed), [.9])
         assert scores["function_error"]["nmse"] >= 0
+
+
+@pytest.mark.parametrize("device", ["cpu", pytest.param("cuda", marks=pytest.mark.cuda)])
+def test_direction1_quality_only_uses_fit_and_select(tmp_path, device):
+    from src.framework.absolute_value.quality import quality, train_standard
+    from src.framework.absolute_value.quality_report import publish
+    from src.framework.direction1.artifacts import read_json
+
+    if device == "cuda" and not torch.cuda.is_available():
+        pytest.skip("CUDA is unavailable")
+    config = yaml.safe_load(Path("configs/framework/absolute-value-direction1-v1.yaml").read_text())
+    config.update(dimension=4, splits=dict(fit=dict(rows=96, seed=11), select=dict(rows=48, seed=12),
+                                          test=dict(rows=32, seed=13)))
+    config["teacher"].update(width=16, steps=6, batch_size=32, select_nmse_target=100)
+    plan = config["pilot"]
+    plan.update(widths=[8], budgets=[2], passes=2)
+    plan["absolute_value"].update(batch=32, evaluate=1)
+    plan["training"].update(calibration_rows=96, diagnostic_rows=48)
+    train_standard(tmp_path, config, device)
+    dataset_folder = tmp_path / "s-0.9"
+    assert read_json(dataset_folder / "manifest.json")["splits"]["test"]["status"] == "reserved"
+    assert not list(dataset_folder.glob("test-*"))
+    for family in ("sae", "tc", "oa", "joint"):
+        quality(tmp_path, config, device, family)
+        trials = read_json(tmp_path / "quality" / family / "trials.json")
+        assert len(trials) == 6
+        row = trials[-1]
+        assert (row["reconstruction"] is None) == (family == "tc")
+        assert (row["direct_teacher"] is not None) == (family in {"tc", "joint"})
+        assert (row["preserved_teacher"] is None) == (family == "tc")
+        assert read_json(Path(row["artifact"]))["parity"]["rows"] == 7
+    assert publish(tmp_path, tmp_path, config) == 4
+    assert len(list((tmp_path / "figures").glob("*.pdf"))) == 2

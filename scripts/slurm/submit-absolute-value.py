@@ -20,7 +20,10 @@ HEADING = "## Absolute Value — Controlled Continuous Benchmark"
 
 def register(config, source=None):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + str(uuid.uuid4())
-    relative = Path("framework/absolute-value") / run_id
+    requested = yaml.safe_load(config.read_text())
+    quality = requested.get("direction1_quality", False)
+    experiment = "direction1/absolute-value-dictionary-quality" if quality else "framework/absolute-value"
+    relative = Path(experiment) / run_id
     raw = Path(os.environ["MLP_RUNS"]) / relative
     bundle = Path(os.environ["MLP_POOL_ROOT"]) / "results" / relative
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -78,10 +81,18 @@ def register(config, source=None):
                            rotation=cfg["rotation_seed"], teacher=cfg["teacher"]["initialization_seed"],
                            teacher_sampler=cfg["teacher"]["sampler_seed"],
                            development=cfg["pilot"]["development_seed"], repeated=cfg["pilot"]["evaluation_seeds"]),
-                jobs=[], slurm_job_ids=[], checkpoint_paths=[], source=source_identity)
+                jobs=[], slurm_job_ids=[], checkpoint_paths=[], source=source_identity, direction1_quality=quality)
     save_json(bundle / "metadata.json", meta)
-    index(bundle, "planned", HEADING)
+    if quality:
+        from src.framework.absolute_value.quality_report import archive_primary, update_latest
+        archive_primary(bundle.parents[2])
+        update_latest(bundle.parents[2])
+    index(bundle, "planned", heading(meta))
     return bundle
+
+
+def heading(meta):
+    return "## Direction 1 — Absolute Value — Dictionary Quality" if meta.get("direction1_quality") else HEADING
 
 
 def submit(bundle):
@@ -117,10 +128,18 @@ def submit(bundle):
         meta["slurm_job_ids"].append(int(identifier))
         meta["status"] = "running"
         save_json(record, meta)
-        index(bundle, "running", HEADING)
+        index(bundle, "running", heading(meta))
         print(f"{phase} {identifier}", flush=True)
         return identifier
 
+    if meta.get("direction1_quality"):
+        smoke = job("smoke", "mit_preemptable", "00:05:00")
+        teacher = job("teacher-256", "mit_normal_gpu,mit_preemptable", "00:10:00", [smoke])
+        then = [teacher]
+        for family in ("sae", "tc", "oa", "joint"):
+            then.append(job(f"quality-{family}", "mit_normal_gpu,mit_preemptable", "00:12:00", [teacher]))
+        job("collect", "mit_quicktest", "00:10:00", [smoke, *then])
+        return
     if meta.get("source"):
         variants = ("compressed-64", "compressed-32")
         pilots = [job(variant, "mit_normal_gpu,mit_preemptable", "00:15:00") for variant in variants]
@@ -160,22 +179,33 @@ def collect(bundle):
     meta["checkpoint_paths"] = [str(path) for path in sorted(raw.glob("s-*/*.pt"))
                                 if path.stem.endswith(("trained", "exact", "-32", "-64"))]
     meta["checkpoint_paths"] += [str(path) for path in sorted(raw.glob("dictionary/*/*/*/state.pt"))]
-    expected = 2 if meta.get("source") else 4
+    meta["checkpoint_paths"] += [str(path) for path in sorted(raw.glob("quality/*/*/state.pt"))]
+    expected = 6 if meta.get("direction1_quality") else 2 if meta.get("source") else 4
     successful = len(relevant) == expected and all(
         job["outcome"].get("State") == "COMPLETED" and job["outcome"].get("ExitCode") == "0:0"
         for job in relevant)
-    if successful or (raw / "teachers.json").exists():
+    evidence = (raw / "teachers.json").exists()
+    if meta.get("direction1_quality"):
+        from src.framework.absolute_value.quality_report import publish as publish_quality
+        evidence = (raw / "teacher-256.json").exists()
+        if evidence:
+            teacher = read_json(raw / "teacher-256.json")
+            meta["checkpoint_paths"].append(teacher["checkpoint"])
+            configuration = yaml.safe_load((bundle / "config.yaml").read_text())
+            groups = publish_quality(raw, bundle, configuration)
+            successful &= groups == 12
+    elif evidence:
         publish(raw, bundle)
-    meta["status"] = "incomplete" if successful or (raw / "teachers.json").exists() else "failed"
+    meta["status"] = "incomplete" if successful or evidence else "failed"
     meta["review_pending"] = successful
     meta["collection_time_utc"] = datetime.now(timezone.utc).isoformat()
     save_json(record, meta)
-    index(bundle, meta["status"], HEADING)
+    index(bundle, meta["status"], heading(meta))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("register", "submit", "collect"))
+    parser.add_argument("action", choices=("register", "submit", "collect", "finalize"))
     parser.add_argument("path", type=Path)
     parser.add_argument("--source", type=Path)
     args = parser.parse_args()
@@ -183,5 +213,8 @@ if __name__ == "__main__":
         print(register(args.path, args.source))
     elif args.action == "submit":
         submit(args.path)
-    else:
+    elif args.action == "collect":
         collect(args.path)
+    else:
+        from src.framework.absolute_value.quality_report import finalize
+        finalize(args.path, slurm_outcome)

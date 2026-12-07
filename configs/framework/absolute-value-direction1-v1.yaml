@@ -1,0 +1,56 @@
+dimension: 64
+direction1_quality: true
+sparsity: 0.9
+splits:
+  fit: {rows: 100000, seed: 30511}
+  select: {rows: 20000, seed: 30512}
+  test: {rows: 20000, seed: 30513}
+rotation_seed: 40717
+teacher:
+  width: 256
+  select_nmse_target: 0.001
+  initialization_seed: 50953
+  sampler_seed: 50957
+  steps: 18000
+  batch_size: 1024
+  lr: 0.002
+correlation_thresholds: [0.5, 0.8, 0.9]
+pilot:
+  protocol: false
+  passes: 8
+  families: [sae, tc, oa, joint]
+  widths: [128, 256]
+  budgets: [8, 16, 32]
+  development_seed: 65003
+  evaluation_seeds: [75011, 75013, 75017, 75029, 75037]
+  absolute_value: {width: 128, batch: 512, evaluate: 2, dead_window: 1}
+  targets:
+    relative_l0: 0.1
+    input_nmse: 0.1
+    output_nmse: 0.02
+    dead_fraction: 0.05
+    relative_fidelity_change: 0.05
+    relative_activity_change: 0.05
+    max_gap: 0.02
+  training:
+    lr: 0.003
+    threshold_lr_ratio: 0.2
+    betas:
+    - 0.9
+    - 0.999
+    adam_eps: 1.0e-08
+    weight_decay: 0.0
+    schedule: cosine
+    clip: 5.0
+    aux: 0.03125
+    aux_k: 32
+    calibration_rows: 8192
+    diagnostic_rows: 4096
+    bandwidth: 0.5
+    score_scale: 0.15
+    normalization: unit
+    initialization: aligned
+    learned_center: false
+    recycle_limit: 8
+    alpha: 1.0
+    beta: 1.0

@@ -1,4 +1,6 @@
 # Absolute Value — Controlled Continuous Benchmark
+The current scope and launch procedure are in [Direction 1 — Absolute Value — Dictionary Quality](absolute-value-direction1.md). This document describes the earlier pilot.
+
 
 The canonical benchmark follows the signed sparse-input absolute-value experiment in [Toy Models of Superposition](https://transformer-circuits.pub/2022/toy_model/index.html#computation-in-superposition). It uses unweighted MSE and an identity output in a two-affine-layer ReLU teacher. Each split has its own data seed. Standard, mixed and compressed conditions use paired latent draws within each sparsity. A separate seeded orthogonal matrix defines mixed observations.
 
