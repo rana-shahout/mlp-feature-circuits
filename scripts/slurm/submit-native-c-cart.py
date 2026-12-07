@@ -87,7 +87,7 @@ def submit(bundle, action, resume, smoke_job):
     if not resume and any(j["action"] == action for j in meta["jobs"]):
         raise ValueError("This phase already has submissions. Use --resume after those jobs end.")
 
-    def queue(stage, *, dataset=None, count=None, indices=None, cap=2, deps=(), gpu=False, hours=1,
+    def queue(stage, *, dataset=None, count=None, indices=None, cap=2, deps=(), gpu=False, minutes=60,
               memory=12, afterany=False, stage_code=code):
         if resume:
             known = [j for j in meta["jobs"] if j["action"] == action and j["stage"] == stage
@@ -98,7 +98,7 @@ def submit(bundle, action, resume, smoke_job):
                     return job
         partition = "mit_normal_gpu" if gpu else "mit_normal"
         command = ["sbatch", "--parsable", f"--chdir={stage_code}", f"--partition={partition}",
-                   f"--time={hours:02}:00:00", f"--mem={memory}G", f"--job-name=ncart-{stage}",
+                   f"--time={minutes // 60:02}:{minutes % 60:02}:00", f"--mem={memory}G", f"--job-name=ncart-{stage}",
                    f"--output={bundle}/logs/%x-%A_%a.log"]
         if gpu:
             command += ["--gpus=l40s:1"]
@@ -144,7 +144,7 @@ def submit(bundle, action, resume, smoke_job):
             count = len(FAMILIES) * (1 + len(spec.get("supplementary_k", [])))
             dependencies = [source] + ([previous] if previous else [])
             previous = queue("development", dataset=dataset, count=count, cap=2, deps=dependencies,
-                             gpu=True, hours=2)
+                             gpu=True, minutes=30)
         queue("lock", deps=[previous])
     else:
         recipe = read_json(raw / "recipe-lock.json")
@@ -168,14 +168,14 @@ def submit(bundle, action, resume, smoke_job):
                         save_json(path, dict(parent=entry, stages=[], failure="No qualifying development density"))
             if indices:
                 previous = queue("evaluation", dataset=dataset, indices=indices, cap=2,
-                                 deps=[previous] if previous else [], gpu=True, hours=2)
+                                 deps=[previous] if previous else [], gpu=True, minutes=20)
         qualified = queue("quality", deps=[previous] if previous else [])
-        base = queue("base", count=maximum_entries, cap=6, deps=[qualified], hours=6, memory=12)
+        base = queue("base", count=maximum_entries, cap=6, deps=[qualified], minutes=75, memory=12)
         refinement = queue("refinement", deps=[base])
-        extra = queue("extra", count=maximum_entries, cap=6, deps=[refinement], hours=3)
+        extra = queue("extra", count=maximum_entries, cap=6, deps=[refinement], minutes=30)
         sealed = queue("seal", deps=[extra])
         banks = [queue("prepare-test", dataset=d, deps=[sealed]) for d in DATASETS]
-        tested = queue("test", count=maximum_entries, cap=6, deps=banks, hours=3)
+        tested = queue("test", count=maximum_entries, cap=6, deps=banks, minutes=30)
         report_revision = git_bytes(["rev-parse", "HEAD"]).decode().strip()
         report_code = code
         if report_revision != meta["git_commit"]:
