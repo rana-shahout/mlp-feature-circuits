@@ -63,11 +63,11 @@ def measurements(model, x, y, target, scaler, fit_mean):
         prediction = model.tree_.value[leaves, :, 0]
         depths, features, total = core.leaf_paths(model)
         length, unique = depths[leaves], features[leaves]
-        nodes, leaf_count = model.tree_.node_count, model.get_n_leaves()
+        nodes, leaf_count = int(model.tree_.node_count), int(model.get_n_leaves())
         if nodes != 2 * leaf_count - 1:
             raise ValueError("Invalid binary CART structure")
         structure = dict(nodes=nodes, internal=nodes-leaf_count, leaves=leaf_count,
-                         depth=model.get_depth(), features_referenced=total)
+                         depth=int(model.get_depth()), features_referenced=total)
     return structure | quality_metrics(prediction, y, target, scaler) | dict(
         comparisons_mean=float(length.mean()), comparisons_median=float(np.median(length)),
         comparisons_p95=float(np.quantile(length, .95)), distinct_mean=float(unique.mean()),

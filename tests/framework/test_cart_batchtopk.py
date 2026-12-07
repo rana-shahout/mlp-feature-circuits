@@ -1,4 +1,5 @@
 import copy
+import json
 
 import numpy as np
 import pytest
@@ -42,6 +43,7 @@ def test_cart_batchtopk_prediction_and_reload(tmp_path, dimension, outputs, regr
         np.testing.assert_array_equal(tree.predict(code), restored.predict(code))
         assert result["depth"] <= bounds[0] and result["leaves"] <= bounds[1]
         assert result["nodes"] == 2 * result["leaves"] - 1
+        json.dumps(result, allow_nan=False)
         assert result["comparisons_mean"] >= result["distinct_mean"]
 
 
