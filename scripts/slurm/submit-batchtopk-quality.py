@@ -53,7 +53,7 @@ def register():
     return raw
 
 
-def schedule(raw, launch):
+def schedule(raw, launch, queue_after_smoke=False):
     manifest=read_json(raw/"manifest.json")
     bundle=Path(manifest["bundle"])
     record=bundle/"metadata.json"
@@ -88,10 +88,18 @@ def schedule(raw, launch):
         submit("smoke",["--partition=mit_preemptable","--gpus=l40s:1","--time=00:10:00"],dependencies=[job])
         return
     smoke=next(j for j in meta["jobs"] if j["stage"]=="smoke")
-    if subprocess.check_output(["sacct","-X","-nP","-j",str(smoke["id"]),"-o","State,ExitCode"],text=True).strip()!="COMPLETED|0:0":
-        raise RuntimeError("CUDA learnability smoke must pass before research")
-    terminals=[]
+    smoke_id=str(smoke["id"])
+    accounting=subprocess.check_output(["sacct","-X","-nP","-j",smoke_id,"-o","State,ExitCode"],text=True).strip()
     predecessor=[]
+    if accounting!="COMPLETED|0:0":
+        state=subprocess.run(["scontrol","show","job","-o",smoke_id],text=True,capture_output=True).stdout
+        if "JobState=COMPLETED " in state and "ExitCode=0:0 " in state:
+            pass
+        elif queue_after_smoke and any(f"JobState={phase} " in state for phase in ("PENDING","RUNNING","COMPLETING")):
+            predecessor=[smoke_id]
+        else:
+            raise RuntimeError("CUDA learnability smoke must pass before research")
+    terminals=[]
     for dataset in ("mnist","dnf","digits8x8"):
         resources=gpu+["--array=0-3%2"]
         ctrl=submit("controls",resources+["--time=00:45:00"],dataset,predecessor)
@@ -104,9 +112,10 @@ def schedule(raw, launch):
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--launch",type=Path)
+    cli.add_argument("--queue-after-smoke",action="store_true")
     args=cli.parse_args()
     if subprocess.check_output(["git","status","--porcelain"],text=True):
         raise SystemExit("Submit from a clean committed checkout")
     raw=args.launch or register()
     print(raw,flush=True)
-    schedule(raw,args.launch is not None)
+    schedule(raw,args.launch is not None,args.queue_after_smoke)
