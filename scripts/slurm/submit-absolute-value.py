@@ -18,7 +18,7 @@ from src.framework.direction1.dictionary.repair_report import index
 HEADING = "## Absolute Value — Controlled Continuous Benchmark"
 
 
-def register(config):
+def register(config, source=None):
     run_id = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + str(uuid.uuid4())
     relative = Path("framework/absolute-value") / run_id
     raw = Path(os.environ["MLP_RUNS"]) / relative
@@ -27,11 +27,43 @@ def register(config):
     committed = subprocess.check_output(["git", "show", f"{commit}:{config}"])
     if config.read_bytes() != committed:
         raise ValueError("Commit the benchmark configuration before registration")
+    plan = yaml.safe_load(committed)
+    source_identity = None
+    if source is not None:
+        previous = read_json(source / "metadata.json")
+        base_raw = Path(previous["raw"])
+        base_text = (source / "config.yaml").read_bytes()
+        if digest(source / "config.yaml") != previous["config_sha256"]:
+            raise ValueError("Source config hash mismatch")
+        base = yaml.safe_load(base_text)
+        for variant in ("standard", "mixed"):
+            rows = read_json(base_raw / "dictionary" / variant / "trials.json")
+            choices = read_json(base_raw / "dictionary" / variant / "selection.json")
+            if len(rows) != 56 or not all(
+                any(row["family"] == family and row["k"] == plan["pilot"]["budgets"][0]
+                    and row["width"] == plan["pilot"]["widths"][0] for row in choices)
+                for family in base["pilot"]["families"]
+            ):
+                raise ValueError("Source pilot selection or trial count differs")
+        for stage in ("teachers", "standard", "mixed"):
+            job = next(j for j in previous["jobs"] if j["phase"] == stage)
+            outcome = slurm_outcome(job["id"])
+            if outcome.get("State") != "COMPLETED" or outcome.get("ExitCode") != "0:0":
+                raise ValueError(f"Source stage {stage} did not complete successfully")
+        plan = base | {"pilot": base["pilot"] | plan["pilot"]}
+        source_identity = dict(bundle=str(source), raw=str(base_raw), git_commit=previous["git_commit"],
+                               config_sha256=previous["config_sha256"],
+                               teachers_sha256=digest(base_raw / "teachers.json"))
+        plan["source"] = source_identity
+        committed = yaml.safe_dump(plan, sort_keys=False).encode()
     for path in (raw, bundle):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.mkdir()
         (path / "config.yaml").write_bytes(committed)
     (bundle / "logs").mkdir()
+    if source_identity is not None:
+        for item in [base_raw / "teachers.json", *sorted(base_raw.glob("s-*"))]:
+            (raw / item.name).symlink_to(item, target_is_directory=item.is_dir())
     code = raw / "code"
     code.mkdir()
     with subprocess.Popen(["git", "archive", commit], stdout=subprocess.PIPE) as archive:
@@ -39,14 +71,14 @@ def register(config):
         if archive.wait():
             raise RuntimeError("Could not snapshot benchmark commit")
     (code / ".venv").symlink_to(Path(os.environ["VIRTUAL_ENV"]), target_is_directory=True)
-    cfg = yaml.safe_load(committed)
+    cfg = plan
     meta = dict(run_id=run_id, raw=str(raw), bundle=str(bundle), git_commit=commit,
                 config_sha256=digest(bundle / "config.yaml"), status="planned", gpu_type="l40s",
                 seeds=dict(data={k: v["seed"] for k, v in cfg["splits"].items()},
                            rotation=cfg["rotation_seed"], teacher=cfg["teacher"]["initialization_seed"],
                            teacher_sampler=cfg["teacher"]["sampler_seed"],
                            development=cfg["pilot"]["development_seed"], repeated=cfg["pilot"]["evaluation_seeds"]),
-                jobs=[], slurm_job_ids=[], checkpoint_paths=[])
+                jobs=[], slurm_job_ids=[], checkpoint_paths=[], source=source_identity)
     save_json(bundle / "metadata.json", meta)
     index(bundle, "planned", HEADING)
     return bundle
@@ -89,6 +121,11 @@ def submit(bundle):
         print(f"{phase} {identifier}", flush=True)
         return identifier
 
+    if meta.get("source"):
+        variants = ("compressed-64", "compressed-32")
+        pilots = [job(variant, "mit_normal_gpu,mit_preemptable", "00:15:00") for variant in variants]
+        job("collect", "mit_quicktest", "00:10:00", pilots)
+        return
     smoke = job("smoke", "mit_preemptable", "00:05:00")
     teacher = job("teachers", "mit_normal_gpu", "00:15:00", [smoke])
     pilots = [job(variant, "mit_normal_gpu", "00:25:00", [teacher]) for variant in ("standard", "mixed")]
@@ -123,7 +160,8 @@ def collect(bundle):
     meta["checkpoint_paths"] = [str(path) for path in sorted(raw.glob("s-*/*.pt"))
                                 if path.stem.endswith(("trained", "exact", "-32", "-64"))]
     meta["checkpoint_paths"] += [str(path) for path in sorted(raw.glob("dictionary/*/*/*/state.pt"))]
-    successful = len(relevant) == 4 and all(
+    expected = 2 if meta.get("source") else 4
+    successful = len(relevant) == expected and all(
         job["outcome"].get("State") == "COMPLETED" and job["outcome"].get("ExitCode") == "0:0"
         for job in relevant)
     if successful or (raw / "teachers.json").exists():
@@ -139,9 +177,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("register", "submit", "collect"))
     parser.add_argument("path", type=Path)
+    parser.add_argument("--source", type=Path)
     args = parser.parse_args()
     if args.action == "register":
-        print(register(args.path))
+        print(register(args.path, args.source))
     elif args.action == "submit":
         submit(args.path)
     else:

@@ -20,3 +20,11 @@ then pass its printed bundle path to the helper's `submit` action. The dependenc
 chain requires a successful benchmark CUDA smoke before teachers, and successful
 teachers before both pilot jobs. The CPU collection job records Slurm outcomes
 and prepares the artifacts for review.
+
+After the standard and mixed pilots complete, register
+`configs/framework/absolute-value-compressed-v1.yaml` with `--source SOURCE_BUNDLE`
+to transfer the selected width 256 and K=8 setting to the width-64 and width-32
+teachers at S=0.9. The helper verifies the original selection and scheduler
+outcomes, freezes the resolved configuration, and reuses the exact teacher and
+dataset identities from the first run. The compressed follow-on has its own
+results bundle.

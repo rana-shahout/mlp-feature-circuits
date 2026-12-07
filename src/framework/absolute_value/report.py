@@ -13,7 +13,7 @@ from src.framework.direction1.artifacts import read_json
 
 
 FAMILIES = ("sae", "tc", "oa", "joint")
-VARIANTS = ("standard", "mixed")
+VARIANTS = ("standard", "mixed", "compressed-64", "compressed-32")
 
 
 def export(fig, folder, name):
@@ -82,11 +82,13 @@ def aggregate(trials):
 
 
 def dictionary_plots(trials, repeated, folder):
-    fig, axes = plt.subplots(2, 3, figsize=(11, 6), layout="constrained")
+    variants = [v for v in VARIANTS if any(r["variant"] == v for r in trials)]
+    n = len(variants)
+    fig, axes = plt.subplots(n, 3, figsize=(11, 3*n), layout="constrained", squeeze=False)
     metrics = ("reconstruction_nmse", "teacher_nmse", "function_nmse")
     labels = ("Input reconstruction NMSE", "Frozen teacher output NMSE", "Mathematical target NMSE")
     colors = dict(zip(FAMILIES, plt.get_cmap("tab10").colors))
-    for variant, panels in zip(VARIANTS, axes):
+    for variant, panels in zip(variants, axes):
         for ax, metric, label in zip(panels, metrics, labels):
             for family in FAMILIES:
                 dev = [r for r in trials if r["phase"] == "development"
@@ -103,9 +105,9 @@ def dictionary_plots(trials, repeated, folder):
         fig.legend(handles, labels, loc="outside upper center", ncol=4)
     export(fig, folder, "dictionary-fidelity")
 
-    fig, axes = plt.subplots(2, 4, figsize=(11, 6), layout="constrained", sharex=True, sharey=True)
+    fig, axes = plt.subplots(n, 4, figsize=(11, 3*n), layout="constrained", sharex=True, sharey=True, squeeze=False)
     image = None
-    for variant, panels in zip(VARIANTS, axes):
+    for variant, panels in zip(variants, axes):
         for family, ax in zip(FAMILIES, panels):
             candidates = [r for r in trials if r["phase"] == "repeated"
                           and r["variant"] == variant and r["family"] == family]
@@ -117,13 +119,14 @@ def dictionary_plots(trials, repeated, folder):
                 matrix = np.array(quality["select_correlation"])
                 order = np.argsort(np.abs(np.array(quality["fit_correlation"])).argmax(1), kind="stable")
                 image = ax.imshow(matrix[order], cmap="RdBu_r", vmin=-1, vmax=1, aspect="auto")
-            ax.set(title=f"{variant} / {family}", xlabel="Positive then negative constituent", ylabel="Feature")
+            ax.set(title=f"{variant} / {family}", xlabel="Constituent", ylabel="Feature")
+    fig.suptitle("Positive constituents followed by negative constituents")
     if image is not None:
         fig.colorbar(image, ax=axes, label="SELECT Pearson correlation")
     export(fig, folder, "feature-correlations")
 
-    fig, axes = plt.subplots(1, 2, figsize=(8, 3.4), sharey=True, layout="constrained")
-    for variant, ax in zip(VARIANTS, axes):
+    fig, axes = plt.subplots(1, n, figsize=(4*n, 3.4), sharey=True, layout="constrained", squeeze=False)
+    for variant, ax in zip(variants, axes[0]):
         selected = [r for r in repeated if r["variant"] == variant]
         ks = sorted({r["k"] for r in selected})
         for j, k in enumerate(ks):

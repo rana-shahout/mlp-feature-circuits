@@ -1,0 +1,4 @@
+# Applied to the verified, frozen first pilot with --source.
+pilot:
+  widths: [256]
+  budgets: [8]

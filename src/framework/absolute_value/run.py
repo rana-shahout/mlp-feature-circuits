@@ -202,11 +202,19 @@ def dictionary_metrics(fitted, model, bank, math_target, fit_math, truths, suppo
 def pilot(root, config, device, variant):
     d, s, plan = config["dimension"], config["pilot_sparsity"], config["pilot"]
     folder = data_path(root, s)
-    fx, fit_math = load_data(folder, "fit", variant, device)
-    sx, math_target = load_data(folder, "select", variant, device)
-    row = next(t for group in read_json(root / "teachers.json") if group["sparsity"] == s
-               for t in group["teachers"] if t["name"] == f"{variant}-trained")
-    model = teacher(d, 2*d, 0).to(device)
+    compressed = variant.startswith("compressed-")
+    geometry = "standard" if compressed else variant
+    teacher_name = variant if compressed else f"{variant}-trained"
+    fx, fit_math = load_data(folder, "fit", geometry, device)
+    sx, math_target = load_data(folder, "select", geometry, device)
+    teacher_manifest = root / "teachers.json"
+    if "source" in config and digest(teacher_manifest) != config["source"]["teachers_sha256"]:
+        raise ValueError("Source teacher manifest checksum mismatch")
+    row = next(t for group in read_json(teacher_manifest) if group["sparsity"] == s
+               for t in group["teachers"] if t["name"] == teacher_name)
+    if digest(folder / "manifest.json") != row["provenance"]["manifest_sha256"]:
+        raise ValueError("Dataset manifest differs from teacher training")
+    model = teacher(d, row["width"], 0).to(device)
     if digest(Path(row["checkpoint"])) != row["sha256"]:
         raise ValueError("Teacher checkpoint checksum mismatch")
     model.load_state_dict(torch.load(row["checkpoint"], map_location=device, weights_only=True))
@@ -256,7 +264,7 @@ def pilot(root, config, device, variant):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("teachers", "standard", "mixed"))
+    parser.add_argument("phase", choices=("teachers", "standard", "mixed", "compressed-64", "compressed-32"))
     parser.add_argument("config", type=Path)
     parser.add_argument("run", type=Path)
     args = parser.parse_args()
