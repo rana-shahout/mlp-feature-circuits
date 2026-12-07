@@ -199,12 +199,20 @@ def run_pair(raw, config, dataset, index, mode):
             warm_flags = readiness(entry["settings"], warm_metrics, True, entry["k"], config["quality"])
             save_json(location / "parent.json", dict(metrics=warm_metrics, issues=warm_flags))
             del warm
-            if warm_flags:
+            if warm_flags and not config.get("diagnostic_completed_stages"):
                 save_json(result, dict(parent=entry, stages=[], failure="Dense parent: " + ", ".join(warm_flags)))
                 return
             previous = {}
             maximum_stage = len(config["densities"]) - 1 if mode == "development" else lock_record["stage"]
             for stage, density in enumerate(config["densities"][1:maximum_stage+1], 1):
+                if mode == "evaluation" and config.get("prior_raw"):
+                    from .native_depth import previous_stage
+
+                    reused = previous_stage(Path(config["prior_raw"]), entry, stage, density)
+                    if reused is not None:
+                        stages.append(reused)
+                        previous = {arm: Path(reused[arm]["checkpoint"]) for arm in ("dense", "sparse")}
+                        continue
                 outputs = {}
                 row = dict(stage=stage, requested_density=density, accepted=False)
                 stages.append(row)
@@ -234,9 +242,9 @@ def run_pair(raw, config, dataset, index, mode):
                     issues.append("no_active_structural_sparsity")
                 if row["sparse"]["achieved_density"] > density + .5 / (entry["settings"]["width"] * audit["support"].shape[0]):
                     issues.append("requested_density_unattained")
-                send_to_cart = mode == "evaluation" and (
+                send_to_cart = mode == "evaluation" and (config.get("prior_raw") or
                     stage == maximum_stage or stage in lock_record["supplementary_stages"])
-                if send_to_cart and stage != maximum_stage:
+                if send_to_cart and stage != maximum_stage and not config.get("prior_raw"):
                     outputs = {arm: output | {"cohort": f"{entry['cohort']}-strength-stage{stage}",
                                               "arm": f"supplementary-{arm}"}
                                for arm, output in outputs.items()}

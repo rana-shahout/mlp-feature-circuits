@@ -1,0 +1,9 @@
+# Native C depth study
+
+The version 2 depth manifest uses the frozen version 1 dataset banks, teachers, BatchTopK deployment encoders, continuation settings, and quality gates. It registers each verified ordinary source independently. Each continuation checkpoint carries its requested structural sparsity, certified achieved sparsity, C interface, seed and cumulative update count. Archived checkpoints and trees are read only. Tree reuse requires matching checkpoint and encoder hashes, FIT and validation contents, CART settings, seed, and model checksum.
+
+Every completed certified development stage is eligible for a diagnostic sweep. Only stages that passed development and the individual evaluation pair gates enter the quality-qualified comparison. A later failure leaves earlier stages eligible. The DNF SAE and output-aware development parents failed the training-dead gate. DNF TC and joint both lost deployed activity in their dense continuations under the safeguarded calibration. Their later sparse states cannot establish a quality-qualified effect. V2 retains the training and calibration rules and separates those diagnostics.
+
+The study predicts all teacher output coordinates with the existing multi-output squared-error CART. The depth sweep has no leaf cap. The original validation regularization grids are retained in the metrics. An unrestricted fit has a separate reference marker on requested-depth figures. Each plotted CSV carries the requested depth, realized depth, number of seeds, sample SD, and mean and range of verified sparsity. Absolute-value task NMSE appears separately in the data.
+
+Run the launcher after activating the research environment. Use an existing run path with the resume command in RESUME.md. After the report completes, verify the recorded Slurm outcomes and rendered figures before marking the result bundle completed.

@@ -222,7 +222,7 @@ def entry_rows(raw, entry):
     return [read_json(p) for p in sorted(folder.glob("*.fit.json"))]
 
 
-def fit_stage(raw, config, index, stage):
+def fit_stage(raw, config, index, stage, *, require_finite=False):
     entry = entries_for(raw)[index]
     source = source_for(raw, entry["dataset"])
     folder = model_location(raw, entry)
@@ -231,6 +231,11 @@ def fit_stage(raw, config, index, stage):
     with lock(folder / ".fit.lock"):
         fit = feature_bank(raw, source, entry, "fit")
         val = feature_bank(raw, source, entry, "validation")
+        if require_finite:
+            for codes, teacher, _ in (fit, val):
+                for start in range(0, len(codes), 2048):
+                    if not np.isfinite(codes[start:start+2048]).all() or not np.isfinite(teacher[start:start+2048]).all():
+                        raise ValueError(f"Nonfinite features or teacher targets: {entry['id']}")
         tx, ty, _ = fit
         for study, budget, opts in points(config, len(tx), extras):
             key = identity([study, budget, opts])[:24]

@@ -1,0 +1,5 @@
+version: 2
+prior_bundle: direction2/native-c-cart/20261207t201612z-e3cbb0a4-1b12-4c8a-979c-0e635d2c156f
+primary_sparsity_percent: [5, 10, 15, 20, 24]
+supplementary_sparsity_percent: [2, 22.5]
+diagnostic_completed_stages: true
