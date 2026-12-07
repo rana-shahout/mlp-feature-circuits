@@ -3,7 +3,7 @@ from pathlib import Path
 import torch
 import yaml
 
-from src.framework.direction1.dictionary.batch_quality import settings
+from src.framework.direction1.dictionary.batch_quality import scores_report, settings
 from src.framework.direction1.dictionary.calibration import calibrate_deployment
 from src.framework.direction1.dictionary.diagnostics import update_ridge_head
 from src.framework.direction1.dictionary.objectives import Dictionary
@@ -34,6 +34,7 @@ def test_residual_recovery_revives_negative_tc_rows_and_resets_moments():
         model.age.fill_(model.settings["dead_after"])
     scores=model.encoder.scores(x)
     assert scores.max()<0
+    assert scores_report(model,x,8,2)["positive_l0"]==0
     zero=model.encoder.activate(scores,train_gate=True)
     _,_,prediction=model.terms(teacher,x,y,zero)
     # Historical AuxK cannot move an encoder row that never clears ReLU.

@@ -56,7 +56,7 @@ def scores_report(model, x, batch, k):
             stats.append(scores.flatten())
     def quantiles(values):
         return torch.quantile(values.float(), values.new_tensor([0,.01,.25,.5,.75,.99,1.]).float()).tolist()
-    return dict(positive_l0=float(histogram.dot(torch.arange(len(histogram), device=x.device)))/len(x),
+    return dict(positive_l0=float((histogram * torch.arange(len(histogram), device=x.device)).sum())/len(x),
                 positive_histogram=histogram.tolist(), positive_frequency=(count/len(x)).tolist(),
                 fraction_positive_below_k=float(histogram[:k].sum())/len(x),
                 score_quantiles=quantiles(torch.cat(stats)),
@@ -142,6 +142,7 @@ def audit(raw, device):
         for label, weights in variants.items():
             model.load_state_dict(weights)
             k, batch = row["settings"]["k"], row["settings"]["batch"]
+            selected_index = state["selection"]["unconstrained"] if label=="unconstrained" else state["best_index"]
             result.append(dict(family=row["settings"]["family"], seed=row["settings"]["seed"],
                 selection=state["selection"], variant=label, checkpoint=row["state"],
                 fit_scores=scores_report(model, fx, batch, k), select_scores=scores_report(model, sx, batch, k),
@@ -149,7 +150,7 @@ def audit(raw, device):
                 select=evaluate(model, teacher, sx, sy, batch),
                 fit_competitive=evaluate(model, teacher, fx, fy, batch, train_gate=True),
                 select_competitive=evaluate(model, teacher, sx, sy, batch, train_gate=True),
-                selected_history=row["selected"], diagnostics_history=[
+                selected_history=row["history"][selected_index], diagnostics_history=[
                     {key:h[key] for key in ("step","optimization","dead","calibration","selection")} for h in row["history"]]))
     if len(result)!=40:
         raise ValueError(f"Expected both selected and unconstrained for 20 historical fits, found {len(result)}")
