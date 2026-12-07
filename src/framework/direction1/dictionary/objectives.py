@@ -6,7 +6,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from .gates import Encoder, Jump, topk
+from .gates import Encoder, topk
 
 
 class Dictionary(nn.Module):
@@ -25,6 +25,8 @@ class Dictionary(nn.Module):
         ry = family == "tc" or (family == "joint" and beta)
         self.encoder = Encoder(x.shape[1], width, settings["gate"], k, x.mean(0),
                                settings["bandwidth"], settings["learned_center"]).to(x)
+        self.encoder.surrogate = settings.get("jump_surrogate", "original")
+        self.encoder.anchored_threshold = settings.get("batchtopk_warm_start", False)
         if settings.get("legacy"):
             self.encoder.center.zero_()
         self.input_head = nn.Linear(width, x.shape[1]).to(x) if rx else None
@@ -63,7 +65,28 @@ class Dictionary(nn.Module):
             fraction = self.settings["k"] / self.settings["width"]
             threshold = scores.flatten().quantile(1 - fraction).clamp_min(1e-5)
             self.encoder.log_threshold.fill_(threshold.log())
-            self.encoder.bandwidth = float(scores.std() * self.settings["bandwidth"])
+            self.encoder.bandwidth = float(scores.std().clamp_min(1e-6) * self.settings["bandwidth"])
+
+    @torch.no_grad()
+    def initialize_from_batchtopk(self, state, inputs):
+        if not self.encoder.anchored_threshold or self.encoder.mechanism != "jump":
+            raise ValueError("Expected an anchored JumpReLU destination")
+        missing, unexpected = self.load_state_dict(state, strict=False)
+        if missing != ["encoder.log_threshold"] or unexpected:
+            raise ValueError("Incompatible BatchTopK state")
+        cutoff = self.encoder.cutoff
+        if not torch.isfinite(cutoff) or cutoff < 0:
+            raise ValueError("Invalid BatchTopK cutoff")
+        self.encoder.log_threshold.zero_()
+        sample = inputs[:4096]
+        self.encoder.bandwidth = float(
+            self.encoder.scores(sample).std().clamp_min(1e-6) * self.settings["bandwidth"]
+        )
+        for block in inputs.split(self.settings["batch"]):
+            scores = self.encoder.scores(block)
+            torch.testing.assert_close(self.encoder.activate(scores),
+                                       torch.where(scores > cutoff, scores, 0), rtol=0, atol=0)
+        self.age.zero_()
 
     def norm_squared(self):
         return sum((head.weight / scale).square().sum(0) for head, scale in self.heads())
@@ -109,8 +132,16 @@ class Dictionary(nn.Module):
     def penalty(self, scores, z):
         gate = self.encoder.mechanism
         if gate == "jump":
-            return Jump.apply(scores, self.encoder.log_threshold.exp(),
-                              self.encoder.bandwidth, True).sum(1).mean()
+            mode = self.settings.get("jump_penalty", "l0")
+            if mode == "tanh":
+                # Each head is already expressed in its FIT target norm here.
+                magnitude = torch.linalg.vector_norm(
+                    torch.cat([head.weight / scale for head, scale in self.heads()]), dim=0
+                )
+                return (self.settings["tanh_sharpness"] * magnitude * z).tanh().sum(1).mean()
+            if mode == "l0":
+                return self.encoder.jump(scores, count=True).sum(1).mean()
+            raise ValueError(f"Unknown JumpReLU penalty: {mode}")
         if gate == "relu":
             amplitude = z.abs()
             if self.settings["normalization"] == "weighted_l1":

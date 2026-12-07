@@ -25,7 +25,7 @@ def schedule_for_rows(settings, epochs, rows):
 
 def selection_indices(history, settings, tolerance):
     """Track feasible fidelity, unconstrained fidelity and closest fallback."""
-    start = max(settings["lr_warmup"], settings["sparsity_warmup"])
+    start = max(settings["lr_warmup"], settings.get("selection_warmup", settings["sparsity_warmup"]))
     eligible = [i for i, h in enumerate(history) if h["step"] >= start]
     if not eligible:
         return {"selected": None, "unconstrained": None, "feasible": None,

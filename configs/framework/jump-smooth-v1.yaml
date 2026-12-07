@@ -1,0 +1,18 @@
+protocol: jump-smooth-v1
+benchmark_config: configs/framework/batchtopk-quality-v1.yaml
+schedule_config: configs/framework/dictionary-repair-v4.yaml
+development_seed: 8143
+evaluation_seeds: [9143, 9144, 9145, 9146, 9147]
+activity:
+  mnist: [256, 128, 64]
+  digits8x8: [64, 32, 16]
+  dnf: [128, 64, 32]
+l0_lambda: [0.00003, 0.0009, 0.027]
+tanh_lambda: [0.0001, 0.001, 0.01]
+sharpness: [1, 5, 10, 20]
+bandwidth: [0.5, 1.5]
+score_scale: [0.15, 0.075]
+preactivation: [0.000003, 0.00003]
+early_diagnostics: [10, 25, 50, 100, 200, 400]
+fidelity_hold_fraction: 0.15
+adaptation_fraction: 0.10

@@ -95,8 +95,11 @@ def run_fit(raw, dataset, group, label, inputs, s, parent=None):
     initial = None
     if parent:
         parent_path = Path(parent["checkpoint"])
+        fingerprint = digest(parent_path)
+        if parent.get("sha256", fingerprint) != fingerprint:
+            raise ValueError("Parent checkpoint hash changed")
         initial = torch.load(parent_path, map_location="cpu", weights_only=True)["best"]
-        prov = prov | {"parent": str(parent_path), "parent_sha256": digest(parent_path)}
+        prov = prov | {"parent": str(parent_path), "parent_sha256": fingerprint}
     with lock(folder/".lock"):
         if (folder/"metrics.json").exists():
             row = read_json(folder/"metrics.json")
