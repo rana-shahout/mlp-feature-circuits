@@ -84,3 +84,19 @@ def test_quality_smoke_publishes_all_objectives(tmp_path):
         assert (output/"encoder.pt").is_file()
         assert (output/"state.pt").is_file()
         assert (output/"metrics.json").is_file()
+
+
+def test_nonfinite_candidate_is_saved_without_aborting_the_campaign(tmp_path, monkeypatch):
+    from src.framework.direction1.dictionary import batch_quality
+
+    def diverge(*args, **kwargs):
+        raise RuntimeError("The total norm for gradients from `parameters` is non-finite")
+
+    monkeypatch.setattr(batch_quality, "fit", diverge)
+    x,y,teacher,model=fixture()
+    bank=(x,y,x,y)
+    args=(tmp_path,"fixture","development","divergent",(teacher,bank,{"fixture":141},PLAN),model.settings)
+    assert batch_quality.run_fit(*args) is None
+    path=tmp_path/"fits"/"fixture"/"development"/"divergent"/"failure.json"
+    assert json.loads(path.read_text())["label"]=="divergent"
+    assert batch_quality.run_fit(*args) is None

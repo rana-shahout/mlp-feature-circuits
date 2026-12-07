@@ -11,6 +11,7 @@ from ..artifacts import digest, read_json, save_json
 from ..run import config_for, cuda, load_teacher, lock, split
 from ..training import save_torch
 from .calibration import rank
+from .checkpoints import load_encoder
 from .campaign import verified
 from .diagnostics import development_probe, fidelity_gaps, readiness, utilization
 from .evaluation import evaluate
@@ -101,13 +102,26 @@ def run_fit(raw, dataset, group, label, inputs, s, parent=None):
         initial = torch.load(parent_path, map_location="cpu", weights_only=True)["best"]
         prov = prov | {"parent": str(parent_path), "parent_sha256": fingerprint}
     with lock(folder/".lock"):
+        if (folder/"failure.json").exists():
+            return None
         if (folder/"metrics.json").exists():
             row = read_json(folder/"metrics.json")
-            if row["settings"] != s or row["provenance"] != prov:
+            imported = read_json(raw/"manifest.json").get("reused_run", {}).get("git_commit")
+            valid_provenance = (prov, prov | {"git_commit": imported}) if imported else (prov,)
+            if row["settings"] != s or row["provenance"] not in valid_provenance:
                 raise ValueError("Completed fit identity mismatch")
             return row
         started = time.monotonic()
-        model, history, index, ever = fit(s, prov, plan["targets"], teacher, *bank, path, initial=initial)
+        try:
+            model, history, index, ever = fit(s, prov, plan["targets"], teacher, *bank, path, initial=initial)
+        except RuntimeError as error:
+            if group in ("controls", "smoke") or "for gradients from `parameters` is non-finite" not in str(error):
+                raise
+            save_json(folder/"failure.json",dict(dataset=dataset,group=group,label=label,
+                settings=s,provenance=prov,reason=str(error),checkpoint=str(path),
+                job=os.environ.get("SLURM_JOB_ID")))
+            print(f"Failed numerical fit {dataset} {group} {label}: {error}",flush=True)
+            return None
         fx, fy, sx, sy = bank
         diag = utilization(model, *bank, teacher, s["batch"], ever)
         probe = development_probe(model, *bank, s["batch"], plan["ridge_strengths"])
@@ -122,7 +136,6 @@ def run_fit(raw, dataset, group, label, inputs, s, parent=None):
         torch.testing.assert_close(expected[:, columns], deployed.features(sample, columns))
         torch.testing.assert_close(expected, torch.cat([deployed(a) for a in sample.split(1)]))
         save_torch(folder/"encoder.pt", deployed.export())
-        from .checkpoints import load_encoder
         restored = load_encoder(folder/"encoder.pt", device=sx.device)
         torch.testing.assert_close(expected, restored(sample))
         row = dict(dataset=dataset, group=group, label=label, settings=s, provenance=prov,
@@ -224,27 +237,31 @@ def development_grid(raw, dataset, family, inputs):
     if family in ("tc","joint"):
         candidates += [("none",False), ("none",True), ("alternating",True)]
     pilot = [(direct(anchor,2*passes,v,r,f"pilot-{v}-{int(r)}"),v,r) for v,r in candidates]
-    _, variant, recover = min(pilot,key=lambda entry:ordering(entry[0]))
+    _, variant, recover = min((entry for entry in pilot if entry[0] is not None),key=lambda entry:ordering(entry[0]))
     all_rows = []
     parent = None
     for i,k in enumerate(spec["grid"],start=1):
         d = direct(k,i*passes,variant,recover,f"direct-{k}")
-        all_rows.append(d)
+        if d is not None:
+            all_rows.append(d)
         if i==1 or parent is not None:
             s = settings(plan,dataset,family,seed,rows,k,passes,variant=variant,recover=recover)
             p = run_fit(raw,dataset,group,f"{family}-progressive-{k}",inputs,s,parent=parent)
-            all_rows.append(p)
+            if p is not None:
+                all_rows.append(p)
             # Advance only after the current stage can sustain near-target activity and useful fidelity.
             limits = {"lx": .30, "ly": .20, "oa": .15}
             from .diagnostics import relevant
-            if ordering(p)[0] or any(p["select"][key]>limits[key] for key in relevant(s)):
+            if p is None or ordering(p)[0] or any(p["select"][key]>limits[key] for key in relevant(s)):
                 parent = None
             else:
                 parent = p
     winner = min((r for r in all_rows if r["settings"]["k"]==anchor),key=ordering)
     if family in ("joint","oa"):
         for beta in (.25,4.):
-            all_rows.append(direct(anchor,2*passes,variant,recover,f"beta-{beta}",beta))
+            weighted = direct(anchor,2*passes,variant,recover,f"beta-{beta}",beta)
+            if weighted is not None:
+                all_rows.append(weighted)
         # Compare using fixed constituent readiness ratios, independent of the training weight.
         from .diagnostics import relevant
         def weight_order(r):
@@ -276,6 +293,8 @@ def final(raw, dataset, family, inputs):
         for i,s in enumerate(chain,1):
             group = "evaluation" if i==len(chain) else "evaluation-lineage"
             parent = run_fit(raw,dataset,group,f"{family}-{seed}-{i}",inputs,s|{"seed":seed},parent)
+            if parent is None:
+                break
 
 
 def smoke(raw, device):

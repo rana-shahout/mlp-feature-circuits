@@ -15,7 +15,7 @@ from src.framework.direction1.dictionary.campaign import verified
 from src.framework.direction1.dictionary.batch_quality_report import index
 
 
-def register(reuse_audit=None):
+def register(reuse_audit=None, previous=None):
     config=Path("configs/framework/batchtopk-quality-v1.yaml")
     plan=yaml.safe_load(config.read_text())
     name=datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz")+"-"+str(uuid.uuid4())
@@ -55,6 +55,27 @@ def register(reuse_audit=None):
             raise ValueError("Cannot reuse incomplete checkpoint audit")
         (raw/"historical-audit.json").write_bytes(audit.read_bytes())
         manifest["reused_audit"]=dict(source=str(reuse_audit),git_commit=audited["git_commit"],sha256=digest(audit))
+    if previous is not None:
+        old=read_json(previous/"manifest.json")
+        if old["identities"]!=identities or old["config_sha256"]!=manifest["config_sha256"]:
+            raise ValueError("Continuation requires identical frozen inputs and configuration")
+        completed=len(list((previous/"fits/mnist/evaluation").glob("*/metrics.json")))
+        smoke=len(list((previous/"fits/fixture/smoke").glob("*/metrics.json")))
+        if completed!=20 or smoke!=4:
+            raise ValueError("Continuation requires the complete MNIST and CUDA smoke cohorts")
+        original=read_json(Path(old["bundle"])/"metadata.json")
+        manifest["reused_run"]=dict(path=str(previous),bundle=old["bundle"],git_commit=old["git_commit"],
+                                    slurm_job_ids=original["slurm_job_ids"])
+        for path in (previous/"fits").glob("*/*/*/metrics.json"):
+            dst=raw/path.relative_to(previous)
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            dst.write_bytes(path.read_bytes())
+        for path in previous.glob("*-pca.json"):
+            (raw/path.name).write_bytes(path.read_bytes())
+        for path in (previous/"choices/mnist").glob("*.json"):
+            dst=raw/path.relative_to(previous)
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            dst.write_bytes(path.read_bytes())
     save_json(raw/"manifest.json",manifest)
     save_json(bundle/"metadata.json",manifest|dict(status="planned",seeds=plan["evaluation_seeds"],
               gpu_type="l40s",slurm_job_ids=[],jobs=[],checkpoint_paths=[]))
@@ -96,23 +117,25 @@ def schedule(raw, launch, queue_after_smoke=False):
         dependency=[] if manifest.get("reused_audit") else [submit("audit",cpu+["--time=00:12:00"])]
         submit("smoke",["--partition=mit_preemptable","--gpus=l40s:1","--time=00:05:00"],dependencies=dependency)
         return
-    smoke=next(j for j in meta["jobs"] if j["stage"]=="smoke")
-    smoke_id=str(smoke["id"])
-    accounting=subprocess.check_output(["sacct","-X","-nP","-j",smoke_id,"-o","State,ExitCode"],text=True).strip()
     predecessor=[]
-    if accounting!="COMPLETED|0:0":
-        state=subprocess.run(["scontrol","show","job","-o",smoke_id],text=True,capture_output=True).stdout
-        if "JobState=COMPLETED " in state and "ExitCode=0:0 " in state:
-            pass
-        elif queue_after_smoke and any(f"JobState={phase} " in state for phase in ("PENDING","RUNNING","COMPLETING")):
-            predecessor=[smoke_id]
-        else:
-            raise RuntimeError("CUDA learnability smoke must pass before research")
+    if not manifest.get("reused_run"):
+        smoke=next(j for j in meta["jobs"] if j["stage"]=="smoke")
+        smoke_id=str(smoke["id"])
+        accounting=subprocess.check_output(["sacct","-X","-nP","-j",smoke_id,"-o","State,ExitCode"],text=True).strip()
+        if accounting!="COMPLETED|0:0":
+            state=subprocess.run(["scontrol","show","job","-o",smoke_id],text=True,capture_output=True).stdout
+            if "JobState=COMPLETED " in state and "ExitCode=0:0 " in state:
+                pass
+            elif queue_after_smoke and any(f"JobState={phase} " in state for phase in ("PENDING","RUNNING","COMPLETING")):
+                predecessor=[smoke_id]
+            else:
+                raise RuntimeError("CUDA learnability smoke must pass before research")
     terminals=[]
-    for dataset in ("mnist","dnf","digits8x8"):
+    for dataset in (("dnf","digits8x8") if manifest.get("reused_run") else ("mnist","dnf","digits8x8")):
         resources=gpu+["--array=0-3%2"]
-        ctrl=submit("controls",resources+["--time=00:45:00"],dataset,predecessor)
-        dev=submit("development",resources+["--time=03:00:00"],dataset,[ctrl])
+        if len(list((raw/"fits"/dataset/"controls").glob("*/metrics.json")))!=4:
+            predecessor=[submit("controls",resources+["--time=00:45:00"],dataset,predecessor)]
+        dev=submit("development",resources+["--time=03:00:00"],dataset,predecessor)
         terminals.append(submit("evaluation",resources+["--time=03:00:00"],dataset,[dev]))
         predecessor=[dev]
     submit("report",cpu+["--time=00:30:00"],dependencies=terminals,mode="afterany")
@@ -123,9 +146,10 @@ if __name__=="__main__":
     cli.add_argument("--launch",type=Path)
     cli.add_argument("--queue-after-smoke",action="store_true")
     cli.add_argument("--reuse-audit",type=Path)
+    cli.add_argument("--continue-from",type=Path)
     args=cli.parse_args()
     if subprocess.check_output(["git","status","--porcelain"],text=True):
         raise SystemExit("Submit from a clean committed checkout")
-    raw=args.launch or register(args.reuse_audit)
+    raw=args.launch or register(args.reuse_audit or args.continue_from, args.continue_from)
     print(raw,flush=True)
-    schedule(raw,args.launch is not None,args.queue_after_smoke)
+    schedule(raw,bool(args.launch or args.continue_from),args.queue_after_smoke)

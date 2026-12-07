@@ -48,3 +48,12 @@ individual shard via its logged Slurm invocation with the original raw
 path and array index. The report is a CPU dependency of the final stages.
 The raw directory contains resumable checkpoints and standalone encoders.
 The browsable bundle contains metadata, metric tables, and figures.
+
+
+A divergent development candidate is recorded in `failed-fits.json`.
+Completed candidates remain available for selection from the same frozen
+grid. A numerical failure in an evaluation seed leaves that seed recorded
+and the cohort incomplete. The `--continue-from RAW_PATH` launcher can
+import a completed MNIST cohort and its CUDA smoke validation to resume
+DNF and Digits8x8 under a fresh bundle. The imported metrics keep their
+original source revision and checkpoint references.

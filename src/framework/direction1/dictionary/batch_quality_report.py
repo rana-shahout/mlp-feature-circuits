@@ -149,6 +149,8 @@ def report(raw):
     manifest,plan=context(raw)
     bundle=Path(manifest["bundle"])
     rows=[read_json(p) for p in sorted((raw/"fits").glob("*/*/*/metrics.json"))]
+    failures=[read_json(p) for p in sorted((raw/"fits").glob("*/*/*/failure.json"))]
+    save_json(bundle/"failed-fits.json",failures)
     audit=read_json(raw/"historical-audit.json") if (raw/"historical-audit.json").exists() else []
     save_json(bundle/"historical-audit.json",audit)
     save_json(bundle/"dictionary-details.json",rows)
@@ -171,7 +173,7 @@ def report(raw):
           "Uncertainty is sample SD across paired dictionary-training seed IDs on a fixed teacher and split.",
           "[Frozen plan](config.yaml) · [Development choices](frozen-final-choices.json) · "
           "[Per-seed metrics](metrics.csv) · [Historical score audit](historical-audit.json) · "
-          "[Dictionary diagnostics and exports](dictionary-details.json) · [Execution record](metadata.json)"]
+          "[Dictionary diagnostics and exports](dictionary-details.json) · [Failed fits](failed-fits.json) · [Execution record](metadata.json)"]
     for dataset in ("mnist","dnf","digits8x8"):
         data=[r for r in rows if r["dataset"]==dataset]
         final=[r for r in data if r["group"]=="evaluation"]
