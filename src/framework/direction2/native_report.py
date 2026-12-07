@@ -171,6 +171,8 @@ def figures(folder, rows, quality, audit, config, refs):
                                     color=report.COLORS[family if arm != "raw" else "raw"],
                                     linewidth=1 if arm != "raw" else .6, marker=".", markersize=3,
                                     label=f"{label} (n={points[0]['n']})")
+                    if not any(r["objective"] == family and r["arm"] != "raw" for r in candidate):
+                        ax.text(.5, .85, "No qualified pair", transform=ax.transAxes, ha="center")
                     if metric == "accuracy" and dataset in refs:
                         ax.axhline(refs[dataset], color="gray", linestyle=":", label="Teacher")
                     if metric == "nmse":
@@ -196,18 +198,33 @@ def figures(folder, rows, quality, audit, config, refs):
                 fig, axes = plt.subplots(2, 2, figsize=(9, 7), layout="constrained")
                 for ax, family in zip(axes.flat, FAMILIES):
                     fields = {"sae": ("lx",), "tc": ("ly",), "joint": ("lx", "ly"), "oa": ("lx", "oa")}[family]
+                    family_samples = [r for r in samples if r["objective"] == family]
+                    if not family_samples:
+                        ax.text(.5, .5, "No continued development pair", transform=ax.transAxes, ha="center")
+                    values = []
                     for metric in fields:
                         limit = config["quality"]["input_nmse" if metric == "lx" else "output_nmse"]
                         label = {"lx": "Input reconstruction", "ly": "Direct teacher prediction",
                                  "oa": "Teacher through reconstructed input"}[metric]
+                        marker = {"lx": "o", "ly": "s", "oa": "^"}[metric]
                         for arm in ("dense", "sparse"):
-                            series = [r for r in samples if r["objective"] == family and r["arm"] == arm]
+                            series = [r for r in family_samples if r["arm"] == arm]
+                            if not series:
+                                continue
                             xs = [structural[(family, r["seed"], r["stage"], arm)] for r in series]
-                            ax.plot(xs, [r[metric] for r in series], ARMS[arm], marker=".",
+                            ys = [r[metric] for r in series]
+                            values.extend(val for val in ys if val > 0)
+                            ax.plot(xs, ys, ARMS[arm], marker=marker, markersize=3,
+                                    color=report.COLORS[family], alpha=.95 if metric == fields[0] else .65,
                                     label=f"{label}, {arm}")
                         ax.axhline(limit, linestyle=":", color="gray")
-                    ax.set(title=NAMES[family], xlabel="Achieved structural C density", ylabel="Validation NMSE")
-                    ax.legend(fontsize=7)
+                        values.append(limit)
+                    if max(values) >= 50 * min(values):
+                        ax.set_yscale("log")
+                    ax.set(title=NAMES[family], xlabel="Achieved structural C density", ylabel="Validation NMSE",
+                           xlim=(min(config["densities"]) - .02, 1.02))
+                    if family_samples:
+                        ax.legend(fontsize=7)
                 fig.suptitle(f"{dataset}, K={k}. Dotted lines show absolute quality limits.")
                 token = f"{dataset}-k{k}-dictionary-density"
                 report.export(fig, folder, token)
