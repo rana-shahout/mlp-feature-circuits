@@ -232,3 +232,27 @@ def test_small_dictionary_to_cart_report(tmp_path):
     assert read_json(bundle / "metadata.json")["complete_test_entries"] == 2
     assert (bundle / "figures" / "dnf-k2-nodes-nmse.pdf").is_file()
     assert "-sparse-stage1" in (bundle / "metrics.csv").read_text()
+
+
+def test_reference_diagonal_and_separate_population_scales():
+    from src.framework.direction2.native_constraints import diagonal_curvature
+
+    torch.manual_seed(42)
+    x, z = torch.randn(20, 3, dtype=torch.float64), torch.rand(20, 2, dtype=torch.float64)
+    w1 = torch.diag(x.new_tensor([1., 2., 4.]))
+    w2 = torch.diag(x.new_tensor([5., 1., .25]))
+    first = x @ w1.T
+    target = first.relu() @ w2.T
+    variance = [a.var(0, unbiased=False).mean() for a in (x, first, target)]
+    assert len(set(map(float, variance))) == 3
+    coeffs = [weight / (x.shape[1] * v) for weight, v in zip((1., .25, 1.), variance)]
+    gates = first > 0
+    delta = torch.randn(6, 3, dtype=x.dtype) * 1e-5
+    approx = diagonal_curvature(z.square(), w1, w2, gates, *coeffs)
+    exact = damage_exact(delta, z[:, 0].square(), w1, w2, gates, *coeffs)
+    torch.testing.assert_close(delta.square() @ approx[0], exact)
+    perturbed = x + z[:, :1] * delta[0]
+    actual = sum(weight * (a - b).square().mean() / v for weight, v, a, b in zip(
+        (1., .25, 1.), variance, (perturbed, perturbed @ w1.T, (perturbed @ w1.T).relu() @ w2.T),
+        (x, first, target)))
+    torch.testing.assert_close(actual, exact[0], atol=1e-16, rtol=1e-7)

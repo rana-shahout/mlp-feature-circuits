@@ -27,3 +27,5 @@ CART uses the standard depth and leaf grids, the constant predictor, the regular
 ## Execution
 
 Use the project environment on an allocation for tests. The launcher registers an isolated, committed source snapshot and a frozen merged protocol in the pool. Run its development command after the CUDA smoke. The evaluation command reads the development lock before submitting the five-seed continuation and CART chain. Slurm arrays cap concurrent GPU continuations at two and concurrent CART jobs at six. See the run's resume instructions for its exact path.
+
+After the report job finishes, review the summary in VS Code and open both image formats. The launcher's finalize command checks the published links and Slurm outcomes, then records the review timestamp and updates the results index and latest link.

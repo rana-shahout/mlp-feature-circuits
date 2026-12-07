@@ -183,13 +183,17 @@ def submit(bundle, action, resume, smoke_job):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["register", "development", "evaluation"])
+    parser.add_argument("action", choices=["register", "development", "evaluation", "finalize"])
     parser.add_argument("path", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--smoke-job", type=int, help="Require a successful CUDA smoke before development")
     args = parser.parse_args()
     if args.action == "register":
         register(args.path)
+    elif args.action == "finalize":
+        from src.framework.direction2.native_report import finalize
+
+        finalize(args.path.resolve())
     else:
         submit(args.path.resolve(), args.action, args.resume, args.smoke_job)
 

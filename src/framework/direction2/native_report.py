@@ -3,13 +3,16 @@
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 from statistics import mean, stdev
+from zoneinfo import ZoneInfo
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+from ..absolute_value.quality_report import update_latest
 from ..direction1.artifacts import atomic, read_json, save_json
 from ..direction1.cart import batchtopk_report as report
 from ..direction1.cart import batchtopk_study as cart
@@ -98,7 +101,9 @@ def quality_records(raw):
             entry = result["parent"]
             keys = {key: entry[key] for key in ("dataset", "objective", "k", "seed")}
             width = entry["width"] if "width" in entry else entry["settings"]["width"]
-            base = keys | {"width": width, "phase": mode, "parent_sha256": entry["checkpoint_sha256"]}
+            base = keys | {"width": width, "phase": mode, "parent_sha256": entry["checkpoint_sha256"],
+                           "job": result.get("job"), "gpu": result.get("gpu"),
+                           "peak_gpu_bytes": result.get("peak_gpu_bytes"), "seconds": result.get("seconds")}
             stages = result["stages"]
             if result["failure"] or not stages:
                 decisions.append(base | dict(accepted=False, failure=result["failure"]))
@@ -318,3 +323,35 @@ def publish(raw, config):
                                   for e in source["entries"] if "native_checkpoint" in e])
     save_json(meta_path, meta)
     index(bundle, meta["status"], HEADING)
+
+
+def finalize(bundle):
+    """Record publication after the summary and the figure formats are reviewed."""
+    path = bundle / "metadata.json"
+    meta = read_json(path)
+    if not meta.get("review_pending"):
+        raise ValueError("The experiment has no complete report awaiting review")
+    required = ["config.yaml", "SUMMARY.md", "metrics.csv", "source-manifest.json", "logs", "figures",
+                "dictionary-quality.csv", "constraint-audit.csv", "accepted-and-rejected-settings.csv",
+                "paired-complexity-differences.csv"]
+    summary = (bundle / "SUMMARY.md").read_text()
+    for relative in required + re.findall(r"\]\(([^:)]+)\)", summary):
+        if not (bundle / relative).exists():
+            raise ValueError(f"Missing published artifact: {relative}")
+    for plot in (bundle / "figures").glob("*.png"):
+        if not plot.with_suffix(".pdf").is_file():
+            raise ValueError(f"Missing PDF: {plot.name}")
+    if not any(job["stage"] == "report" for job in meta["jobs"]):
+        raise ValueError("No registered report job is available for review")
+    report.outcomes(meta)
+    pending = [str(job["id"]) for job in meta["jobs"] if not job["outcomes"] or any(
+        row["state"] != "COMPLETED" or row["exit"] != "0:0" for row in job["outcomes"])]
+    if pending:
+        raise ValueError(f"Slurm stages without successful completion: {', '.join(pending)}")
+    completed = max(datetime.fromisoformat(row["end"]).replace(tzinfo=ZoneInfo("America/New_York"))
+                    for job in meta["jobs"] for row in job["outcomes"])
+    meta.update(status="completed", completed_at_utc=completed.astimezone(timezone.utc).isoformat(),
+                summary_validated_at_utc=datetime.now(timezone.utc).isoformat(), review_pending=False)
+    save_json(path, meta)
+    index(bundle, "completed", HEADING)
+    update_latest(bundle.parents[2])
