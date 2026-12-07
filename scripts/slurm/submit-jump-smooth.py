@@ -107,8 +107,11 @@ def schedule(raw, bundle, meta):
 if __name__ == "__main__":
     inputs = ["configs/framework/jump-smooth-v1.yaml", "configs/framework/batchtopk-quality-v1.yaml",
               "configs/framework/dictionary-repair-v4.yaml", "scripts/slurm/jump-smooth.sbatch",
-              "scripts/slurm/submit-jump-smooth.py", "src/framework/direction1/dictionary",
-              "tests/framework/test_jump_smooth.py"]
+              "scripts/slurm/submit-jump-smooth.py", "tests/framework/test_jump_smooth.py"]
+    inputs += [f"src/framework/direction1/dictionary/{name}.py" for name in (
+        "batch_quality", "evaluation", "gates", "jump_campaign", "jump_report",
+        "objectives", "optimization", "selection",
+    )]
     if subprocess.check_output(["git", "status", "--porcelain", "--", *inputs], text=True):
         raise SystemExit("Commit the JumpReLU campaign inputs before submission")
     run = register()
