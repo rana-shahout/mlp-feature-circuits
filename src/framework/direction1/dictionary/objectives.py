@@ -45,6 +45,9 @@ class Dictionary(nn.Module):
             if head is not None:
                 head.bias.copy_(center)
                 head.weight.normal_()
+                if self.settings.get("scaled_unconstrained_init"):
+                    head.weight.mul_((self.variance[0 if head is self.input_head else 1] * head.out_features).sqrt()
+                                     / head.weight.norm(dim=0).clamp_min(1e-8))
         self.normalize()
         enc = self.encoder.affine
         if self.input_head is not None and self.settings["initialization"] == "aligned":
@@ -54,6 +57,7 @@ class Dictionary(nn.Module):
         scores = self.encoder.scores(x[:4096])
         scale = scores.std().clamp_min(1e-6)
         enc.weight.mul_(self.settings["score_scale"] / scale)
+        enc.bias.fill_(self.settings.get("initial_bias", 0.))
         if self.encoder.log_threshold is not None:
             scores = self.encoder.scores(x[:4096])
             fraction = self.settings["k"] / self.settings["width"]

@@ -8,19 +8,25 @@ import torch
 from src.framework.direction1.training import cpu_state, save_torch
 
 from .calibration import calibrate_deployment, rank
-from .diagnostics import stable
+from .diagnostics import stable, update_ridge_head
 from .evaluation import evaluate
 from .objectives import Dictionary
-from .recovery import recycle
+from .recovery import recover_starved, recycle
 from .selection import selection_indices
 
 
-def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=None):
+def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=None, initial=None):
     version = settings.get("schema", 3)
     identity = dict(version=version,settings=settings,provenance=provenance,targets=targets)
     teacher.eval().requires_grad_(False)
     torch.manual_seed(settings["seed"])
     model = Dictionary(fx,fy,settings)
+    if initial is not None:
+        model.load_state_dict(initial)
+        model.normalize()
+    fixed_cutoff = settings.get("fixed_deployment_tuning", False)
+    if fixed_cutoff and (initial is None or model.encoder.mechanism != "batchtopk"):
+        raise ValueError("Fixed-threshold tuning requires a calibrated BatchTopK parent")
     threshold = model.encoder.log_threshold
     ordinary = [p for p in model.parameters() if p is not threshold]
     groups = [{"params":ordinary,"ratio":1.}]
@@ -67,10 +73,15 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         score = (False,0.,row["select"]["main"]) if dense else rank(row,settings["k"],targets["relative_l0"])
         return (*score[:2],not row["stable"],score[2])
 
+    def calibrate():
+        if fixed_cutoff:
+            return {"method": "frozen_parent_threshold", "threshold": float(model.encoder.cutoff)}
+        return calibrate_deployment(model.encoder, fx[:settings["calibration_rows"]], batch,
+                                    settings.get("calibration", "batch_minimum"))
+
     def record(step, block):
         nonlocal best,best_index,best_ever,coefficient,selection
-        calibration = calibrate_deployment(model.encoder, fx[:settings["calibration_rows"]], batch,
-                                           settings.get("calibration", "batch_minimum"))
+        calibration = calibrate()
         selected = evaluate(model,teacher,sx,sy,batch)
         sampled = evaluate(model,teacher,fx[:settings["diagnostic_rows"]],fy[:settings["diagnostic_rows"]],batch)
         batch_reference = evaluate(model,teacher,sx,sy,batch,train_gate=True) if calibration else None
@@ -118,7 +129,7 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
             group["lr"]=rate*group["ratio"]
         optimizer.zero_grad(set_to_none=True)
         scores=model.encoder.scores(x)
-        z=model.encoder.activate(scores,train_gate=True)
+        z=model.encoder.activate(scores,train_gate=not fixed_cutoff)
         terms,reconstruction,prediction=model.terms(teacher,x,y,z)
         with torch.no_grad():
             was_dead=model.age>=settings["dead_after"]
@@ -132,6 +143,17 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         penalty=model.penalty(scores,z)
         strength=coefficient*min(1.,step/max(1,settings["sparsity_warmup"]))
         loss=terms["main"]+strength*penalty+settings["aux"]*aux
+        gradient_parts = None
+        if settings.get("batch_recovery_protocol") and (step % settings["eval_every"] == 0 or step == last):
+            probes = {"aux": settings["aux"] * aux}
+            probes.update({key: terms[key] * weight for key, weight in
+                           (("lx", settings["alpha"]), ("ly", settings["beta"]), ("oa", settings["beta"]))
+                           if terms[key] is not None and (key != "lx" or settings["family"] != "tc")})
+            gradient_parts = {}
+            for key, value in probes.items():
+                if value.requires_grad:
+                    gradient = torch.autograd.grad(value, model.encoder.affine.weight, retain_graph=True)[0]
+                    gradient_parts[key] = float(gradient.norm())
         loss.backward()
         model.project()
         grad=torch.nn.utils.clip_grad_norm_(model.parameters(),settings["clip"],error_if_nonfinite=True)
@@ -143,10 +165,16 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
             model.normalize()
         every=settings["recycle_every"]
         if every and step < settings["min_steps"] and step%every==0:
-            replacements+=recycle(model,optimizer,teacher,x,y,settings["recycle_limit"])
+            recover = recover_starved if settings.get("residual_recovery") else recycle
+            replacements += recover(model, optimizer, teacher, x, y, settings["recycle_limit"])
+        alternate_every = settings.get("alternate_every", 0)
+        if alternate_every and step % alternate_every == 0:
+            calibrate()
+            update_ridge_head(model, optimizer, fx, fy, batch, settings["alternate_ridge"])
         if step%settings["eval_every"]==0 or step==last:
             record(step,dict(loss=float(loss.detach()),aux=float(aux.detach()),grad=float(grad),
-                             threshold_grad=threshold_grad,lr=rate,lambda_used=strength))
+                             threshold_grad=threshold_grad,lr=rate,lambda_used=strength,
+                             encoder_gradient_parts=gradient_parts))
             finished=step==cap or history[-1]["stable"] and (dense or
                 abs(history[-1]["select"]["l0"]-settings["k"]) <= targets["relative_l0"]*settings["k"])
             reason = "maximum_passes" if step==cap else "stability" if finished else "paused"

@@ -22,10 +22,10 @@ COLORS=dict(zip(NAMES,("#2878b5","#db7720","#259563","#a44791")))
 OBJECTIVES={"lx":"Input reconstruction","ly":"Direct logits","oa":"Preservation through teacher"}
 
 
-def index(bundle, status):
+def index(bundle, status, heading="## Direction 1 — Digits dictionary repair"):
     root=bundle.parents[2]
     path=root/"INDEX.md"
-    h="## Direction 1 — Digits dictionary repair"
+    h=heading
     with (root/".index.lock").open("a") as f:
         fcntl.flock(f,fcntl.LOCK_EX)
         lines=path.read_text().splitlines()

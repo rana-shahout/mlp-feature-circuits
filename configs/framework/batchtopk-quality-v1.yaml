@@ -1,0 +1,43 @@
+protocol: batchtopk-quality-v1
+prior: 20261206t211737z-89840d50-1c9d-466b-b2ad-f9735f1b0ae8
+dnf_source: 20261203T174023Z-47e1bae2-6dec-4a8c-a5bf-314e5ba28c5f
+digits_source: 20261203T184642Z-998425d6-05ea-4f78-83fb-026834511e27
+families: [sae, tc, oa, joint]
+development_seed: 6143
+evaluation_seeds: [7143, 7144, 7145, 7146, 7147]
+ridge_strengths: [0.0, 0.00001, 0.0001, 0.001, 0.01]
+mnist: {width: 1024, batch: 256, grid: [256, 128, 64, 32], passes: 16, anchor: 64, evaluate: 2, dead_window: 1}
+dnf: {width: 512, batch: 512, grid: [128, 64, 32, 16], passes: 12, anchor: 64, evaluate: 2, dead_window: 1}
+digits8x8: {width: 128, batch: 128, grid: [64, 32, 16], passes: 36, anchor: 32, evaluate: 2, dead_window: 8}
+# Two matched-budget arms at each grid value, at most three head controls
+# and two extra weight controls per development objective.
+targets:
+  relative_l0: 0.1
+  input_nmse: 0.1
+  output_nmse: 0.02
+  dead_fraction: 0.05
+  relative_fidelity_change: 0.05
+  relative_activity_change: 0.05
+  max_gap: 0.02
+training:
+  lr: 0.003
+  threshold_lr_ratio: 0.2
+  betas:
+  - 0.9
+  - 0.999
+  adam_eps: 1.0e-08
+  weight_decay: 0.0
+  schedule: cosine
+  clip: 5.0
+  aux: 0.03125
+  aux_k: 32
+  calibration_rows: 8192
+  diagnostic_rows: 4096
+  bandwidth: 0.5
+  score_scale: 0.15
+  normalization: unit
+  initialization: aligned
+  learned_center: false
+  recycle_limit: 8
+  alpha: 1.0
+  beta: 1.0

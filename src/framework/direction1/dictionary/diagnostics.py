@@ -147,3 +147,29 @@ def development_probe(model, fit_x, fit_y, select_x, select_y, batch, strengths)
     return dict(selected=min(trials,key=lambda r:r["select"]["nmse"]),trials=trials,
                 live=int(used.sum()),effective_rank=int((spectrum>cutoff).sum()),
                 fit_rows=len(x),solver="standardized_float64_truncated_covariance")
+
+
+@torch.no_grad()
+def update_ridge_head(model, optimizer, fit_x, fit_y, batch, strength):
+    """Fit a standardized ridge readout on the deployed FIT codes."""
+    from .recovery import reset_moments
+
+    if model.settings["normalization"] != "none" or model.output_head is None or strength <= 0:
+        raise ValueError("Alternating ridge requires an unconstrained output head and positive ridge")
+    x = codes(model, fit_x, batch).double()
+    mean = x.mean(0)
+    scale = x.std(0, unbiased=False)
+    active = scale > 1e-10
+    x = (x[:, active] - mean[active]) / scale[active]
+    y = fit_y.double()
+    bias = y.mean(0)
+    gram = x.T @ x / len(x)
+    gram.diagonal().add_(strength)
+    solution = torch.linalg.solve(gram, x.T @ (y - bias) / len(x))
+    head = model.output_head
+    weight = torch.zeros_like(head.weight)
+    weight[:, active] = (solution.T / scale[active]).to(weight)
+    head.weight.copy_(weight)
+    head.bias.copy_((bias - weight.double() @ mean).to(head.bias))
+    reset_moments(optimizer, head.weight)
+    reset_moments(optimizer, head.bias)

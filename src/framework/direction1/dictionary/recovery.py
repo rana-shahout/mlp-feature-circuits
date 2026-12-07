@@ -42,3 +42,54 @@ def recycle(model, optimizer, teacher, x, y, limit):
     model.age[dead] = 0
     model.normalize()
     return len(dead)
+
+
+@torch.no_grad()
+def recover_starved(model, optimizer, teacher, x, y, limit):
+    """Re-seed dead rows on hard FIT examples from the active objective."""
+    dead = (model.age >= model.settings["dead_after"]).nonzero().flatten()[:min(limit, len(x))]
+    if not len(dead):
+        return 0
+    scores = model.encoder.scores(x)
+    code = model.encoder.activate(scores, train_gate=True)
+    family = model.settings["family"]
+    residuals = []
+    for head, target, variance, weight in (
+        (model.input_head, x, model.variance[0], model.settings["alpha"] if family != "sae" else 1.),
+        (model.output_head, y, model.variance[1], model.settings["beta"] if family == "joint" else 1.),
+    ):
+        if head is not None and weight:
+            residuals.append((head, target - head(code), variance, weight))
+    energy = sum(weight * residual.square().mean(1) / variance
+                 for _, residual, variance, weight in residuals)
+    if family == "oa":
+        energy += model.settings["beta"] * (teacher(model.input_head(code))-y).square().mean(1) / model.variance[1]
+    hard = energy.topk(len(dead)).indices
+    centered = x - model.encoder.center
+    direction = F.normalize(centered[hard], dim=1)
+    encoder = model.encoder.affine
+    weight = direction * encoder.weight.norm(dim=1).median().clamp_min(.01)
+    encoder.weight[dead] = weight
+    # Reach the competitive gate at the residual exemplar. A fresh row must
+    # subsequently earn activity under the unchanged positive-only gate.
+    margin = torch.maximum(code.max(), scores.new_tensor(model.settings["score_scale"]))
+    encoder.bias[dead] = 1.05 * margin - (centered[hard] * weight).sum(1)
+    resets = [(encoder.weight, 0), (encoder.bias, 0)]
+    for head, residual, _, _ in residuals:
+        head.weight[:, dead] = residual[hard].T / margin
+        resets.append((head.weight, 1))
+    for parameter, axis in resets:
+        reset_moments(optimizer, parameter, axis, dead)
+    # Keep ages until the training gate actually fires.
+    model.normalize()
+    return len(dead)
+
+
+def reset_moments(optimizer, parameter, axis=None, indices=None):
+    for key in ("exp_avg", "exp_avg_sq", "max_exp_avg_sq"):
+        moment = optimizer.state.get(parameter, {}).get(key)
+        if moment is not None:
+            if indices is None:
+                moment.zero_()
+            else:
+                moment.index_fill_(axis, indices, 0)
