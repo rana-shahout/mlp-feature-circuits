@@ -18,6 +18,7 @@ from ..direction1.cart import batchtopk_report as report
 from ..direction1.cart import batchtopk_study as cart
 from ..direction1.cart.batchtopk_sources import DATASETS, FAMILIES
 from ..direction1.dictionary.repair_report import index
+from .native_quality_report import paired_rows, write_report
 
 HEADING = "## Direction 2 — Native C Constraints and CART"
 ARMS = {"dense": "-", "sparse": "--", "raw": "-"}
@@ -212,7 +213,7 @@ def quality_records(raw):
     return quality, audit, decisions
 
 
-def figures(folder, rows, quality, audit, config, refs):
+def figures(folder, rows, config, refs):
     folder.mkdir(exist_ok=True)
     created = depth_overview(folder, rows, config, refs)
     created.extend(depth_overview(folder, rows, config, refs, realized=True))
@@ -280,44 +281,6 @@ def figures(folder, rows, quality, audit, config, refs):
                 token = f"{dataset}-k{k}-{name}"
                 report.export(fig, folder, token)
                 created.append(token)
-            samples = [r for r in quality if r["dataset"] == dataset and r["k"] == k and r["split"] == "validation"
-                       and r["phase"] == "development"]
-            structural = {(r["objective"], r["seed"], r["stage"], r["arm"]): r["achieved_density"] for r in audit
-                          if r["dataset"] == dataset and r["k"] == k and r["phase"] == "development"}
-            if samples:
-                fig, axes = plt.subplots(2, 2, figsize=(9, 7), layout="constrained")
-                for ax, family in zip(axes.flat, FAMILIES):
-                    fields = {"sae": ("lx",), "tc": ("ly",), "joint": ("lx", "ly"), "oa": ("lx", "oa")}[family]
-                    family_samples = [r for r in samples if r["objective"] == family]
-                    if not family_samples:
-                        ax.text(.5, .5, "No continued development pair", transform=ax.transAxes, ha="center")
-                    values = []
-                    for metric in fields:
-                        limit = config["quality"]["input_nmse" if metric == "lx" else "output_nmse"]
-                        label = {"lx": "Input reconstruction", "ly": "Direct teacher prediction",
-                                 "oa": "Teacher through reconstructed input"}[metric]
-                        for arm in ("dense", "sparse"):
-                            series = [r for r in family_samples if r["arm"] == arm]
-                            if not series:
-                                continue
-                            xs = [structural[(family, r["seed"], r["stage"], arm)] for r in series]
-                            ys = [r[metric] for r in series]
-                            values.extend(val for val in ys if val > 0)
-                            ax.plot(xs, ys, ARMS[arm], marker=MARKERS[arm], markersize=3,
-                                    color=report.COLORS[family], alpha=.95 if metric == fields[0] else .65,
-                                    label=f"{label}, {arm}")
-                        ax.axhline(limit, linestyle=":", color="gray")
-                        values.append(limit)
-                    if max(values) >= 50 * min(values):
-                        ax.set_yscale("log")
-                    ax.set(title=NAMES[family], xlabel="Achieved structural C density", ylabel="Validation NMSE",
-                           xlim=(min(config["densities"]) - .02, 1.02))
-                    if family_samples:
-                        ax.legend(fontsize=7)
-                fig.suptitle(f"{dataset}, K={k}. Dotted lines show absolute quality limits.")
-                token = f"{dataset}-k{k}-dictionary-density"
-                report.export(fig, folder, token)
-                created.append(token)
     return created
 
 
@@ -353,7 +316,9 @@ def publish(raw, config):
         if path.exists() and dataset != "absolute-value":
             _, teacher, task = cart.read_bank(read_json(path))
             refs[dataset] = cart.quality_metrics(teacher, teacher, task, source["scaler"])["accuracy"]
-    images = figures(bundle / "figures", pooled, quality, audit, config, refs)
+    images = figures(bundle / "figures", pooled, config, refs)
+    quality_rows, quality_coverage = paired_rows(raw, config, bundle)
+    write_report(bundle / "dictionary-quality", quality_rows, quality_coverage, config)
     expected = {e["id"] for source in sources.values() for e in source["entries"]}
     fit_counts = Counter(r["entry"] for r in rows if r["split"] == "validation")
     test_counts = Counter(r["entry"] for r in rows if r["split"] == "test")
@@ -416,7 +381,8 @@ def publish(raw, config):
     lines += ["", "The independent Direction 1 CART campaign targets the same established TEST partitions."]
     lines += ["", "## Results files", ""]
     lines.extend(f"- [{name}]({name}.csv)" for name in outputs)
-    lines += ["- [Paired activity and C density](paired-activity.csv)", "- [Source manifest](source-manifest.json)", "- [Logs](logs/)", "- [Resume](RESUME.md)", "",
+    lines += ["- [Matched-stage dictionary quality](dictionary-quality/INDEX.md)",
+              "- [Paired activity and C density](paired-activity.csv)", "- [Source manifest](source-manifest.json)", "- [Logs](logs/)", "- [Resume](RESUME.md)", "",
               "## Figures", ""]
     for token in images:
         lines.extend((f"![{token}](figures/{token}.png)", "", f"[PDF](figures/{token}.pdf)", ""))
