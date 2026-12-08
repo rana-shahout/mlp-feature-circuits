@@ -11,11 +11,32 @@ import torch
 import yaml
 
 from ..direction1.artifacts import digest, read_json, save_json
+from ..direction1.cart.batchtopk_sources import benchmark_identity, completed_source, frozen_teacher, teacher_bank
 from ..direction1.dictionary.campaign import verified
 from ..direction1.run import config_for, cuda, load_teacher, lock, split
 from ..direction1.training import save_torch
 from .local import activation_support, export, interfaces, native_support
 from .train import fit
+
+
+def layerwise_source(dataset, bundle):
+    """Use the corrected benchmark's dictionary selection split."""
+    metadata, raw = completed_source(bundle)
+    return benchmark_identity(dataset, metadata, raw) | {"validation": "select"}
+
+
+@torch.no_grad()
+def layerwise_banks(dataset, identity, device, *, test=False):
+    """Load original dictionary FIT/SELECT, or the separately authorized TEST bank."""
+    teacher = frozen_teacher(dataset, identity).to(device)
+    stage = "test" if test else "development"
+    banks = {}
+    for role, inputs, outputs, labels in teacher_bank(dataset, identity, stage):
+        x, y, target = (torch.as_tensor(a, device=device) for a in (inputs, outputs, labels))
+        local = interfaces(teacher, x)
+        torch.testing.assert_close(local[1][1], y, atol=.0002, rtol=.0002)
+        banks["select" if role == "validation" else role] = (local, y, target)
+    return teacher, banks
 
 
 def context(raw, dataset, device, *, include_test=False):

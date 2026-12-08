@@ -1,0 +1,41 @@
+version: 1
+sources:
+  dnf: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+  mnist: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+  absolute-value: direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c
+families: [sae, tc, oa, joint]
+seeds: [7119, 7121, 7127, 7129, 7151]
+pilot_seed: 7103
+zero_percent: [0, 5, 10, 15, 20, 24, 30, 50, 70, 90]
+pilot:
+  fit_rows: 8192
+  select_rows: 2048
+  warm_steps: 120
+  refit_steps: 30
+  zero_percent: [0, 5]
+support_rows: 2048
+latency_repetitions: 5
+# Each candidate is [width, K]. Select cohorts from FIT/SELECT pilot evidence.
+pilot_candidates:
+  dnf: {first: [[512, 64], [128, 32]], second: [[256, 32], [1, 1]]}
+  mnist: {first: [[512, 64], [128, 32]], second: [[256, 32], [5, 2]]}
+  absolute-value: {first: [[512, 16], [128, 8]], second: [[256, 16], [32, 8]]}
+training:
+  calibration: fit_global_margin_v1
+  batch: 256
+  aux: 0.03125
+  aux_k: 32
+  dead_after: 32768
+  recovery_every: 100
+  recovery_limit: 16
+  lr: 0.0003
+  lr_warmup: 50
+  evaluate_every: 400
+  checkpoint_every: 100
+  warm_steps: 4000
+  oa_warmup: 400
+  repair_steps: 800
+  refit_steps: 400
+  rank_rtol: 1.0e-10
+  min_norm: 1.0e-7
+  zero_tolerance: 2.0e-6

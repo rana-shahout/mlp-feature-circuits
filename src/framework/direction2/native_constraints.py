@@ -71,8 +71,19 @@ def project_decoder(decoder, basis):
     return (columns - basis.transpose(1, 2) @ (basis @ columns)).squeeze(-1).T
 
 
+def support_basis(weight, support, rtol):
+    """Return padded forbidden-row bases and per-column feasible dimensions."""
+    bases = [row_basis(weight[~keep], rtol) for keep in support.T]
+    ranks = [len(basis) for basis in bases]
+    padded = weight.new_zeros(len(bases), max(ranks), weight.shape[1])
+    for index, basis in enumerate(bases):
+        padded[index, :len(basis)] = basis
+    return padded, torch.tensor(ranks, device=weight.device)
+
+
 @torch.no_grad()
-def select_support(weight, decoder, support, density, score, *, rank_rtol, min_norm):
+def select_support(weight, decoder, support, density, score, *, rank_rtol, min_norm,
+                   min_effective_norm=None, incremental=False):
     """Balanced greedy removals with per-atom projection damage.
 
     The callback receives all candidate decoder deltas for an atom. The quotas
@@ -84,33 +95,48 @@ def select_support(weight, decoder, support, density, score, *, rank_rtol, min_n
     total = round((1 - density) * rows * width)
     quota, extra = divmod(total, width)
     columns, bases, blocked = [], [], 0
+    remaining = total - int((~support).sum())
+    row_norm = weight.norm(dim=1)
     for j in range(width):
         keep = support[:, j]
         basis = row_basis(weight[~keep], rank_rtol)
+        if incremental and not keep.any():
+            columns.append(torch.zeros_like(decoder[:, j]))
+            bases.append(basis)
+            continue
         if len(basis) >= weight.shape[1]:
             raise ValueError("Existing support exhausts decoder dimension")
         column = retract(decoder[:, j], basis)
-        while int((~keep).sum()) < quota + (j < extra):
+        while int((~keep).sum()) < quota + (j < extra) and (not incremental or remaining > 0):
             q = retract(weight, basis)
             norm = q.norm(dim=1)
-            independent = norm > rank_rtol * weight.norm(dim=1)
+            independent = norm > rank_rtol * row_norm
             unit = q / torch.where(independent, norm, 1)[:, None]
             delta = -unit * (unit @ column)[:, None]
             delta[~independent] = 0
             allowed = keep & (~independent | (len(basis) < weight.shape[1] - 1))
             allowed &= (column + delta).norm(dim=1) > min_norm
+            if min_effective_norm is not None:
+                allowed &= (weight @ column + delta @ weight.T).norm(dim=1) > min_effective_norm
             if not allowed.any():
                 blocked += int(keep.sum())
                 break
             selected = int(score(j, delta).masked_fill(~allowed, float("inf")).argmin())
             keep[selected] = False
-            new_basis = row_basis(weight[~keep], rank_rtol)
+            if incremental:
+                new_basis = basis
+                if independent[selected]:
+                    direction = retract(unit[selected], basis)
+                    new_basis = torch.cat((basis, (direction / direction.norm())[None]))
+            else:
+                new_basis = row_basis(weight[~keep], rank_rtol)
             projected = retract(column, new_basis)
             if len(new_basis) == weight.shape[1] or projected.norm() <= min_norm:
                 keep[selected] = True
                 blocked += 1
                 break
             column, basis = projected, new_basis
+            remaining -= 1
         columns.append(column)
         bases.append(basis)
     max_rank = max(map(len, bases))

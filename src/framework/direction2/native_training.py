@@ -15,10 +15,15 @@ from .native_constraints import OutputCoordinates, certify, project_decoder, sel
 
 
 class FactorizedHead(nn.Module):
-    def __init__(self, source, suffix, rank_rtol, atol):
+    def __init__(self, source, suffix, rank_rtol, atol, *, project_initial=False):
         super().__init__()
         coordinates = OutputCoordinates.from_weight(suffix.weight, rank_rtol)
-        weight, bias = coordinates.convert(source.weight, source.bias.detach() - suffix.bias, atol, atol)
+        offset = source.bias.detach() - suffix.bias
+        if project_initial:
+            weight = coordinates.image.T @ source.weight.detach().double()
+            bias = coordinates.image.T @ offset.double()
+        else:
+            weight, bias = coordinates.convert(source.weight, offset, atol, atol)
         self.coordinate = nn.Linear(source.in_features, coordinates.rank).to(source.weight)
         self.register_buffer("decoder_basis", coordinates.decoder_basis)
         self.register_buffer("image", (suffix.weight.detach().double() @ coordinates.decoder_basis).to(source.weight))
@@ -29,8 +34,9 @@ class FactorizedHead(nn.Module):
         with torch.no_grad():
             self.coordinate.weight.copy_(weight)
             self.coordinate.bias.copy_(bias)
-            torch.testing.assert_close(self.weight, source.weight, atol=atol, rtol=atol)
-            torch.testing.assert_close(self.bias, source.bias, atol=atol, rtol=atol)
+            if not project_initial:
+                torch.testing.assert_close(self.weight, source.weight, atol=atol, rtol=atol)
+                torch.testing.assert_close(self.bias, source.bias, atol=atol, rtol=atol)
 
     @property
     def weight(self):

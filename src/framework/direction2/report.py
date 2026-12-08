@@ -53,15 +53,18 @@ def quality(pred, target, labels, scale):
 
 def timing(fn, x, repetitions):
     result = {}
+    synchronize = (lambda: torch.cuda.synchronize(x.device)) if x.is_cuda else (lambda: None)
     for n in (1,256):
         sample = x[:n]
         for _ in range(4):
             fn(sample)
+        synchronize()
         values = []
         for _ in range(repetitions):
             begin = time.perf_counter_ns()
             for _ in range(5):
                 fn(sample)
+            synchronize()
             values.append((time.perf_counter_ns()-begin)/5000)
         result[f"latency_us_{n}"] = statistics.median(values)
         result[f"latency_sd_us_{n}"] = statistics.stdev(values)

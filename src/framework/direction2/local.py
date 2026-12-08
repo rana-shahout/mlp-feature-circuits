@@ -5,6 +5,8 @@ from torch import nn
 from torch.nn import functional as F
 
 from ..direction1.dictionary.objectives import Dictionary
+from .native_constraints import certify, project_decoder
+from .native_training import FactorizedHead
 
 
 def interfaces(teacher, x):
@@ -96,6 +98,105 @@ class LocalDictionary(Dictionary):
             grad.copy_(torch.einsum("kij,jk->ik", self.projectors, grad.double()))
         elif not self.native:
             self.output_head.weight.grad.masked_fill_(~self.support, 0)
+
+
+class NativeLocalDictionary(LocalDictionary):
+    """Local affine targets with separate reconstruction and computation heads."""
+
+    def __init__(self, teacher, layer, x, target, logits, family, plan):
+        super().__init__(teacher, layer, x, target, logits, family, plan)
+        self.constraint_basis = None
+        self.min_norm = plan["min_norm"]
+        self.settings["dead_after"] = plan["dead_after"]
+        if self.output_head is not None:
+            linear = teacher.W1 if layer == 1 else teacher.W2
+            self.output_head = FactorizedHead(self.output_head, linear, plan["rank_rtol"],
+                                              plan["zero_tolerance"], project_initial=True)
+            self.normalize()
+
+    @property
+    def native(self):
+        return True
+
+    def readout(self):
+        if self.output_head is not None:
+            return self.output_head.weight, self.output_head.bias
+        return super().readout()
+
+    @property
+    def constraint_head(self):
+        return self.input_head if self.output_head is None else self.output_head.coordinate
+
+    @property
+    def constraint_weight(self):
+        if self.output_head is None:
+            return self.W.double()
+        return self.W.double() @ self.output_head.decoder_basis
+
+    def heads(self):
+        heads = super().heads()
+        if isinstance(self.output_head, FactorizedHead):
+            heads[-1] = (self.output_head.coordinate, heads[-1][1])
+        return heads
+
+    @torch.no_grad()
+    def normalize(self):
+        basis = getattr(self, "constraint_basis", None)
+        if basis is None or not basis.shape[1]:
+            return super().normalize()
+        weight = self.constraint_head.weight
+        weight.copy_(project_decoder(weight.double(), basis))
+        omitted = ~self.support.any(dim=0)
+        if self.output_head is not None:
+            weight[:, omitted] = 0
+        norm = self.norm_squared().sqrt()
+        if ((norm <= self.min_norm) & ~omitted).any():
+            raise ValueError("Constrained atom collapsed")
+        norm = torch.where(norm > self.min_norm, norm, 1)
+        for head, _ in self.heads():
+            head.weight.div_(norm)
+
+    def enforce(self, normalize=True):
+        if normalize:
+            self.normalize()
+
+    @torch.no_grad()
+    def projected_gradient(self):
+        self.project()
+        if self.constraint_basis is not None and self.constraint_basis.shape[1]:
+            grad = self.constraint_head.weight.grad
+            grad.copy_(project_decoder(grad.double(), self.constraint_basis))
+
+    @torch.no_grad()
+    def recovery_update(self, head, indices, proposed):
+        if isinstance(head, FactorizedHead):
+            proposed = head.image.T @ proposed
+            head = head.coordinate
+        if head is self.constraint_head and self.constraint_basis is not None:
+            feasible = project_decoder(proposed.double(), self.constraint_basis[indices]).to(proposed)
+            proposed = torch.where(feasible.norm(dim=0) > self.min_norm,
+                                   feasible, head.weight[:, indices])
+        head.weight[:, indices] = proposed
+        return head.weight
+
+    @torch.no_grad()
+    def certified_export(self, fit_codes, *, atol, rtol):
+        head = self.constraint_head
+        decoder, bias = head.weight.double(), head.bias.double()
+        if self.output_head is not None:
+            decoder = self.output_head.decoder_basis @ decoder
+            bias = self.output_head.decoder_basis @ bias
+        audit = certify(self.W, self.b, decoder, bias, self.support, fit_codes,
+                        atol=atol, rtol=rtol)
+        deployed_weight, deployed_bias = self.readout()
+        torch.testing.assert_close(audit["C"], deployed_weight.double(), atol=atol, rtol=rtol)
+        torch.testing.assert_close(audit["bias"], deployed_bias.double(), atol=atol, rtol=rtol)
+        return dict(encoder=self.encoder.export(), C=audit["sparse_C"].to(self.W).cpu(),
+                    bias=audit["bias"].to(self.b).cpu(), support=self.support.cpu(),
+                    residual=audit["max_forbidden"], parity_error=audit["max_forward_error"],
+                    decoder={"weight": decoder.cpu(), "bias": bias.cpu()},
+                    reconstruction=None if self.input_head is None else
+                    {k: v.detach().cpu() for k, v in self.input_head.state_dict().items()})
 
 
 def null_projectors(weight, support, rtol):
@@ -201,13 +302,21 @@ class Deployment:
         self.columns = torch.where(c.ne(0).any(0))[0] if static else None
         if static:
             c = c[:, self.columns]
+            self.weight = self.encoder.affine.weight[self.columns]
+            self.encoder_bias = self.encoder.affine.bias[self.columns]
         self.c = c.to_sparse_csr() if sparse and c.numel() and c.count_nonzero() < c.numel() else c
         self.bias = payload["bias"]
 
     def __call__(self, x):
         if self.columns is not None and not len(self.columns):
             return self.bias.expand(len(x), -1)
-        z = self.encoder(x) if self.columns is None else self.encoder.features(x, self.columns)
+        if self.columns is None:
+            z = self.encoder(x)
+        elif self.encoder.mechanism == "batchtopk":
+            scores = F.linear(x - self.encoder.center, self.weight, self.encoder_bias)
+            z = self.encoder.activate(scores)
+        else:
+            z = self.encoder.features(x, self.columns)
         if self.c.layout == torch.sparse_csr:
             return torch.sparse.mm(self.c, z.T).T + self.bias
         return F.linear(z, self.c, self.bias)

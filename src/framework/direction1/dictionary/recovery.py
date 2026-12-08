@@ -45,7 +45,8 @@ def recycle(model, optimizer, teacher, x, y, limit):
 
 
 @torch.no_grad()
-def recover_starved(model, optimizer, teacher, x, y, limit, *, decoder_update=None):
+def recover_starved(model, optimizer, teacher, x, y, limit, *, decoder_update=None,
+                    output_aware_energy=None):
     """Re-seed dead rows on hard FIT examples from the active objective."""
     dead = (model.age >= model.settings["dead_after"]).nonzero().flatten()[:min(limit, len(x))]
     if not len(dead):
@@ -63,7 +64,11 @@ def recover_starved(model, optimizer, teacher, x, y, limit, *, decoder_update=No
     energy = sum(weight * residual.square().mean(1) / variance
                  for _, residual, variance, weight in residuals)
     if family == "oa":
-        energy += model.settings["beta"] * (teacher(model.input_head(code))-y).square().mean(1) / model.variance[1]
+        reconstruction = model.input_head(code)
+        if output_aware_energy is None:
+            energy += model.settings["beta"] * (teacher(reconstruction)-y).square().mean(1) / model.variance[1]
+        else:
+            energy += output_aware_energy(reconstruction)
     hard = energy.topk(len(dead)).indices
     centered = x - model.encoder.center
     direction = F.normalize(centered[hard], dim=1)
