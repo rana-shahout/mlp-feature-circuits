@@ -189,8 +189,21 @@ class NativeLocalDictionary(LocalDictionary):
         audit = certify(self.W, self.b, decoder, bias, self.support, fit_codes,
                         atol=atol, rtol=rtol)
         deployed_weight, deployed_bias = self.readout()
-        torch.testing.assert_close(audit["C"], deployed_weight.double(), atol=atol, rtol=rtol)
-        torch.testing.assert_close(audit["bias"], deployed_bias.double(), atol=atol, rtol=rtol)
+        # A float32 dot product can lose accuracy through cancellation even
+        # when the induced coefficient is near zero. Keep this rounding budget
+        # separate from the structural certificate and the exported coefficients.
+        matrix = self.W if self.output_head is None else self.output_head.image
+        gamma = matrix.shape[1] * torch.finfo(matrix.dtype).eps
+        gamma /= 1 - gamma
+        abs_matrix = matrix.double().abs()
+        for name, exact, actual, scale in (
+            ("C", audit["C"], deployed_weight, abs_matrix @ head.weight.double().abs()),
+            ("bias", audit["bias"], deployed_bias, abs_matrix @ head.bias.double().abs()),
+        ):
+            error = (exact - actual.double()).abs()
+            limit = atol + rtol * exact.abs() + gamma * scale
+            if not bool((error <= limit).all()):
+                raise ValueError(f"Training readout {name} disagrees with certified affine map")
         return dict(encoder=self.encoder.export(), C=audit["sparse_C"].to(self.W).cpu(),
                     bias=audit["bias"].to(self.b).cpu(), support=self.support.cpu(),
                     residual=audit["max_forbidden"], parity_error=audit["max_forward_error"],

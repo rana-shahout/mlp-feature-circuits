@@ -107,7 +107,7 @@ def trajectory(raw, phase, cell, teacher, banks, settings, *, candidate=None):
             if path.exists():
                 row = read_json(path)
                 if row["status"] == "completed":
-                    if digest(checkpoint) != row["sha256"]:
+                    if digest(Path(row["checkpoint"])) != row["sha256"]:
                         raise ValueError(f"Changed completed export {checkpoint}")
                     # Reconstruct the last sparse parent only when a stage needs it.
                     if arm == "main" or row.get("paired", True):

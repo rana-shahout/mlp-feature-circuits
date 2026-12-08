@@ -27,7 +27,7 @@ def command(args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def register():
+def register(previous=None):
     repo = Path(os.environ["MLP_REPO_ROOT"])
     rev = command(["git", "-C", str(repo), "rev-parse", "HEAD"])
     frozen = subprocess.check_output(["git", "show", f"{rev}:{CONFIG}"])
@@ -58,6 +58,25 @@ def register():
     manifest = dict(run_id=name, raw=str(raw), bundle=str(bundle), repo=str(repo),
                     sources=plan["sources"], identity=identity, git_commit=rev,
                     config_hash=digest(raw / "config.yaml"), invocation=shlex.join(sys.argv))
+    if previous is not None:
+        old_plan, old = context(previous)
+        if old_plan != plan or old["identity"] != identity:
+            raise ValueError("Pilot reuse requires identical configuration and frozen sources")
+        manifest["resumed_from"] = dict(run=str(previous), git_commit=old["git_commit"])
+        for source in (previous / "pilot").glob("*/*/*/*/*"):
+            rows = [read_json(p) for p in source.glob("*.json") if p.name != "done.json"]
+            valid = [r for r in rows if r["status"] == "completed"]
+            if not valid:
+                continue
+            destination = raw / source.relative_to(previous)
+            destination.mkdir(parents=True, exist_ok=True)
+            for row in valid:
+                if digest(Path(row["checkpoint"])) != row["sha256"]:
+                    raise ValueError("Pilot checkpoint checksum changed")
+                filename = f"{row['arm']}-{row['zero_percent']:02d}.json"
+                save_json(destination / filename, row)
+            if len(valid) == len(rows) == 3 and (source / "done.json").exists():
+                save_json(destination / "done.json", read_json(source / "done.json"))
     save_json(raw / "manifest.json", manifest)
     save_json(bundle / "metadata.json", manifest | dict(status="planned", seeds=plan["seeds"],
               jobs=[], slurm_job_ids=[], gpu_type="l40s", checkpoint_paths=[]))
@@ -171,15 +190,15 @@ def evaluate_part(raw, dataset, pilot=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=("start", "resume", "pilot", "advance", "fit", "audit", "evaluate", "publish"))
+    parser.add_argument("stage", choices=("start", "repair-pilot", "resume", "pilot", "advance", "fit", "audit", "evaluate", "publish"))
     parser.add_argument("raw", nargs="?", type=Path)
     parser.add_argument("arg", nargs="?", type=int)
     args = parser.parse_args()
-    if args.stage == "start":
+    if args.stage in ("start", "repair-pilot"):
         raw_root = Path(os.environ["MLP_RUNS"]) / "direction2" / "layerwise-v1"
         raw_root.mkdir(parents=True, exist_ok=True)
         with lock(raw_root / ".register.lock"):
-            initial(register())
+            initial(register(args.raw.resolve() if args.stage == "repair-pilot" else None))
         return
     raw = args.raw.resolve()
     if args.stage == "resume":

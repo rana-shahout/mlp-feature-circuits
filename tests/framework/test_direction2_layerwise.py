@@ -107,3 +107,27 @@ def test_layerwise_metrics_and_complete_cost():
     assert result["reference_macs"] == 5 * 3 + 3 + 4 * 2
     assert result["executed_macs"] == 5 * 2 + 3 + 4 * 2
     assert result["csr_index_bytes"] > 0
+
+
+def test_export_accounts_for_float32_readout_rounding(monkeypatch):
+    from src.framework.direction2.local import NativeLocalDictionary
+
+    torch.manual_seed(187)
+    teacher = OriginalMLP(5, 256, 3).eval().requires_grad_(False)
+    hidden, output = interfaces(teacher, torch.randn(32, 5))[1]
+    config = yaml.safe_load(Path("configs/framework/direction2-layerwise-v1.yaml").read_text())
+    model = NativeLocalDictionary(teacher, 2, hidden, output, output, "sae",
+                                  config["training"] | dict(width=8, k=2))
+    with torch.no_grad():
+        model.input_head.weight[:, 0].fill_(1.)
+        teacher_row = torch.tensor([1., -1.]).repeat(128) * 10
+        model.W[0].copy_(teacher_row)
+        exact_c, exact_b = model.readout()
+        approximate_c = exact_c.clone()
+        approximate_c[0, 0] += 4e-6
+    monkeypatch.setattr(model, "readout", lambda: (approximate_c, exact_b))
+    payload = model.certified_export(torch.ones(4, 8), atol=2e-6, rtol=2e-6)
+    assert payload["C"][0, 0] == 0
+    approximate_c[0, 0] += 1
+    with pytest.raises(ValueError, match="disagrees"):
+        model.certified_export(torch.ones(4, 8), atol=2e-6, rtol=2e-6)

@@ -34,3 +34,11 @@ PYTHONPATH=. python scripts/slurm/submit-direction2-layerwise.py start
 Slurm runs CUDA tests, the pilot array, pilot evaluation and figures, then schedules the five-seed full campaign from the saved pilot resource measurements. Main training is packed into throttled shards. The audit job retries missing shards up to twice and seals the outcome inventory before evaluation. Evaluation measures complete float32 inference including the compact encoder, fixed gate, CSR readout where applicable, and untouched teacher layers. It benchmarks CPU and CUDA at batches 1 and 256.
 
 Resume an inactive run with `PYTHONPATH=. python scripts/slurm/submit-direction2-layerwise.py resume RUN`. The driver uses the registered source snapshot and existing stage checkpoints. Raw checkpoints live under `$MLP_RUNS/direction2/layerwise-v1`. Results, logs, and exact plot source data live under `results/direction2/layerwise-v1`.
+
+If a pilot revision needs an export-only repair, use
+`PYTHONPATH=. python scripts/slurm/submit-direction2-layerwise.py repair-pilot ORIGINAL_RUN`
+from the new committed revision. Registration records the original run and reuses
+checksum-verified completed pilot exports when configuration and source identities
+match. CUDA tests run again before the remaining pilot stages. The float64
+structural and forward certificates keep the frozen tolerance. Comparisons with
+the float32 training readout include a separate dot-product rounding bound.
