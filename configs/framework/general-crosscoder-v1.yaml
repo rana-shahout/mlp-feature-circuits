@@ -1,0 +1,52 @@
+objective_variant: general_crosscoder_relu_l1norm
+sources:
+  dnf: direction1/20261203T174023Z-47e1bae2-6dec-4a8c-a5bf-314e5ba28c5f
+  mnist: direction1/dictionary-repair-v4/20261206t211737z-89840d50-1c9d-466b-b2ad-f9735f1b0ae8
+  absolute_value: direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c
+prior_classification: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+widths:
+  dnf:
+  - 256
+  - 512
+  mnist:
+  - 1024
+  - 2048
+  absolute_value:
+  - 256
+  - 512
+lambdas:
+- 0.0
+- 1.0e-05
+- 0.0001
+- 0.001
+- 0.003
+- 0.01
+- 0.03
+- 0.1
+development_seed: 24103
+confirmation_seeds:
+- 24107
+- 24109
+- 24113
+- 24121
+- 24133
+pilot_steps: 192
+initial_steps: 6000
+max_steps: 12000
+evaluate_every: 1000
+sparsity_warmup: 1000
+batch: 512
+eval_batch: 2048
+lr: 0.003
+targets:
+  input: 0.1
+  hidden_post_relu: 0.1
+  output: 0.02
+  max_gap: 0.02
+  relative_change: 0.05
+  stable_points: 4
+sites:
+- input
+- hidden_post_relu
+- output
+refine_midpoints: 2
