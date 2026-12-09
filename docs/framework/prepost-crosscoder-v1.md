@@ -65,3 +65,19 @@ linear readout fidelity. Compare their SELECT results with the trained heads;
 an improvement can reflect the regularization tradeoff or unfinished
 optimization. The separate teacher-through-reconstruction diagnostic uses
 the frozen teacher evaluated on reconstructed input.
+
+## Slurm execution and publication
+
+The registered run snapshots the training commit alongside the frozen YAML.
+The pilot stage uses short L40S allocations. Once all three pilots have
+finished, a dependent CPU job verifies the outputs and writes a measured
+runtime estimate before submitting the primary L40S jobs on
+`mit_normal_gpu`. One GPU job per dataset stages its own control,
+development search, and locked confirmation cohort. Each fit has an
+independent resumable state file and the dataset job verifies the teacher
+weights and predictions before declaring itself complete.
+
+A dependent publication job reconciles Slurm status and artifact hashes,
+writes the report and updates the results index. The report includes
+per-seed machine-readable training histories, aggregate tables, historical
+Joint context, and the selected and final state keys within each checkpoint.

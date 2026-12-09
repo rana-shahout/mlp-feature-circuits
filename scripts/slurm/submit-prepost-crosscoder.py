@@ -12,6 +12,7 @@ import yaml
 
 from src.framework.direction1.artifacts import digest, read_json, save_json
 from src.framework.direction1.dictionary.repair_report import index
+from src.framework.direction1.run import lock
 
 
 DATASETS = ("dnf", "mnist", "absolute_value")
@@ -68,14 +69,16 @@ def launch(raw, phase):
         meta["dataset_identities"] = {d: read_json(raw / f"{d}-identity.json") for d in DATASETS}
         save_json(record, meta)
     for dataset in DATASETS:
-        if any(j["dataset"] == dataset and j["phase"] == phase for j in meta["jobs"]):
+        if any(j.get("dataset") == dataset and j["phase"] == phase for j in meta["jobs"]):
             continue
         partition = "mit_preemptable" if phase == "pilot" else "mit_normal_gpu"
         args = ["sbatch", f"--partition={partition}", "--gpus=l40s:1",
                 f"--job-name=prepost-{dataset}-{phase}", f"--output={bundle}/logs/%x-%j.log"]
         if phase == "pilot":
             args.append("--time=00:10:00")
-        invocation = ["scripts/slurm/prepost-crosscoder.sbatch", str(raw), dataset, phase]
+        args.append(f"--chdir={os.environ['MLP_REPO_ROOT']}")
+        invocation = [str(Path(os.environ["MLP_REPO_ROOT"]) / "scripts/slurm/prepost-crosscoder.sbatch"),
+                      str(raw), dataset, phase]
         subprocess.run([*args, "--test-only", *invocation], check=True)
         command = [*args, "--parsable", *invocation]
         job = int(subprocess.check_output(command, text=True).split(";")[0])
@@ -88,12 +91,47 @@ def launch(raw, phase):
         print(f"{dataset} {phase} {job}", flush=True)
 
 
+def followup(raw, phase):
+    bundle = Path(read_json(raw / "manifest.json")["bundle"])
+    record = bundle / "metadata.json"
+    meta = read_json(record)
+    if any(j["phase"] == phase for j in meta["jobs"]):
+        return
+    parent = "pilot" if phase == "after-pilot" else "campaign"
+    ids = [str(j["id"]) for j in meta["jobs"] if j["phase"] == parent]
+    if len(ids) != len(DATASETS):
+        raise ValueError(f"Expected {len(DATASETS)} parent jobs for {phase}")
+    if phase == "after-pilot":
+        commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+        folder = raw / "publication-code"
+        folder.mkdir()
+        with subprocess.Popen(["git", "archive", commit, "src", "scripts"], stdout=subprocess.PIPE) as git:
+            subprocess.run(["tar", "xf", "-", "-C", str(folder)], stdin=git.stdout, check=True)
+            if git.wait():
+                raise RuntimeError("Could not snapshot publication code")
+        meta["publication_commit"] = commit
+    repo = Path(os.environ["MLP_REPO_ROOT"])
+    command = ["sbatch", "--parsable", f"--chdir={repo}", f"--output={bundle}/logs/%x-%j.log",
+               "--job-name=prepost-" + phase, "--dependency=afterany:" + ":".join(ids),
+               str(raw / "publication-code/scripts/slurm/prepost-crosscoder-followup.sbatch"), str(raw), phase]
+    subprocess.run([*command[:1], "--test-only", *command[2:]], check=True)
+    job = int(subprocess.check_output(command, text=True).split(";")[0])
+    meta["jobs"].append(dict(id=job, phase=phase, partition="mit_normal", command=shlex.join(command)))
+    meta["slurm_job_ids"].append(job)
+    save_json(record, meta)
+    print(f"{phase} {job}", flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=["register", "pilot", "campaign"])
+    parser.add_argument("phase", choices=["register", "pilot", "campaign", "after-pilot", "report"])
     parser.add_argument("raw", type=Path, nargs="?")
     args = parser.parse_args()
     if args.phase == "register":
         print(register())
     else:
-        launch(args.raw, args.phase)
+        with lock(args.raw / ".submission.lock"):
+            if args.phase in ("pilot", "campaign"):
+                launch(args.raw, args.phase)
+            else:
+                followup(args.raw, args.phase)
