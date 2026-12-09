@@ -98,10 +98,17 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
     def ordering(row):
         # Across checkpoints, prefer full stability windows and the requested
         # activity band, then fidelity. Calibration stops can be provisional.
+        if model.prepost:
+            select, sampled = row["select"], row["fit"]
+            feasible = (select["lx"] <= targets["input_nmse"] and select["ly"] <= targets["output_nmse"]
+                        and all(abs(select[key] - sampled[key]) <= targets["max_gap"] for key in ("lx", "ly")))
+            return not feasible, select["main"] + coefficient * select["penalty"]
         score = (False,0.,row["select"]["main"]) if dense else rank(row,settings["k"],targets["relative_l0"])
         return (*score[:2],not row["stable"],score[2])
 
     def calibrate():
+        if model.prepost:
+            return None
         if fixed_cutoff:
             return {"method": "frozen_parent_threshold", "threshold": float(model.encoder.cutoff)}
         return calibrate_deployment(model.encoder, fx[:settings["calibration_rows"]], batch,
@@ -226,14 +233,14 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
                              threshold_grad=threshold_grad,lr=rate,lambda_used=strength,
                              preactivation=float(preactivation.detach()),
                              encoder_gradient_parts=gradient_parts))
-            finished=step==cap or history[-1]["stable"] and (dense or
+            finished=step==cap or not model.prepost and history[-1]["stable"] and (dense or
                 abs(history[-1]["select"]["l0"]-settings["k"]) <= targets["relative_l0"]*settings["k"])
             reason = "maximum_passes" if step==cap else "stability" if finished else "paused"
             if version == 4 and step < cap:
                 selected_step=history[best_index]["step"]
                 finished = step>=span and selection["selected"] is not None and step-selected_step>=settings["patience_steps"]
                 reason="validation_patience" if finished else "paused"
-            if settings.get("sparsity_schedule", "short") != "short" and step < cap:
+            if (model.prepost or settings.get("sparsity_schedule", "short") != "short") and step < cap:
                 finished, reason = False, "paused"
             history[-1]["stopping_reason"]=reason
             save_torch(path,dict(identity=identity,current=cpu_state(model),best=best,best_index=best_index,

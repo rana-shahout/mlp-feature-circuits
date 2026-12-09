@@ -9,10 +9,22 @@ from torch.nn import functional as F
 from .gates import Encoder, topk
 
 
+PREPOST = "prepost_crosscoder_relu_l1norm"
+
+
 class Dictionary(nn.Module):
     def __init__(self, x, y, settings):
         super().__init__()
         self.settings = settings
+        self.prepost = settings.get("objective_variant") == PREPOST
+        if self.prepost and (
+            (settings["family"], settings["gate"], settings["k"], settings["normalization"],
+             settings["alpha"], settings["beta"]) != ("joint", "relu", None, "none", 1., 1.)
+            or any(settings.get(key) for key in (
+                "legacy", "aux", "recycle_every", "adaptive", "alternate_every", "learned_center",
+                "batchtopk_warm_start", "fixed_deployment_tuning", "preactivation_weight"))
+        ):
+            raise ValueError("Invalid pre/post crosscoder settings")
         vx, vy = x.var(0, unbiased=False).mean(), y.var(0, unbiased=False).mean()
         if not all(math.isfinite(float(v)) and v > 1e-12 for v in (vx, vy)):
             raise ValueError("Invalid FIT target variance")
@@ -47,7 +59,10 @@ class Dictionary(nn.Module):
             if head is not None:
                 head.bias.copy_(center)
                 head.weight.normal_()
-                if self.settings.get("scaled_unconstrained_init"):
+                if self.prepost:
+                    index = 0 if head is self.input_head else 1
+                    head.weight.mul_((self.variance[index] / head.in_features).sqrt())
+                elif self.settings.get("scaled_unconstrained_init"):
                     head.weight.mul_((self.variance[0 if head is self.input_head else 1] * head.out_features).sqrt()
                                      / head.weight.norm(dim=0).clamp_min(1e-8))
         self.normalize()
@@ -130,6 +145,10 @@ class Dictionary(nn.Module):
         return {"main": main, "lx": lx, "ly": ly, "oa": oa}, reconstruction, prediction
 
     def penalty(self, scores, z):
+        if self.prepost:
+            norms = sum(torch.linalg.vector_norm(head.weight / scale, dim=0)
+                        for head, scale in self.heads())
+            return (z * norms).sum(1).mean()
         gate = self.encoder.mechanism
         if gate == "jump":
             mode = self.settings.get("jump_penalty", "l0")
