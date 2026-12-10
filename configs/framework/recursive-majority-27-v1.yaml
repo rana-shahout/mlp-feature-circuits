@@ -1,0 +1,35 @@
+dataset_id: recursive_majority_27_v1
+version: 1
+data_seed: 27031
+splits: {teacher_train: 500000, teacher_val: 25000, fit: 100000, select: 20000, tree_val: 20000, test: 50000}
+architectures:
+  2: [27, 256, 2]
+  4: [27, 256, 256, 256, 2]
+site_sets:
+  2: [[x], [h1], [x, h1]]
+  4: [[x], [h1], [x, h1], [h2], [x, h1, h2], [h3], [x, h1, h2, h3]]
+width: 512
+sensitivity: {depth: 4, sites: [x, h1, h2], width: 245}
+dev_teacher: 27041
+teachers: [27043, 27047, 27059, 27061, 27067]
+dev_dictionary: 24103
+dictionaries: [24107, 24109, 24113, 24121, 24133]
+dev_cart: 4041
+carts: [4043, 4049, 4051, 4057, 4073]
+lambdas: [0., 0.00001, 0.0001, 0.001, 0.003, 0.01, 0.03, 0.1]
+batch: 512
+lr: 0.003
+epochs: 40
+steps: 12000
+lr_warmup: 200
+sparsity_warmup: 1000
+evaluate: 1000
+teacher_quality: 0.98
+nmse_quality: 0.02
+gap_quality: 0.02
+probe_depths: [2, 4, 8, 12]
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 20, 24, 32, null]
+leaf_budgets: [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048, null]
+agreement_targets: [0.95, 0.99]
+nmse_targets: [0.10, 0.05]
+shuffle_seed: 27103
