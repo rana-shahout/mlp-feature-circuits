@@ -9,7 +9,7 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 raw="$1"
 stage="$2"
 shift 2
-cd "$raw/code"
+cd "${RM27_CODE:-$raw/code}"
 export PYTHONPATH="$PWD"
 export MPLCONFIGDIR="$raw/matplotlib"
 if [[ "$stage" == "launch" ]]; then

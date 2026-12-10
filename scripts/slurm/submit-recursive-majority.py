@@ -57,14 +57,15 @@ def schedule(raw, phase):
     bundle = Path(manifest["bundle"])
     metadata = bundle/"metadata.json"
     meta = read_json(metadata)
+    code = Path(os.environ.get("RM27_CODE",str(raw/"code")))
 
     def submit(name,stage,depth=4,*,deps=(),resources=(),array=None,afterany=False):
         existing = next((j["id"] for j in meta["jobs"] if j["name"]==name),None)
         if existing:
             return existing
         cmd = ["sbatch",f"--chdir={os.environ['MLP_REPO_ROOT']}",f"--job-name=rm27-{name}",
-               f"--output={bundle}/logs/%x-%A_%a.log",*resources]
-        args = [str(raw/"code/scripts/slurm/recursive-majority.sbatch"),str(raw),stage,str(depth)]
+               f"--output={bundle}/logs/%x-%A_%a.log",f"--export=ALL,RM27_CODE={code}",*resources]
+        args = [str(code/"scripts/slurm/recursive-majority.sbatch"),str(raw),stage,str(depth)]
         subprocess.run([*cmd,"--test-only",*args],check=True)
         if deps:
             cmd += ["--dependency="+("afterany" if afterany else "afterok")+":"+":".join(map(str,deps)),
@@ -105,12 +106,12 @@ def schedule(raw, phase):
         tag = f"t{depth}"
         train = next(j["id"] for j in meta["jobs"] if j["name"]==f"{tag}-teachers")
         dev_count = len(entries(plan,depth,"development"))
-        dev = submit(f"{tag}-development","development",depth,deps=[f"{train}_0"],resources=gpu+("--time=00:15:00",),
-                     array=(dev_count,2))
+        dev = submit(f"{tag}-development","development-group",depth,deps=[f"{train}_0"],resources=gpu+("--time=00:45:00",),
+                     array=(dev_count//len(plan["lambdas"]),2))
         probe = submit(f"{tag}-probes","probes",depth,deps=[dev],resources=cpu+("--time=00:20:00",),array=(dev_count,16))
         recipe = submit(f"{tag}-recipes","recipes",depth,deps=[probe],resources=cpu+("--time=00:05:00",))
-        confirm = submit(f"{tag}-confirmation","confirmation",depth,deps=[train,recipe],
-                         resources=gpu+("--time=00:15:00",),array=(len(entries(plan,depth,"confirmation")),2))
+        confirm = submit(f"{tag}-confirmation","confirmation-group",depth,deps=[train,recipe],
+                         resources=gpu+("--time=00:45:00",),array=(len(plan["teachers"]),2))
         count = len(entries(plan,depth,"cart"))
         cart = submit(f"{tag}-validation","cart",depth,deps=[confirm],resources=cpu+(f"--time={tree_minutes}",),
                       array=(count,24))

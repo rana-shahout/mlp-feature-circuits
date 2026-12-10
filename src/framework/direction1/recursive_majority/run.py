@@ -125,9 +125,19 @@ def main():
         pilot(raw,plan,cuda() if stage=="gpu-pilot" else torch.device("cpu"))
     elif stage=="teacher":
         train_teacher(raw,depth,entries(plan,depth,stage)[index],plan,manifest,cuda())
-    elif stage in ("development","confirmation"):
-        mode,coefficient,replica = entries(plan,depth,stage)[index]
-        train_dictionary(raw,plan,manifest,depth,mode,replica,coefficient,cuda())
+    elif stage in ("development","confirmation","development-group","confirmation-group"):
+        phase = stage.split("-")[0]
+        trials = entries(plan,depth,phase)
+        if stage=="development-group":
+            n = len(plan["lambdas"])
+            work = trials[index*n:(index+1)*n]
+        elif stage=="confirmation-group":
+            work = [item for item in trials if item[2]==index]
+        else:
+            work = [trials[index]]
+        device = cuda()
+        for mode,coefficient,replica in work:
+            train_dictionary(raw,plan,manifest,depth,mode,replica,coefficient,device)
     elif stage=="probes":
         mode,coefficient,_ = entries(plan,depth,"development")[index]
         evaluation.probes(raw,plan,depth,mode,coefficient)
