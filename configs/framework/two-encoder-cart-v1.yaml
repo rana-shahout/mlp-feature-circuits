@@ -1,0 +1,141 @@
+sources:
+  dnf: direction1/20261203T174023Z-47e1bae2-6dec-4a8c-a5bf-314e5ba28c5f
+  mnist: direction1/dictionary-repair-v4/20261206t211737z-89840d50-1c9d-466b-b2ad-f9735f1b0ae8
+prior_classification: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+sites:
+- input
+- hidden_post_relu
+- output
+development_seed: 24103
+confirmation_seeds:
+- 24107
+- 24109
+- 24113
+- 24121
+- 24133
+pilot_steps: 192
+initial_steps: 6000
+max_steps: 12000
+evaluate_every: 1000
+sparsity_warmup: 1000
+batch: 512
+lr: 0.003
+recipe: two_encoder_output_crosscoder_relu_v1
+encoder_sites:
+- input
+- hidden_post_relu
+decoder_targets:
+- output
+widths:
+  dnf: 512
+  mnist: 1024
+lambdas:
+- 0.0
+- 1.0e-05
+- 0.0001
+- 0.001
+- 0.003
+- 0.01
+- 0.03
+- 0.1
+probe_seed: 4041
+probe_depths:
+- 2
+- 4
+- 8
+- 12
+expected_rows:
+  dnf:
+  - 100000
+  - 20000
+  mnist:
+  - 50000
+  - 5000
+cart_source:
+  dnf: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+  mnist: direction1/batchtopk-quality/20261207t171035z-41ae3563-7fa8-4f47-94cd-0c3d298063c5
+test_exposure:
+  dnf: Established TEST evaluated by earlier Direction 1 studies.
+  mnist: Official t10k used by the prior corrected BatchTopK CART evaluation.
+cart_seeds:
+- 4043
+- 4049
+- 4051
+- 4057
+- 4073
+depth_budgets:
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+- 20
+- 24
+- 28
+- 32
+- 40
+- 48
+- 64
+- null
+leaf_budgets:
+- 2
+- 3
+- 4
+- 5
+- 6
+- 8
+- 10
+- 12
+- 16
+- 20
+- 24
+- 32
+- 40
+- 48
+- 64
+- 80
+- 96
+- 128
+- 160
+- 192
+- 256
+- 320
+- 384
+- 512
+- 640
+- 768
+- 1024
+- 1280
+- 1536
+- 2048
+- 3072
+- 4096
+- 6144
+- 8192
+- 12288
+- 16384
+- null
+agreement_targets:
+- 0.9
+- 0.95
+- 0.98
+- 0.99
+nmse_targets:
+- 0.1
+- 0.05
+- 0.02
+- 0.01
