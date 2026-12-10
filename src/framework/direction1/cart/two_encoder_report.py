@@ -84,6 +84,10 @@ def charts(bundle, rows, dictionaries, plan):
                                  label=mode,color=colors[mode])
                     axes[1].scatter(np.mean([r["nmse"] for r in rs]),np.mean([r["eager_macs"] for r in rs]),
                                     label=mode,color=colors[mode])
+            native = [next((r["teacher_us"][str(n)] for r in timing if "teacher_us" in r),np.nan)
+                      for n in (1,32,256)]
+            axes[0].plot([1,32,256],native,"k.--",label="Frozen teacher")
+            axes[1].scatter(0,timing[0]["teacher_macs"],color="black",marker="x",label="Frozen teacher")
             axes[0].set(xscale="log",yscale="log",xlabel="Batch size",ylabel="Eager latency (µs per batch)")
             axes[1].set(xlabel="Locked TEST logit NMSE",ylabel="Affine MACs per example")
             axes[1].set_yscale("symlog",linthresh=1)
@@ -98,7 +102,7 @@ def publish(raw):
     meta = read_json(bundle/"metadata.json")
     if meta["status"]=="completed":
         return
-    all_rows, dictionaries, timing, checkpoints = [], [], [], []
+    all_rows, dictionaries, timing, checkpoints, ablations, probes = [], [], [], [], [], []
     for dataset in plan["sources"]:
         for path in (raw/dataset).glob("*/*/metrics.json"):
             record = read_json(path)
@@ -109,7 +113,15 @@ def publish(raw):
             values = record["select"]
             dictionaries.append(row|dict(nmse=values["nmse"]["output"],l0=values["l0"],agreement=values["agreement"],
                                          fidelity=record["fidelity"],stable=not record["stability_reasons"]))
-            checkpoints.append(row|{k:record[k] for k in ("step","checkpoint","sha256","export","export_sha256")})
+            checkpoints.append(row|{k:record[k] for k in ("step","checkpoint","sha256","export","export_sha256")}
+                               | {"metrics":str(path),"contract":record["contract"]})
+            for omitted, scores in record.get("ablation",{}).items():
+                ablations.append(row|dict(omitted=omitted,nmse=scores["nmse"]["output"],agreement=scores["agreement"],
+                                          code_mse=scores["code_mse"],gate_changes=scores["gate_changes_per_example"]))
+        for path in sorted((raw/dataset/"probes").glob("*.json")):
+            r = read_json(path)
+            for probe in r.get("probes",[]):
+                probes.append({k:r[k] for k in ("dataset","mode","coefficient","seed","width")} | probe)
     for d,mode,i in entries(plan):
         folder = folder_for(raw,d,mode,i)
         for name,_,_,_ in points(plan):
@@ -125,6 +137,7 @@ def publish(raw):
                         row[key] = rec[key]
                 if "timing" in rec:
                     row["median_us"] = {str(t["batch"]):t["median_us"] for t in rec["timing"] if t["path"]=="eager"}
+                    row["teacher_us"] = {str(t["batch"]):t["median_us"] for t in rec["timing"] if t["path"]=="teacher"}
                     timing.extend({**{k:row[k] for k in ("dataset","mode","replica","point")},**t}
                                   for t in rec["timing"])
                 all_rows.append(row)
@@ -134,12 +147,26 @@ def publish(raw):
         write_csv(bundle/"timings.csv",timing)
     if dictionaries:
         write_csv(bundle/"dictionaries.csv",dictionaries)
+    if probes:
+        write_csv(bundle/"development-probes.csv",probes)
+    if ablations:
+        write_csv(bundle/"branch-ablation.csv",ablations)
     save_json(bundle/"checkpoints.json",checkpoints)
     lock_path = raw/"selection-lock.json"
     selected = []
     groups = defaultdict(list)
     for row in all_rows:
         groups[row["dataset"],row["mode"],row["split"],row["point"]].append(row)
+    if groups:
+        aggregates = []
+        for (dataset,mode,split,point), observations in groups.items():
+            table_row = dict(dataset=dataset,mode=mode,split=split,point=point,seeds=len(observations))
+            for metric in ("accuracy","agreement","nmse","depth","nodes","eager_macs","indexed_macs"):
+                values = [r[metric] for r in observations if metric in r]
+                if values:
+                    table_row[metric], table_row[metric+"_sd"] = moments(values)
+            aggregates.append(table_row)
+        write_csv(bundle/"curves.csv",aggregates)
     if lock_path.exists():
         locked = checked_lock(raw,plan)
         (bundle/"selection-lock.json").write_bytes(lock_path.read_bytes())
@@ -168,6 +195,12 @@ def publish(raw):
         lines += ["","[Per-replica CART metrics and tree artifacts](metrics.csv)"]
     if timing:
         lines += ["","[CPU timings by batch and path](timings.csv)"]
+    if groups:
+        lines += ["","[Requested-point means, sample SDs and coverage](curves.csv)"]
+    if probes:
+        lines += ["","[All development probe scores](development-probes.csv)"]
+    if ablations:
+        lines += ["","[Fixed mixed-encoder branch omission diagnostics](branch-ablation.csv)"]
     if dictionaries:
         lines += ["","[Dictionary quality](dictionaries.csv)"]
     if selected:
@@ -182,6 +215,19 @@ def publish(raw):
                 continue
             values = [f"{r[k]:.4g}" for k in ("depth","agreement","nmse","eager_macs")] if r["seeds"] else ["—"]*4
             lines.append("| "+" | ".join([r["mode"],*values])+" |")
+        choices_path = raw/d/"dictionary-lock.json"
+        if choices_path.exists():
+            choices = read_json(choices_path)
+            lines += ["","Locked coefficients " + ", ".join(f"{mode} {value:g}" for mode,value in choices.items()) + "."]
+        if any(groups[d,mode,"test","depth-None"] for mode in ALL_MODES):
+            lines += ["","### Unrestricted endpoints","",
+                      "| Representation | Seed count | Mean depth | Mean nodes | Mean TEST NMSE |",
+                      "|---|---:|---:|---:|---:|"]
+            for mode in ALL_MODES:
+                endpoint = groups[d,mode,"test","depth-None"]
+                if endpoint:
+                    means = [np.mean([r[k] for r in endpoint]) for k in ("depth","nodes","nmse")]
+                    lines.append(f"| {mode} | {len(endpoint)} | {means[0]:.3g} | {means[1]:.4g} | {means[2]:.4g} |")
         for name in names[d]:
             lines += ["",f"![{name}](figures/{name}.png)",f"[PDF](figures/{name}.pdf)"]
     summary = "\n".join(lines)+"\n"
