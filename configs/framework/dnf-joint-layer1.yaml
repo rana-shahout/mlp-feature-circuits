@@ -1,0 +1,35 @@
+source_run: direction1/20261203T174023Z-47e1bae2-6dec-4a8c-a5bf-314e5ba28c5f
+manifest_sha256: 9bba0183b0b74227f5419c85e686d6ab4f83fb995904bf4657eac0036acb3ec2
+teacher_sha256: bae4cc42969496ae1bd7e9fb8c53f05b7cec6d54891a76251986ff1b9e2b8483
+seeds: [3043, 3044, 3045, 3046, 3047]
+percentages: [0, 5, 10, 15, 20, 23]
+warm_steps: 8000
+refit_steps: 2000
+lr: 0.003
+lr_warmup: 200
+lr_floor: 0.1
+batch: 256
+clip: 5
+checkpoint_every: 500
+calibration_rows: 4096
+calibration_seed: 7143
+pair_seed: 8143
+pair_limit: 4096
+rank_rtol: 1.e-10
+min_atom_norm: 1.e-8
+cert_atol: 2.e-6
+cert_rtol: 2.e-6
+dictionary:
+  width: 512
+  k: 64
+  gate: batchtopk
+  initialization: random
+  score_scale: 0.1
+  learned_center: false
+  bandwidth: 1
+  normalization: unit
+  alpha: 1
+  beta: 1
+  aux: 0.03125
+  aux_k: 32
+  dead_after: 8192
