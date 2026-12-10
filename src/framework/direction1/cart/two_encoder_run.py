@@ -126,7 +126,7 @@ def train(raw,dataset,plan,manifest,stage):
     save_json(raw / dataset / f"{stage}-done.json", rows)
 
 
-def probes(raw,dataset,plan):
+def probes(raw,dataset,plan,index=None):
     from .two_encoder_tree import features
 
     path = raw / dataset
@@ -136,6 +136,8 @@ def probes(raw,dataset,plan):
     sx, sy, targets = datasets["validation"]
     variance = positive_variance(fy)
     rows = read_json(path / "development-done.json")
+    if index is not None:
+        rows = [rows[index]]
     result = {}
     for row in rows:
         record = path / "probes" / f"{row['mode']}-{row['coefficient']:g}.json"
@@ -161,6 +163,8 @@ def probes(raw,dataset,plan):
             prior = result.get(item["mode"])
             if prior is None or rank < prior:
                 result[item["mode"]] = rank
+    if index is not None:
+        return
     if set(result) != set(MODES):
         raise ValueError("No finite development probes for an encoder mode")
     selected = {mode:rank[-1] for mode,rank in result.items()}
@@ -175,13 +179,14 @@ def main():
     parser.add_argument("raw",type=Path)
     parser.add_argument("dataset")
     parser.add_argument("stage",choices=["audit","pilot","development","probes","confirmation"])
+    parser.add_argument("probe_index", type=int, nargs="?")
     args = parser.parse_args()
     plan, manifest = plan_for(args.raw)
     (args.raw / args.dataset).mkdir(exist_ok=True)
     if args.stage == "audit":
         audit(args.raw,args.dataset,plan)
     elif args.stage == "probes":
-        probes(args.raw,args.dataset,plan)
+        probes(args.raw,args.dataset,plan,args.probe_index)
     else:
         train(args.raw,args.dataset,plan,manifest,args.stage)
 
