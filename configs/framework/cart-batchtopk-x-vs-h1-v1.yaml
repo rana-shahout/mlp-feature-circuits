@@ -1,0 +1,25 @@
+protocol: cart-batchtopk-x-vs-h1-v1
+datasets: [dnf, mnist]
+sites: [x, h1]
+activation: ReLU(W1(x))
+archive: direction1/cart-batchtopk/20261207t192846z-29f1c632-3844-4c5e-b2ac-3787bef82415
+archive_sha256: 7460bba175f79aa307087fd269261ef229cb0a7f6ee3817b90dad8285c852c46
+archive_lock_sha256: 5d976d8caa781053581f0d56aad54fa8fd4d8d952c84c0ae57f7c06746c5f61c
+source_sha256: 73b8216317288b2a743e5538764c9ef93884ed1b9ffbf65869e616e7a92d85b9
+quality_sha256: bbd5a916af041fbe18c33fa116048b4eae9fb063e8713c8dbd7e6c0633bbbe74
+quality_manifest_sha256: 513ea09e13d18adc19140005c32c19ead1de6f84d9f52dccfd38605a596725bc
+dictionary_seeds: [7143, 7144, 7145, 7146, 7147]
+cart_seeds: [4043, 4049, 4051, 4057, 4073]
+families: [sae, tc, oa, joint]
+pilot_steps: 64
+test_exposure: Both TEST splits previously assessed. Exploratory paired comparison only.
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 28, 32, 40, 48, 64, null]
+leaf_budgets: [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1280, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, null]
+secondary_budgets: [16, 64, 256, 1024]
+secondary_depth_budgets: [4, 8, 12, 16]
+secondary: [{min_samples_leaf: 1}, {min_samples_leaf: 4}, {min_samples_leaf: 16}]
+refinement_cap: 6
+refinement_ratio: 1.45
+agreement_targets: [0.90, 0.95, 0.98, 0.99]
+nmse_targets: [0.10, 0.05, 0.02, 0.01]
+per_array_concurrency: 32

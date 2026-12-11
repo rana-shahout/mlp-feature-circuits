@@ -25,9 +25,9 @@ METRICS = ("mse", "nmse", "accuracy", "balanced_accuracy", "agreement", "functio
 GROUP_KEYS = ("dataset", "cohort", "objective", "study", "budget", "min_samples_leaf")
 
 
-def read_rows(raw, *, include_test=True):
+def read_rows(raw, *, include_test=True, datasets=DATASETS):
     measurements = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         directory = dataset_dir(raw, dataset)
         if not (directory / "source.json").exists():
             continue
@@ -74,10 +74,10 @@ def aggregate(rows):
     return result
 
 
-def validation_choices(raw, config):
-    rows = aggregate([r for r in read_rows(raw, include_test=False) if r["split"] == "validation"])
+def validation_choices(raw, config, *, datasets=DATASETS):
+    rows = aggregate([r for r in read_rows(raw, include_test=False, datasets=datasets) if r["split"] == "validation"])
     selections = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         for family in NAMES:
             eligible = [r for r in rows if r["dataset"] == dataset and r["objective"] == family
                         and r["cohort"] == "main" and r["seed_status"] == "complete"]

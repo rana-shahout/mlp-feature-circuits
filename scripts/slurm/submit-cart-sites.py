@@ -1,0 +1,204 @@
+"""Register, submit and reconcile the x versus h1 experiment."""
+
+import argparse
+import os
+import shlex
+import subprocess
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+from src.framework.direction1.artifacts import digest, read_json, save_json
+from src.framework.direction1.cart.report import write_csv
+from src.framework.direction1.cart.site_study import trials
+from src.framework.direction1.dictionary.repair_report import index
+
+NAME = "cart-batchtopk-x-vs-h1-v1"
+HEADING = "## Direction 1 — BatchTopK CART at x and h1"
+CONFIG = Path(f"configs/framework/{NAME}.yaml")
+
+
+def register():
+    commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    frozen = subprocess.check_output(["git", "show", f"{commit}:{CONFIG}"])
+    if CONFIG.read_bytes() != frozen:
+        raise ValueError("Uncommitted plan")
+    plan = yaml.safe_load(frozen)
+    rid = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + str(uuid.uuid4())
+    relative = Path("direction1") / NAME / rid
+    raw = Path(os.environ["MLP_RUNS"]) / relative
+    bundle = Path(os.environ["MLP_POOL_ROOT"]) / "results" / relative
+    for path in (raw, bundle):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.mkdir()
+        (path / "config.yaml").write_bytes(frozen)
+    (bundle / "logs").mkdir()
+    (raw / "matplotlib").mkdir()
+    code = raw / "code"
+    code.mkdir()
+    with subprocess.Popen(["git", "archive", commit], stdout=subprocess.PIPE) as git:
+        subprocess.run(["tar", "xf", "-", "-C", str(code)], stdin=git.stdout, check=True)
+        if git.wait():
+            raise RuntimeError("Snapshot failed")
+    (code / ".venv").symlink_to(Path(os.environ["VIRTUAL_ENV"]))
+    meta = {
+        "raw": str(raw),
+        "bundle": str(bundle),
+        "git_commit": commit,
+        "config_sha256": digest(CONFIG),
+        "run_id": rid,
+    }
+    save_json(raw / "manifest.json", meta)
+    save_json(
+        bundle / "metadata.json",
+        meta
+        | {
+            "status": "planned",
+            "checkpoint_paths": [],
+            "gpu_type": None,
+            "seeds": {"cart": plan["cart_seeds"], "dictionary": plan["dictionary_seeds"]},
+            "slurm_job_ids": [],
+            "jobs": [],
+        },
+    )
+    index(bundle, "planned", HEADING)
+    print(raw, flush=True)
+    return raw
+
+
+def stages(plan):
+    n = len(plan["datasets"])
+    count = len(trials(plan))
+    sweeps = count + n * len(plan["cart_seeds"])
+    return {
+        "audit": (n, 40),
+        "pilot": (n, 10),
+        "profile": (n, 30),
+        "train": (count, 30),
+        "inventory": (n, 30),
+        "fit": (sweeps, 360),
+        "seal": (1, 60),
+        "prepare": (n, 20),
+        "test": (sweeps, 45),
+        "report": (1, 100),
+        "collect": (1, 10),
+    }
+
+
+def launch(raw, start):
+    info = read_json(raw / "manifest.json")
+    bundle = Path(info["bundle"])
+    meta = read_json(bundle / "metadata.json")
+    plan = yaml.safe_load((raw / "config.yaml").read_text())
+    if any(
+        digest(p) != info["config_sha256"]
+        for p in (raw / "config.yaml", bundle / "config.yaml", raw / "code" / CONFIG)
+    ):
+        raise ValueError("Configuration changed")
+    if meta["jobs"]:
+        ids = ",".join(map(str, meta["slurm_job_ids"]))
+        if (
+            set(ids.split(","))
+            & set(subprocess.check_output(["squeue", "-h", "--me", "-o", "%A"], text=True).split())
+            or meta["status"] == "completed"
+        ):
+            raise ValueError("Active or completed campaign")
+    dependency = None
+    schedule = stages(plan)
+    for stage in list(schedule)[list(schedule).index(start) :]:
+        count, minutes = schedule[stage]
+        gpu = stage in ("pilot", "train")
+        partition = "mit_normal_gpu" if gpu else "mit_normal"
+        args = [
+            "--parsable",
+            f"--chdir={raw / 'code'}",
+            f"--job-name=sites-{stage}",
+            f"--partition={partition}",
+            f"--time={minutes}",
+            f"--output={bundle}/logs/%x-%A_%a.log",
+        ]
+        if gpu:
+            args.append("--gpus=l40s:1")
+        if count > 1:
+            cap = min(count, 2 if gpu else plan["per_array_concurrency"])
+            args.append(f"--array=0-{count - 1}%{cap}")
+        if dependency:
+            mode = "afterany" if stage == "collect" else "afterok"
+            args.extend([f"--dependency={mode}:{dependency}", "--kill-on-invalid-dep=yes"])
+        args.extend([str(raw / "code/scripts/slurm/cart-sites.sbatch"), stage, str(raw)])
+        subprocess.run(["sbatch", "--test-only", *args], check=True)
+        cmd = ["sbatch", *args]
+        dependency = subprocess.check_output(cmd, text=True).strip().split(";")[0]
+        job = {
+            "stage": stage,
+            "id": int(dependency),
+            "partition": partition,
+            "command": shlex.join(cmd),
+            "count": count,
+        }
+        meta["jobs"].append(job)
+        meta["slurm_job_ids"].append(job["id"])
+        meta["status"] = "running"
+        save_json(bundle / "metadata.json", meta)
+        index(bundle, "running", HEADING)
+        print(stage, dependency, flush=True)
+
+
+def status(raw):
+    bundle = Path(read_json(raw / "manifest.json")["bundle"])
+    meta = read_json(bundle / "metadata.json")
+    ids = ",".join(map(str, meta["slurm_job_ids"]))
+    states = subprocess.check_output(
+        ["sacct", "-X", "-nP", "-j", ids, "-o", "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES"],
+        text=True,
+    )
+    (bundle / "slurm.txt").write_text(states)
+    meta["slurm_records"] = states.splitlines()
+    records = [read_json(p) for p in sorted(raw.glob("fits/*/evaluation*/**/metrics.json"))]
+    meta["checkpoint_paths"] = [r["checkpoint"] for r in records]
+    meta["gpu_type"] = sorted({r["gpu"] for r in records})
+    meta["trials"] = [
+        {k: r[k] for k in ("dataset", "settings", "job", "gpu", "checkpoint", "encoder")} for r in records
+    ]
+    failures = [read_json(p) for p in raw.glob("fits/**/failure.json")]
+    save_json(bundle / "failures.json", failures)
+    pilots = [row for p in raw.glob("banks/*/pilot.json") for row in read_json(p)]
+    if pilots:
+        write_csv(bundle / "pilot.csv", pilots)
+    if meta["status"] != "completed":
+        complete = (bundle / "SUMMARY.md").exists()
+        failed = any(s in states for s in ("FAILED", "CANCELLED", "TIMEOUT", "OUT_OF_MEMORY", "PREEMPTED"))
+        if complete or failed:
+            meta["status"] = "incomplete"
+            meta["review"] = "Pending manual publication review" if complete else "Check Slurm failures"
+        if not complete:
+            coverage = []
+            for src in raw.glob("banks/*/source.json"):
+                for entry in read_json(src)["entries"]:
+                    folder = raw / "trees" / entry["id"]
+                    coverage.append(
+                        {
+                            "entry": entry["id"],
+                            "site": "h1",
+                            "validation": len(list(folder.glob("*.fit.json"))),
+                            "test": len(list(folder.glob("*.test.json"))),
+                        }
+                    )
+            write_csv(bundle / "partial-coverage.csv", coverage)
+        save_json(bundle / "metadata.json", meta)
+        index(bundle, meta["status"], HEADING)
+    print(meta["status"], len(records), "dictionary stages", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("action", choices=["submit", "resume", "status"])
+    parser.add_argument("raw", nargs="?", type=Path)
+    parser.add_argument("--start", default="audit")
+    args = parser.parse_args()
+    if args.action == "status":
+        status(args.raw)
+    else:
+        launch(register() if args.action == "submit" else args.raw, args.start)

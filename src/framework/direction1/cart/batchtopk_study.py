@@ -156,6 +156,7 @@ def feature_bank(raw, source, entry, role):
             codes = cached_features(folder / f"{role}.npy", encoder, x, dict(
                 encoder_sha256=entry["encoder_sha256"], checkpoint_sha256=entry["checkpoint_sha256"],
                 split=role, split_sha256=records["x"]["sha256"], preprocessing=source["teacher"]["preprocessing"],
+                **({"site": entry["site"], "entry_sha256": identity(entry)} if "site" in entry else {}),
             ))
     return codes, y, target
 
@@ -222,8 +223,8 @@ def entry_rows(raw, entry):
     return [read_json(p) for p in sorted(folder.glob("*.fit.json"))]
 
 
-def fit_stage(raw, config, index, stage, *, require_finite=False):
-    entry = entries_for(raw)[index]
+def fit_stage(raw, config, index, stage, *, require_finite=False, entry=None):
+    entry = entry or entries_for(raw)[index]
     source = source_for(raw, entry["dataset"])
     folder = model_location(raw, entry)
     folder.mkdir(parents=True, exist_ok=True)
@@ -251,6 +252,8 @@ def fit_stage(raw, config, index, stage, *, require_finite=False):
                           fit_seconds=seconds, fit_job=os.environ.get("SLURM_JOB_ID"))
             for split_name, bank in (("fit", fit), ("validation", val)):
                 fields[split_name] = measurements(tree, *bank, source["scaler"], source["fit_mean"])
+            if "site" in entry:
+                fields["site"] = entry["site"]
             save_json(record, fields)
 
 
@@ -312,8 +315,8 @@ def prepare_test(raw, dataset):
         save_json(directory / "test.json", write_bank(directory, role, x, y, labels))
 
 
-def test_stage(raw, index):
-    entry = entries_for(raw)[index]
+def test_stage(raw, index, *, entry=None):
+    entry = entry or entries_for(raw)[index]
     dataset = entry["dataset"]
     sealed = check_lock(raw, dataset)
     source = source_for(raw, dataset)
