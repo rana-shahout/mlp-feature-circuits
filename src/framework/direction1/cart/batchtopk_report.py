@@ -74,11 +74,11 @@ def aggregate(rows):
     return result
 
 
-def validation_choices(raw, config, *, datasets=DATASETS):
+def validation_choices(raw, config, *, datasets=DATASETS, families=NAMES):
     rows = aggregate([r for r in read_rows(raw, include_test=False, datasets=datasets) if r["split"] == "validation"])
     selections = []
     for dataset in datasets:
-        for family in NAMES:
+        for family in families:
             eligible = [r for r in rows if r["dataset"] == dataset and r["objective"] == family
                         and r["cohort"] == "main" and r["seed_status"] == "complete"]
             for study, complexity in (("depth", "depth"), ("leaf", "nodes")):

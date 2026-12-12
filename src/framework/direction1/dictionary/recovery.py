@@ -54,13 +54,17 @@ def recover_starved(model, optimizer, teacher, x, y, limit, *, decoder_update=No
     scores = model.encoder.scores(x)
     code = model.encoder.activate(scores, train_gate=True)
     family = model.settings["family"]
-    residuals = []
-    for head, target, variance, weight in (
-        (model.input_head, x, model.variance[0], model.settings["alpha"] if family != "sae" else 1.),
-        (model.output_head, y, model.variance[1], model.settings["beta"] if family == "joint" else 1.),
-    ):
-        if head is not None and weight:
-            residuals.append((head, target - head(code), variance, weight))
+    if model.settings.get("named_joint"):
+        predictions = {k: head(code) for k, head in model.decoders.items()}
+        residuals = model.residuals(y, predictions)
+    else:
+        residuals = []
+        for head, target, variance, weight in (
+            (model.input_head, x, model.variance[0], model.settings["alpha"] if family != "sae" else 1.),
+            (model.output_head, y, model.variance[1], model.settings["beta"] if family == "joint" else 1.),
+        ):
+            if head is not None and weight:
+                residuals.append((head, target - head(code), variance, weight))
     energy = sum(weight * residual.square().mean(1) / variance
                  for _, residual, variance, weight in residuals)
     if family == "oa":

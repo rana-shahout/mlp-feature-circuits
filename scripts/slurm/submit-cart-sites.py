@@ -20,20 +20,29 @@ HEADING = "## Direction 1 — BatchTopK CART at x and h1"
 CONFIG = Path(f"configs/framework/{NAME}.yaml")
 
 
-def register():
+JOINT = "cart-joint-pre-vs-three"
+JOINT_HEADING = "## Direction 1 — JOINT_pre versus JOINT_three CART"
+
+
+def register(name=NAME):
+    config = Path(f"configs/framework/{name}.yaml")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    frozen = subprocess.check_output(["git", "show", f"{commit}:{CONFIG}"])
-    if CONFIG.read_bytes() != frozen:
+    frozen = subprocess.check_output(["git", "show", f"{commit}:{config}"])
+    if config.read_bytes() != frozen:
         raise ValueError("Uncommitted plan")
     plan = yaml.safe_load(frozen)
     rid = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz") + "-" + str(uuid.uuid4())
-    relative = Path("direction1") / NAME / rid
+    relative = Path("direction1") / name / rid
     raw = Path(os.environ["MLP_RUNS"]) / relative
     bundle = Path(os.environ["MLP_POOL_ROOT"]) / "results" / relative
     for path in (raw, bundle):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.mkdir()
         (path / "config.yaml").write_bytes(frozen)
+    if name == JOINT:
+        for site in plan["inventory"]:
+            (raw / site).mkdir()
+            (raw / site / "config.yaml").write_bytes(frozen)
     (bundle / "logs").mkdir()
     (raw / "matplotlib").mkdir()
     code = raw / "code"
@@ -47,7 +56,7 @@ def register():
         "raw": str(raw),
         "bundle": str(bundle),
         "git_commit": commit,
-        "config_sha256": digest(CONFIG),
+        "config_sha256": digest(config),
         "run_id": rid,
     }
     save_json(raw / "manifest.json", meta)
@@ -63,12 +72,30 @@ def register():
             "jobs": [],
         },
     )
-    index(bundle, "planned", HEADING)
+    index(bundle, "planned", JOINT_HEADING if name == JOINT else HEADING)
     print(raw, flush=True)
     return raw
 
 
 def stages(plan):
+    if plan["protocol"] == JOINT + "-v1":
+        from math import ceil
+
+        from src.framework.direction1.cart.joint_sources import cells
+
+        groups = ceil(len(cells(plan)) / plan["cpu_workers"])
+        return {
+            "audit": (1, 25),
+            "pilot": (1, 15),
+            "train": (2, 60),
+            "inventory": (1, 25),
+            "fit": (groups, 150),
+            "seal": (1, 90),
+            "prepare": (1, 15),
+            "test": (groups, 30),
+            "report": (1, 90),
+            "collect": (1, 10),
+        }
     n = len(plan["datasets"])
     count = len(trials(plan))
     sweeps = count + n * len(plan["cart_seeds"])
@@ -92,16 +119,18 @@ def launch(raw, start):
     bundle = Path(info["bundle"])
     meta = read_json(bundle / "metadata.json")
     plan = yaml.safe_load((raw / "config.yaml").read_text())
+    joint = plan["protocol"] == JOINT + "-v1"
+    config = Path(f"configs/framework/{JOINT}.yaml") if joint else CONFIG
     if any(
         digest(p) != info["config_sha256"]
-        for p in (raw / "config.yaml", bundle / "config.yaml", raw / "code" / CONFIG)
+        for p in (raw / "config.yaml", bundle / "config.yaml", raw / "code" / config)
     ):
         raise ValueError("Configuration changed")
     if meta["jobs"]:
         ids = ",".join(map(str, meta["slurm_job_ids"]))
         if (
             set(ids.split(","))
-            & set(subprocess.check_output(["squeue", "-h", "--me", "-o", "%A"], text=True).split())
+            & set(subprocess.check_output(["squeue", "-h", "--me", "-o", "%F"], text=True).split())
             or meta["status"] == "completed"
         ):
             raise ValueError("Active or completed campaign")
@@ -114,11 +143,14 @@ def launch(raw, start):
         args = [
             "--parsable",
             f"--chdir={raw / 'code'}",
-            f"--job-name=sites-{stage}",
+            f"--job-name={'jcart' if joint else 'sites'}-{stage}",
             f"--partition={partition}",
             f"--time={minutes}",
             f"--output={bundle}/logs/%x-%A_%a.log",
         ]
+        if joint and stage in ("fit", "test"):
+            workers = plan["cpu_workers"]
+            args += [f"--cpus-per-task={workers}", f"--mem={4 * workers}G"]
         if gpu:
             args.append("--gpus=l40s:1")
         if count > 1:
@@ -128,6 +160,8 @@ def launch(raw, start):
             mode = "afterany" if stage == "collect" else "afterok"
             args.extend([f"--dependency={mode}:{dependency}", "--kill-on-invalid-dep=yes"])
         args.extend([str(raw / "code/scripts/slurm/cart-sites.sbatch"), stage, str(raw)])
+        if joint:
+            args.append("joint")
         subprocess.run(["sbatch", "--test-only", *args], check=True)
         cmd = ["sbatch", *args]
         dependency = subprocess.check_output(cmd, text=True).strip().split(";")[0]
@@ -142,13 +176,14 @@ def launch(raw, start):
         meta["slurm_job_ids"].append(job["id"])
         meta["status"] = "running"
         save_json(bundle / "metadata.json", meta)
-        index(bundle, "running", HEADING)
+        index(bundle, "running", JOINT_HEADING if joint else HEADING)
         print(stage, dependency, flush=True)
 
 
 def status(raw):
     bundle = Path(read_json(raw / "manifest.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
+    joint = raw.parent.name == JOINT
     ids = ",".join(map(str, meta["slurm_job_ids"]))
     states = subprocess.check_output(
         ["sacct", "-X", "-nP", "-j", ids, "-o", "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES"],
@@ -175,20 +210,20 @@ def status(raw):
             meta["review"] = "Pending manual publication review" if complete else "Check Slurm failures"
         if not complete:
             coverage = []
-            for src in raw.glob("banks/*/source.json"):
+            for src in raw.glob("*/banks/*/source.json" if joint else "banks/*/source.json"):
                 for entry in read_json(src)["entries"]:
-                    folder = raw / "trees" / entry["id"]
+                    folder = (raw / entry["site"] if joint else raw) / "trees" / entry["id"]
                     coverage.append(
                         {
                             "entry": entry["id"],
-                            "site": "h1",
+                            "site": entry.get("site", "h1"),
                             "validation": len(list(folder.glob("*.fit.json"))),
                             "test": len(list(folder.glob("*.test.json"))),
                         }
                     )
             write_csv(bundle / "partial-coverage.csv", coverage)
         save_json(bundle / "metadata.json", meta)
-        index(bundle, meta["status"], HEADING)
+        index(bundle, meta["status"], JOINT_HEADING if joint else HEADING)
     print(meta["status"], len(records), "dictionary stages", flush=True)
 
 
@@ -196,9 +231,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["submit", "resume", "status"])
     parser.add_argument("raw", nargs="?", type=Path)
+    parser.add_argument("--joint", action="store_true", help="Register the JOINT_pre versus JOINT_three study")
     parser.add_argument("--start", default="audit")
     args = parser.parse_args()
     if args.action == "status":
         status(args.raw)
     else:
-        launch(register() if args.action == "submit" else args.raw, args.start)
+        launch(register(JOINT if args.joint else NAME) if args.action == "submit" else args.raw, args.start)

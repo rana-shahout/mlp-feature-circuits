@@ -1,0 +1,33 @@
+protocol: cart-joint-pre-vs-three-v1
+datasets: [dnf, mnist]
+inventory:
+  x: [raw, sae, tc, oa, joint_pre, joint_three]
+  h1: [raw, sae, tc, oa, joint_pre]
+weights:
+  x:
+    joint_pre: {x: 1, pre: 1}
+    joint_three: {x: 1, pre: 0.5, post: 0.5}
+  h1:
+    joint_pre: {h1: 1, logits: 1}
+normalization: unit
+reference: direction1/cart-batchtopk-x-vs-h1-v1/20261211t213208z-9283021f-2814-41a7-b5da-79767a2a9899
+reference_config: 23818db2857e9b72a53c1f6ec8efcecb6f758abdc4efbc356ca0d45a2f6ff7b9
+reference_lock: 538a8a4f00eeb5d2796a032d27395d6f36e29d4ead1a249b79643658491c7ed9
+reference_code: c828fe9458dc2f5686293a32da35306c35cdd302
+definition_reference: 888fd9cc6b986656d41d8004a00eb2fe3e845daa
+refinements: locked-v1-validation
+dictionary_seeds: [7143, 7144, 7145, 7146, 7147]
+cart_seeds: [4043, 4049, 4051, 4057, 4073]
+pilot_steps: 64
+test_exposure: Both TEST splits previously assessed. Exploratory paired comparison only.
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 28, 32, 40, 48, 64, null]
+leaf_budgets: [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024, 1280, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, null]
+secondary_budgets: [16, 64, 256, 1024]
+secondary_depth_budgets: [4, 8, 12, 16]
+secondary: [{min_samples_leaf: 1}, {min_samples_leaf: 4}, {min_samples_leaf: 16}]
+refinement_cap: 6
+refinement_ratio: 1.45
+agreement_targets: [0.90, 0.95, 0.98, 0.99]
+nmse_targets: [0.10, 0.05, 0.02, 0.01]
+per_array_concurrency: 20
+cpu_workers: 4

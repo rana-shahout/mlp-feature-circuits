@@ -67,6 +67,8 @@ def relevant(settings):
     """Active fidelity targets only, with explicit historical dispatch."""
     if isinstance(settings, str):
         return legacy_relevant(settings)
+    if settings.get("named_joint"):
+        return tuple(settings["weights"])
     family = settings["family"]
     if settings.get("schema", 3) == 3 and settings["alpha"] and settings["beta"]:
         return legacy_relevant(family)

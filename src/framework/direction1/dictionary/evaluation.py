@@ -5,6 +5,8 @@ import torch
 
 @torch.no_grad()
 def evaluate(model, teacher, x, y, batch, *, train_gate=False):
+    if model.settings.get("named_joint"):
+        return model.evaluate_named(x, y, batch, train_gate)
     totals = {}
     counts = torch.zeros_like(model.age)
     histogram = torch.zeros(len(counts)+1, dtype=torch.long, device=x.device)

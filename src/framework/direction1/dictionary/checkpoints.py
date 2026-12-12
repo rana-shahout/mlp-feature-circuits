@@ -25,7 +25,11 @@ def load_dictionary(path, fit_inputs, fit_logits):
         settings = identity["settings"]
     else:
         raise ValueError("Expected a v2, v3 or v4 dictionary checkpoint")
-    model = Dictionary(fit_inputs, fit_logits, settings)
+    if settings.get("named_joint"):
+        from .named_joint import NamedJoint
+        model = NamedJoint(fit_inputs, fit_logits, settings)
+    else:
+        model = Dictionary(fit_inputs, fit_logits, settings)
     model.load_state_dict(state["best"])
     model.encoder.bandwidth = state["bandwidth"]
     return model.eval().requires_grad_(False)

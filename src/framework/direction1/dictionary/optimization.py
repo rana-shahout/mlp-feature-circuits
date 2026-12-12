@@ -32,12 +32,22 @@ def sparsity_schedule(settings, step):
     return (step - start) / (end - start), "ramp"
 
 
+def _rows(values, index):
+    if isinstance(values, dict):
+        return {k: v[index] for k, v in values.items()}
+    return values[index]
+
+
 def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=None, initial=None):
     version = settings.get("schema", 3)
     identity = dict(version=version,settings=settings,provenance=provenance,targets=targets)
     teacher.eval().requires_grad_(False)
     torch.manual_seed(settings["seed"])
-    model = Dictionary(fx,fy,settings)
+    if settings.get("named_joint"):
+        from .named_joint import NamedJoint
+        model = NamedJoint(fx, fy, settings)
+    else:
+        model = Dictionary(fx,fy,settings)
     anchored = settings.get("batchtopk_warm_start", False)
     if anchored and not path.exists():
         if initial is None or settings["recycle_every"]:
@@ -118,7 +128,7 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         nonlocal best,best_index,best_ever,coefficient,selection
         calibration = calibrate()
         selected = evaluate(model,teacher,sx,sy,batch)
-        sampled = evaluate(model,teacher,fx[:settings["diagnostic_rows"]],fy[:settings["diagnostic_rows"]],batch)
+        sampled = evaluate(model,teacher,fx[:settings["diagnostic_rows"]],_rows(fy, slice(settings["diagnostic_rows"])),batch)
         batch_reference = evaluate(model,teacher,sx,sy,batch,train_gate=True) if calibration else None
         row = dict(step=step,examples=step*batch,seconds=prior+time.monotonic()-duration,select=selected,
                    fit=sampled,select_batch_gate=batch_reference,calibration=calibration,
@@ -166,7 +176,7 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         record(0,None)
     for step in range(start+1,last+1):
         idx = torch.randint(len(fx),(batch,),generator=generator,device=fx.device)
-        x,y = fx[idx],fy[idx]
+        x,y = fx[idx],_rows(fy, idx)
         rate = settings["lr"]*min(1.,step/max(1,settings["lr_warmup"]))
         if settings["schedule"]=="cosine":
             rate *= .1 + .9*(1+math.cos(math.pi*step/cap))/2
@@ -192,7 +202,7 @@ def fit(settings, provenance, targets, teacher, fx, fy, sx, sy, path, *, stop=No
         preactivation = (-scores).relu().sum(1).mean() if preactivation_weight or detailed else scores.new_zeros(())
         loss = terms["main"] + strength * penalty + settings["aux"] * aux + preactivation_weight * preactivation
         gradient_parts = None
-        if settings.get("batch_recovery_protocol") and (step % settings["eval_every"] == 0 or step == last):
+        if settings.get("batch_recovery_protocol") and not settings.get("named_joint") and (step % settings["eval_every"] == 0 or step == last):
             probes = {"aux": settings["aux"] * aux}
             probes.update({key: terms[key] * weight for key, weight in
                            (("lx", settings["alpha"]), ("ly", settings["beta"]), ("oa", settings["beta"]))
