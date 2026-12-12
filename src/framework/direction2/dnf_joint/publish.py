@@ -15,10 +15,11 @@ from PIL import Image
 import yaml
 
 from ...direction1.artifacts import atomic, digest, read_json, save_json
-from .protocol import PROTOCOL, protocol_identity, require_identity
+from .protocol import VARIANTS, protocol_identity, require_identity, tasks
+from .report import metric_records
 
-SUBTREE = Path("direction2") / PROTOCOL
-CONFIG = Path("configs/framework") / f"{PROTOCOL}.yaml"
+SUBTREE = Path("direction2") / VARIANTS
+CONFIG = Path("configs/framework") / f"{VARIANTS}.yaml"
 HISTORICAL = ("direction2/dnf-joint-layer1/"
               "20261210t221842z-52e180a1-e8e0-47c5-b6bc-db168efbb076")
 WRAPPER = "scripts/slurm/dnf-joint-layer1.sbatch"
@@ -49,7 +50,7 @@ def update(bundle, meta, finding="Pending", validated=False):
                 lines[i] = row
                 break
         else:
-            lines[1:1] = ["", "## Signed DNF layer-one JOINT_post dictionary", "",
+            lines[1:1] = ["", "## Signed DNF layer-one dictionary replacements", "",
                           "| Run | Status | Report and findings |", "| --- | --- | --- |", row]
         atomic(index, lambda temp: temp.write_text("\n".join(lines) + "\n"))
         if validated and meta["status"] == "completed":
@@ -102,9 +103,9 @@ def submit():
                            checkpoint_paths=[], config_sha256=digest(raw / "config.yaml"), raw=str(raw), commands={})
     update(bundle, meta)
     print(f"Registered {bundle}", flush=True)
-    cpu = ["--partition=mit_normal", "--time=00:45:00"]
-    gpu = ["--partition=mit_normal_gpu", "--gres=gpu:l40s:1", "--time=02:00:00",
-           f"--array=0-{3 * len(plan['seeds']) - 1}%2"]
+    cpu = ["--partition=mit_normal", "--time=00:25:00"]
+    gpu = ["--partition=mit_normal_gpu", "--gres=gpu:l40s:1", "--time=00:25:00",
+           f"--array=0-{len(tasks(plan)) - 1}%2"]
     specs = {"fit": gpu, "evaluate": cpu, "report": cpu, "reconcile": cpu}
     persistent_log = f"--output={logs}/%x-%j.log"
 
@@ -136,7 +137,9 @@ def submit():
 def reconcile(raw, *, reviewed=False):
     bundle = Path(read_json(raw / "registration.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
-    identity = protocol_identity(yaml.safe_load((raw / "config.yaml").read_text()))
+    plan = yaml.safe_load((raw / "config.yaml").read_text())
+    identity = protocol_identity(plan)
+    training_tasks = tasks(plan)
     require_identity(meta, identity, "Registration")
     jobs = meta["slurm_job_ids"]
     monitored = [jobs[stage] for stage in ("fit", "evaluate", "report") if stage in jobs]
@@ -144,7 +147,7 @@ def reconcile(raw, *, reviewed=False):
                         "-o", "JobID,Partition,State,ExitCode,End,AllocTRES")
     meta["accounting"] = accounting.splitlines()
     jobs_by_id = {row.split("|")[0]: row.split("|") for row in meta["accounting"]}
-    expected = [f"{jobs['fit']}_{i}" for i in range(3 * len(meta["seeds"]))] + monitored[1:]
+    expected = [f"{jobs['fit']}_{i}" for i in range(len(training_tasks))] + monitored[1:]
     completed = all(j in jobs_by_id and jobs_by_id[j][2:4] == ["COMPLETED", "0:0"] for j in expected)
     if not completed or not (raw / "report-ready.json").exists():
         meta["status"] = "incomplete"
@@ -155,16 +158,18 @@ def reconcile(raw, *, reviewed=False):
     if meta["config_sha256"] != digest(bundle / "config.yaml") or meta["config_sha256"] != digest(raw / "config.yaml"):
         raise ValueError("Frozen report configuration differs from registration")
     meta["checkpoint_paths"] = [r["checkpoint"] for r in scores["records"] if "checkpoint" in r]
-    fields = ("family", "label", "prediction_target", "seed", "percent", "checkpoint", "path", "status")
+    fields = ("family", "label", "prediction_target", "readout", "seed", "percent",
+              "checkpoint", "path", "status", "auxiliary_path")
     meta["trials"] = [{k: r.get(k) for k in fields}
-                      | {"job": f"{jobs['fit']}_{3 * meta['seeds'].index(r['seed']) + ('joint', 'sae', 'tc').index(r['family'])}",
+                      | {"job": f"{jobs['fit']}_{training_tasks.index((r['family'], r['seed']))}",
                          "config": str(bundle / "config.yaml")} for r in scores["records"]]
     with (bundle / "metrics.csv").open() as stream:
         rows = list(csv.DictReader(stream))
-    if len(rows) != len(scores["records"]) + 1:
+    records = metric_records(scores, plan)
+    if len(rows) != len(records) + 1:
         raise ValueError("CSV inventory differs from evaluation")
-    for row, record in zip(rows[:-1], scores["records"]):
-        for key in ("family", "label", "prediction_target", "protocol", "seed", "percent",
+    for row, record in zip(rows[:-1], records):
+        for key in ("family", "label", "prediction_target", "readout", "protocol", "seed", "percent",
                     "interpretability", "accuracy", "faithfulness", "certified"):
             want = record.get(key)
             if row[key] != ("" if want is None else str(want)):
@@ -193,7 +198,7 @@ def reconcile(raw, *, reviewed=False):
     relative = bundle.relative_to(bundle.parents[2])
     links = " · ".join(f"[{label}]({relative}/figures/{name}.pdf)"
                        for label, name in zip(("Clause recovery", "Accuracy", "Faithfulness"), FIGURES))
-    update(bundle, meta, f"{meta['scored_models']}/{len(rows)-1} models · [Summary]({relative}/SUMMARY.md) · {links}",
+    update(bundle, meta, f"{meta['scored_models']}/{len(scores['records'])} primary models · [Summary]({relative}/SUMMARY.md) · {links}",
            validated=reviewed)
 
 

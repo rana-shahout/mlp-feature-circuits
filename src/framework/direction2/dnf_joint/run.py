@@ -1,6 +1,7 @@
 """Independent FIT, lock, and TEST stages for the corrected signed DNF."""
 
 import argparse
+import hashlib
 from pathlib import Path
 import os
 
@@ -11,17 +12,19 @@ import yaml
 from ...direction1.artifacts import digest, read_json, save_json
 from ...direction1.dictionary.gates import Encoder
 from ...direction1.run import config_for, load_teacher, split, cuda
-from .fit import dictionary, deploy, fit_stage, hidden, load, logits, projected_supports, save, variance
+from .fit import affine, dictionary, deploy, fit_stage, hidden, load, logits, projected_supports, save, variance
 from .metrics import clauses, clause_scores, faithfulness, match, packed, pairs
-from .protocol import protocol_identity, require_identity, target_identity
+from .protocol import (
+    VARIANTS, auxiliary_readouts, levels, primary_readout, protocol_identity, require_identity,
+    target_identity, tasks,
+)
 
 
 FAMILIES = ("joint", "sae", "tc")
 
 
 def inventory(plan):
-    return [(family, seed, percent) for seed in plan["seeds"] for family in FAMILIES
-            for percent in (plan["percentages"] if family != "tc" else [None])]
+    return [(family, seed, percent) for family, seed in tasks(plan) for percent in levels(plan, family)]
 
 
 def endpoint(raw, family, seed, percent):
@@ -102,9 +105,17 @@ def train_family(raw, family, seed, teacher, fit, select, plan, identity):
         teacher_logits = teacher.W2(t)
     hidden_variance = variance(t)
     target = t if family in ("joint", "tc") else teacher_logits
+    if plan["protocol"] == VARIANTS:
+        target = {"x": fit, "pre": a, "post": t}
     order = torch.randperm(len(fit), generator=torch.Generator().manual_seed(plan["calibration_seed"]))
     calibration = fit[order[:plan["calibration_rows"]].to(fit.device)]
     model = dictionary(family, seed, plan, fit, target)
+    if plan["protocol"] == VARIANTS:
+        fingerprint = hashlib.sha256()
+        for value in model.encoder.state_dict().values():
+            fingerprint.update(value.detach().cpu().numpy().tobytes())
+        cell["encoder_init_sha256"] = fingerprint.hexdigest()
+        cell["readout"] = primary_readout(family)
     warm = folder / "warm.pt"
     fit_stage(model, fit, target, warm, cell | {"stage": "warm"}, seed, plan, plan["warm_steps"])
     warm_state = load(warm)["model"]
@@ -127,6 +138,8 @@ def train_family(raw, family, seed, teacher, fit, select, plan, identity):
         audit_path = dest.with_suffix(".json")
         trial = parent | dict(percent=percent, support_sha256=support_hash)
         checkpoint = folder / f"{dest.stem}-optimizer.pt"
+        readouts = auxiliary_readouts(plan, family, percent)
+        auxiliary_path = dest.with_suffix(".aux.pt")
         if audit_path.exists():
             existing = read_json(audit_path)
             require_identity(existing, trial, "Endpoint audit")
@@ -137,6 +150,8 @@ def train_family(raw, family, seed, teacher, fit, select, plan, identity):
                 require_identity(existing, dict(status="fitted", checkpoint_sha256=digest(checkpoint)),
                                  "Endpoint audit")
                 locked_deployment(dest, existing)
+                if readouts:
+                    locked_auxiliary(existing, readouts)
             continue
         achieved = int((~support).sum()) if support is not None else None
         audit = trial | dict(requested=requested, achieved=achieved,
@@ -152,6 +167,12 @@ def train_family(raw, family, seed, teacher, fit, select, plan, identity):
         state = deploy(model, teacher, calibration, support, plan) | {"identity": trial}
         before = select_audit(state, calibration, select, teacher, hidden_variance)
         save(dest, state)
+        if readouts:
+            save(auxiliary_path, dict(identity=trial, readouts={
+                name: dict(weight=model.decoders[name].weight.detach(),
+                           bias=model.decoders[name].bias.detach(), relu=name == "pre")
+                for name in readouts}))
+            audit.update(auxiliary_path=str(auxiliary_path), auxiliary_sha256=digest(auxiliary_path))
         after = select_audit(load(dest, fit.device), calibration, select, teacher, hidden_variance)
         if before != after:
             raise ValueError("Export/reload changed SELECT diagnostics")
@@ -179,18 +200,35 @@ def validate_records(records, plan, config):
                          "Endpoint record")
 
 
+def validate_export_identity(state, audit, artifact):
+    keys = ["protocol", "config", "family", "seed", "percent", "label", "prediction_target",
+            "warm_sha256", "support_sha256"]
+    if audit["protocol"] == VARIANTS:
+        keys.extend(("weights", "encoder_init_sha256", "readout"))
+    require_identity(state.get("identity", {}), {key: audit[key] for key in keys}, artifact)
+
+
+def locked_auxiliary(audit, names):
+    path = audit["auxiliary_path"]
+    if digest(path) != audit["auxiliary_sha256"]:
+        raise ValueError(f"Changed auxiliary readouts {path}")
+    state = load(path)
+    validate_export_identity(state, audit, "Auxiliary readouts")
+    if set(state["readouts"]) != set(names):
+        raise ValueError("Unexpected auxiliary readout inventory")
+    return state["readouts"]
+
+
 def locked_deployment(path, audit):
     if digest(path) != audit["sha256"]:
         raise ValueError(f"Changed deployment {path}")
     state = load(path)
-    require_identity(state.get("identity", {}), {key: audit[key] for key in
-                     ("protocol", "config", "family", "seed", "percent", "label", "prediction_target",
-                      "warm_sha256", "support_sha256")}, "Deployment")
+    validate_export_identity(state, audit, "Deployment")
     require_identity(state, {key: audit[key] for key in ("protocol", "label", "prediction_target")}, "Export target")
     return state
 
 
-def lock(raw, plan, select, formula):
+def lock(raw, plan, select, formula, *, fit=None, teacher=None):
     identity = lock_identity(raw, plan)
     records = []
     indicators = clauses(select, formula)
@@ -201,10 +239,70 @@ def lock(raw, plan, select, formula):
                          "Endpoint audit")
         if audit["status"] == "fitted":
             state = locked_deployment(path, audit)
+            if plan["protocol"] == VARIANTS:
+                verify_training_files(raw, audit)
+            readouts = auxiliary_readouts(plan, family, percent)
+            if readouts:
+                locked_auxiliary(audit, readouts)
             z = encoder(state, "cpu")(torch.from_numpy(select)).numpy()
             audit.update(matches=match(z, indicators), path=str(path))
         records.append(audit)
+    if plan["protocol"] == VARIANTS:
+        verify_initial_encoders(plan, records)
+        identity["diagnostics"] = preactivation_band(plan, teacher, fit)
     save_json(raw / "test-lock.json", identity | {"records": records})
+
+
+def verify_training_files(raw, record):
+    folder = raw / f"{record['family']}-{record['seed']}"
+    for path, expected in ((folder / "warm.pt", record["warm_sha256"]),
+                           (record.get("support_file"), record["support_sha256"]),
+                           (record["checkpoint"], record["checkpoint_sha256"])):
+        if path is not None and digest(path) != expected:
+            raise ValueError(f"Changed training artifact {path}")
+
+
+def verify_initial_encoders(plan, records):
+    for seed in plan["seeds"]:
+        hashes = {record["encoder_init_sha256"] for record in records if record["seed"] == seed}
+        if len(hashes) != 1:
+            raise ValueError(f"Initial encoder mismatch for seed {seed}")
+
+
+@torch.no_grad()
+def preactivation_band(plan, teacher, fit):
+    rule = plan["evaluation"]
+    q = rule["near_zero_fit_quantile"]
+    magnitudes = teacher.W1(torch.as_tensor(fit)).abs().flatten()
+    # Rank selection avoids torch.quantile's size limit on the full FIT matrix.
+    threshold = float(magnitudes.kthvalue(max(1, int(q * magnitudes.numel()))).values)
+    return dict(rule=rule, near_zero_threshold=threshold,
+                fit_band_count=int((magnitudes <= threshold).sum()), fit_coordinates=magnitudes.numel())
+
+
+def score_readout(state, teacher, codes, base_codes, flip_codes, labels, truth, delta, teacher_pre, band):
+    predict = logits(state, teacher, codes).argmax(1).numpy()
+    response = hidden(state, flip_codes) - hidden(state, base_codes).repeat(2, 1)
+    response = response.numpy()
+    score, energy, error = faithfulness(delta, response)
+    middle = len(delta) // 2
+    groups = {}
+    for name, section in (("clause", slice(0, middle)), ("irrelevant", slice(middle, None))):
+        _, group_energy, group_error = faithfulness(delta[section], response[section])
+        groups[name] = dict(energy=group_energy, error=group_error, pairs=len(delta[section]))
+    near_zero = None
+    if state["relu"] and band is not None:
+        near_zero = {}
+        for name, z, ref in zip(("test", "base", "clause_flip", "irrelevant_flip"),
+                                (codes, base_codes, *flip_codes.chunk(2)), teacher_pre):
+            mask = ref.abs() <= band
+            disagreements = (affine(state, z) > 0) != (ref > 0)
+            near_zero[name] = dict(disagreements=int((mask & disagreements).sum()),
+                                   denominator=int(mask.sum()), coordinates=mask.numel())
+    return dict(accuracy=100 * float((predict == labels).mean()),
+                teacher_agreement=float((predict == truth).mean()), faithfulness=score,
+                energy=energy, error=error, flip_types=groups, near_zero=near_zero)
+
 
 
 @torch.no_grad()
@@ -213,9 +311,19 @@ def evaluate(raw, plan, root, data, teacher, fit, select):
     identity = lock_identity(raw, plan)
     require_identity(frozen, identity, "TEST lock")
     validate_records(frozen["records"], plan, identity["config"])
+    band = None
+    if plan["protocol"] == VARIANTS:
+        require_identity(frozen, {"diagnostics": preactivation_band(plan, teacher, fit)}, "TEST diagnostics")
+        verify_initial_encoders(plan, frozen["records"])
+        band = frozen["diagnostics"]["near_zero_threshold"]
     for record in frozen["records"]:
         if record["status"] == "fitted":
             locked_deployment(record["path"], record)
+            if plan["protocol"] == VARIANTS:
+                verify_training_files(raw, record)
+            names = auxiliary_readouts(plan, record["family"], record["percent"])
+            if names:
+                locked_auxiliary(record, names)
     test, labels = checked_split(root, data, "test")
     excluded = set(packed(fit)) | set(packed(select))
     if excluded.intersection(packed(test)):
@@ -233,7 +341,8 @@ def evaluate(raw, plan, root, data, teacher, fit, select):
     truth = teacher(x).argmax(1).numpy()
     delta = (teacher.hidden(altered)[1] - teacher.hidden(base)[1].repeat(2, 1)).numpy()
     indicators = clauses(test, formula)
-    scored = []
+    teacher_pre = (teacher.W1(x), teacher.W1(base), *teacher.W1(altered).chunk(2)) if band is not None else None
+    scored, secondary = [], []
     for record in frozen["records"]:
         if record["status"] != "fitted":
             scored.append(record)
@@ -241,15 +350,22 @@ def evaluate(raw, plan, root, data, teacher, fit, select):
         state = load(record["path"])
         enc = encoder(state, "cpu")
         z = enc(x)
-        prediction = logits(state, teacher, z).argmax(1).numpy()
-        response = hidden(state, enc(altered)) - hidden(state, enc(base)).repeat(2, 1)
-        score, energy, error = faithfulness(delta, response.numpy())
+        base_z, flip_z = enc(base), enc(altered)
+        def score(readout):
+            return score_readout(readout, teacher, z, base_z, flip_z, labels, truth, delta, teacher_pre, band)
+
         per_clause = clause_scores(z.numpy(), indicators, record["matches"])
-        scored.append(record | dict(interpretability=float(per_clause.mean()), per_clause=per_clause.tolist(),
-                                    accuracy=100 * float((prediction == labels).mean()),
-                                    teacher_agreement=float((prediction == truth).mean()),
-                                    faithfulness=score, energy=energy, error=error))
-    save_json(raw / "scores.json", identity | dict(records=scored, teacher_accuracy=100 * float((truth == labels).mean()),
+        scored.append(record | score(state) | dict(interpretability=float(per_clause.mean()),
+                                                   per_clause=per_clause.tolist()))
+        names = auxiliary_readouts(plan, record["family"], record["percent"])
+        if names:
+            for name, readout in locked_auxiliary(record, names).items():
+                secondary.append(record | score(readout) | dict(
+                    readout=f"learned_{name}", interpretability=float(per_clause.mean()),
+                    certified=None, achieved=None, requested=None, total=None,
+                    accidental_literal=None, accidental_near=None))
+    save_json(raw / "scores.json", identity | dict(records=scored, secondary=secondary,
+                                      teacher_accuracy=100 * float((truth == labels).mean()),
                                       pair_count=len(bank), coverage=coverage, test_rows=len(test),
                                       lock_sha256=digest(raw / "test-lock.json")))
 
@@ -278,13 +394,13 @@ def main():
     elif args.stage == "fit":
         if (raw / "test-lock.json").exists():
             raise ValueError("Campaign is already TEST-locked")
-        family, seed = [(f, s) for s in plan["seeds"] for f in FAMILIES][args.index]
+        family, seed = tasks(plan)[args.index]
         device = cuda()
         train_family(raw, family, seed, teacher, torch.from_numpy(fit).to(device),
                      torch.from_numpy(select).to(device), plan, digest(raw / "config.yaml"))
     else:
         if not (raw / "test-lock.json").exists():
-            lock(raw, plan, select, data["clauses"])
+            lock(raw, plan, select, data["clauses"], fit=fit, teacher=teacher)
         evaluate(raw, plan, root, data, teacher, fit, select)
 
 

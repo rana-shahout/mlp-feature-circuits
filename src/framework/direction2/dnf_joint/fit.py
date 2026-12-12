@@ -9,7 +9,8 @@ from ...direction1.artifacts import atomic
 from ...direction1.dictionary.objectives import Dictionary
 from ..native_constraints import certify, project_decoder
 from .geometry import masks, quadratic
-from .protocol import target_identity
+from .objectives import LocalVariants
+from .protocol import VARIANTS, target_identity
 
 
 def save(path, payload):
@@ -26,7 +27,10 @@ def variance(x):
 
 def dictionary(family, seed, plan, fit, target):
     torch.manual_seed(seed)
-    return Dictionary(fit, target, plan["dictionary"] | {"family": family} | target_identity(plan, family))
+    settings = plan["dictionary"] | {"family": family} | target_identity(plan, family)
+    if plan["protocol"] == VARIANTS:
+        return LocalVariants(fit, target, settings)
+    return Dictionary(fit, target, settings)
 
 
 @torch.no_grad()
@@ -61,9 +65,11 @@ def fit_stage(model, fit, target, path, identity, seed, plan, budget, basis=None
     size = plan["batch"]
     positions = torch.arange(1, size + 1, device=fit.device)[:, None]
     last = min(budget, stop) if stop is not None else budget
+    named = isinstance(model, LocalVariants)
     for step in range(start + 1, last + 1):
         idx = torch.randint(len(fit), (size,), generator=stream).to(fit.device)
-        x, y = fit[idx], target[idx]
+        x = fit[idx]
+        y = {name: target[name][idx] for name in model.decoders} if named else target[idx]
         cosine_step = max(0, step - plan["lr_warmup"])
         span = max(1, budget - plan["lr_warmup"])
         cosine = (1 + math.cos(math.pi * cosine_step / span)) / 2
@@ -72,12 +78,18 @@ def fit_stage(model, fit, target, path, identity, seed, plan, budget, basis=None
         optimizer.zero_grad(set_to_none=True)
         scores = model.encoder.scores(x)
         z = model.encoder.activate(scores, train_gate=True)
-        terms, rec, pred = model.terms(None, x, y, z)
+        if named:
+            main, predictions = model.losses(y, z)
+        else:
+            terms, rec, pred = model.terms(None, x, y, z)
+            main = terms["main"]
         with torch.no_grad():
             fired = torch.where(z > 0, positions, 0).amax(0)
             model.age.copy_(torch.where(fired > 0, size - fired, model.age + size))
-        aux = model.residual_loss(x, y, rec, pred, scores, model.age >= settings["dead_after"])
-        loss = terms["main"] + settings["aux"] * aux
+        dead = model.age >= settings["dead_after"]
+        aux = (model.auxiliary_loss(y, predictions, scores, dead) if named
+               else model.residual_loss(x, y, rec, pred, scores, dead))
+        loss = main + settings["aux"] * aux
         loss.backward()
         model.project()
         retract(model, basis, plan["min_atom_norm"], gradient=True)
@@ -109,8 +121,12 @@ def deploy(model, teacher, calibration, support, plan):
     return state
 
 
+def affine(state, codes):
+    return F.linear(codes.to(state["weight"]), state["weight"], state["bias"])
+
+
 def hidden(state, codes):
-    response = F.linear(codes.to(state["weight"]), state["weight"], state["bias"])
+    response = affine(state, codes)
     return response.relu() if state["relu"] else response
 
 

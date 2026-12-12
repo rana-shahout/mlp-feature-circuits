@@ -9,7 +9,7 @@ import numpy as np
 import yaml
 
 from ...direction1.artifacts import atomic, digest, read_json, save_json
-from .protocol import require_identity
+from .protocol import VARIANTS, auxiliary_readouts, families, levels, require_identity
 from .run import lock_identity, validate_records
 
 METRICS = (
@@ -17,7 +17,11 @@ METRICS = (
     ("accuracy", "02-accuracy", "DNF test accuracy (%)"),
     ("faithfulness", "03-faithfulness", "Intervention response score F"),
 )
-STYLE = {"joint": ("#2454a3", "o"), "sae": ("#a64216", "s"), "tc": ("#487652", None)}
+STYLE = {
+    "joint": ("#2454a3", "o"), "joint_post": ("#2454a3", "o"),
+    "joint_pre": ("#743b88", "^"), "joint_three": ("#087578", "D"),
+    "sae": ("#a64216", "s"), "tc": ("#487652", None),
+}
 
 
 def stats(values):
@@ -27,10 +31,11 @@ def stats(values):
 def draw(scores, plan, folder, key, filename, title):
     records = scores["records"]
     fig, ax = plt.subplots(figsize=(7.3, 4.5), layout="constrained")
-    for family, (color, marker) in STYLE.items():
+    for family in families(plan):
+        color, marker = STYLE[family]
         label = plan["targets"][family]["label"]
         means, spreads, positions, counts = [], [], [], []
-        for percent in plan["percentages"] if family != "tc" else [None]:
+        for percent in levels(plan, family):
             group = [r for r in records if r["family"] == family and r["percent"] == percent
                      and r.get(key) is not None]
             values = [r[key] for r in group]
@@ -66,7 +71,8 @@ def draw(scores, plan, folder, key, filename, title):
             ax.plot([], [], " ", label=f"{label} n=0 at {', '.join(missing)}%")
     if key == "accuracy":
         ax.axhline(scores["teacher_accuracy"], color="#222222", lw=.8, label="Frozen teacher")
-    ax.set(xlabel="Certified C entries constrained to zero (%)", ylabel=title,
+    matrix = "C_ind" if plan["protocol"] == VARIANTS else "C"
+    ax.set(xlabel=f"Certified {matrix} entries constrained to zero (%)", ylabel=title,
            xticks=plan["percentages"])
     ax.margins(x=.05, y=.13)
     ax.grid(axis="y", alpha=.2)
@@ -76,9 +82,9 @@ def draw(scores, plan, folder, key, filename, title):
     plt.close(fig)
 
 
-def comparison(a, b):
+def comparison(a, b, metrics=METRICS):
     fields = []
-    for metric, _, _ in METRICS:
+    for metric, _, _ in metrics:
         seeds = a.keys() & b.keys()
         diffs = [a[s][metric] - b[s][metric] for s in sorted(seeds)
                  if a[s].get(metric) is not None and b[s].get(metric) is not None]
@@ -124,20 +130,64 @@ def summary(scores, plan):
         "| Paired comparison | Clause correlation | Accuracy (pp) | Response score F |",
         "| --- | ---: | ---: | ---: |",
     ]
-    for family in ("joint", "sae"):
+    variants = plan["protocol"] == VARIANTS
+    if variants:
+        lines[5] = (
+            "JOINT_pre predicts the signed preactivations and JOINT_post predicts the post-ReLU response. "
+            "JOINT_three predicts both in parallel, with half weight per prediction loss. "
+            "All three also reconstruct the input. The primary JOINT and SAE readout composes the input decoder "
+            "with the frozen first affine and ReLU. TC predicts the hidden response directly."
+        )
+    for family in families(plan):
+        if family == "tc":
+            continue
         label = plan["targets"][family]["label"]
         for percent in plan["percentages"][1:]:
             lines.append(f"| {label} {percent}% − dense {label} | "
                          f"{comparison(rows[family, percent], rows[family, 0])} |")
     for percent in plan["percentages"]:
-        for family, label, p in (("sae", f"SAE {percent}%", percent), ("tc", "TC", None)):
-            lines.append(f"| JOINT_post {percent}% − {label} | "
-                         f"{comparison(rows['joint', percent], rows[family, p])} |")
+        if variants:
+            for family in families(plan):
+                if family == "joint_post":
+                    continue
+                p = None if family == "tc" else percent
+                label = plan["targets"][family]["label"]
+                lines.append(f"| {label} {'' if p is None else f'{p}% '}− JOINT_post {percent}% | "
+                             f"{comparison(rows[family, p], rows['joint_post', percent])} |")
+        else:
+            for family, label, p in (("sae", f"SAE {percent}%", percent), ("tc", "TC", None)):
+                lines.append(f"| JOINT_post {percent}% − {label} | "
+                             f"{comparison(rows['joint', percent], rows[family, p])} |")
+    if variants:
+        lines.extend(["", "## Dense readouts on the same features", "",
+                      "The independently fitted pre and post decoders use the dense endpoint's frozen encoder. "
+                      "Clause recovery is shared by all readouts of that encoder.",
+                      "", "| Learned readout minus induced readout | Accuracy (pp) | Response score F |",
+                      "| --- | ---: | ---: |"])
+        secondary = {}
+        for record in scores["secondary"]:
+            secondary.setdefault((record["family"], record["readout"]), {})[record["seed"]] = record
+        for family in families(plan):
+            for name in auxiliary_readouts(plan, family, 0):
+                label = plan["targets"][family]["label"]
+                lines.append(f"| {label} learned {name} − induced | "
+                             f"{comparison(secondary.get((family, f'learned_{name}'), {}), rows[family, 0], METRICS[1:])} |")
     lines.extend(["", "Each table cell gives the mean paired seed difference ± sample SD and the number of usable seed pairs. "
                   "A positive difference favors the first method on that metric. Every predeclared endpoint is reported."])
     for key, filename, title in METRICS:
         lines.extend(["", f"![{title}](figures/{filename}.png)", "", f"[Vector PDF](figures/{filename}.pdf)"])
     return "\n".join(lines) + "\n"
+
+
+def metric_records(scores, plan):
+    records = scores["records"]
+    secondary = scores.get("secondary", [])
+    expected = {(r["family"], r["seed"], f"learned_{name}") for r in records if r["status"] == "fitted"
+                for name in auxiliary_readouts(plan, r["family"], r["percent"])}
+    actual = {(r["family"], r["seed"], r["readout"]) for r in secondary if r["percent"] == 0}
+    if expected != actual or len(actual) != len(secondary):
+        raise ValueError("Unexpected secondary readout inventory")
+    return records + secondary
 
 
 def main():
@@ -154,14 +204,14 @@ def main():
     bundle = Path(read_json(raw / "registration.json")["bundle"])
     figures = bundle / "figures"
     figures.mkdir(exist_ok=True)
-    columns = ["family", "label", "prediction_target", "protocol", "seed", "percent", "status",
+    columns = ["family", "label", "prediction_target", "readout", "protocol", "seed", "percent", "status",
                "requested", "achieved", "certified", "total",
                "accidental_literal", "accidental_near", "interpretability", "accuracy", "faithfulness",
                "teacher_agreement", "energy", "error"]
     with (bundle / "metrics.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, columns, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(records)
+        writer.writerows(metric_records(scores, plan))
         writer.writerow(dict(family="teacher", status="reference", accuracy=scores["teacher_accuracy"]))
     for key, filename, title in METRICS:
         if any(r.get(key) is not None for r in records):
