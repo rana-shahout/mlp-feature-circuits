@@ -9,7 +9,8 @@ import numpy as np
 import yaml
 
 from ...direction1.artifacts import atomic, digest, read_json, save_json
-from .run import inventory
+from .protocol import require_identity
+from .run import lock_identity, validate_records
 
 METRICS = (
     ("interpretability", "01-interpretability", "Mean held-out clause correlation"),
@@ -27,6 +28,7 @@ def draw(scores, plan, folder, key, filename, title):
     records = scores["records"]
     fig, ax = plt.subplots(figsize=(7.3, 4.5), layout="constrained")
     for family, (color, marker) in STYLE.items():
+        label = plan["targets"][family]["label"]
         means, spreads, positions, counts = [], [], [], []
         for percent in plan["percentages"] if family != "tc" else [None]:
             group = [r for r in records if r["family"] == family and r["percent"] == percent
@@ -52,7 +54,7 @@ def draw(scores, plan, folder, key, filename, title):
             else:
                 ax.plot([], [], "--", color=color, label="TC — no C (n=0)")
             continue
-        ax.plot(positions, means, color=color, marker=marker, label=family.upper())
+        ax.plot(positions, means, color=color, marker=marker, label=label)
         visible = np.isfinite(spreads)
         ax.errorbar(np.asarray(positions)[visible], np.asarray(means)[visible],
                     yerr=np.asarray(spreads)[visible], color=color, fmt="none", capsize=3)
@@ -61,7 +63,7 @@ def draw(scores, plan, folder, key, filename, title):
                 ax.annotate(f"n={n}", (x, y), xytext=(3, 6), textcoords="offset points", color=color)
         missing = [str(p) for p, n in zip(plan["percentages"], counts) if n == 0]
         if missing:
-            ax.plot([], [], " ", label=f"{family.upper()} n=0 at {', '.join(missing)}%")
+            ax.plot([], [], " ", label=f"{label} n=0 at {', '.join(missing)}%")
     if key == "accuracy":
         ax.axhline(scores["teacher_accuracy"], color="#222222", lw=.8, label="Frozen teacher")
     ax.set(xlabel="Certified C entries constrained to zero (%)", ylabel=title,
@@ -98,14 +100,16 @@ def summary(scores, plan):
         "# Exact first-layer C zeros in signed-DNF dictionaries",
         "",
         "One frozen 64 → 256 ReLU → 2 teacher supplies all targets and its original output layer scores every replacement.",
-        "JOINT fits input reconstruction and a separate auxiliary head on final teacher logits. "
+        f"Protocol `{plan['protocol']}`.",
+        "",
+        "JOINT_post fits input reconstruction and a 256-dimensional affine auxiliary head on the teacher's layer-one post-ReLU response. "
         "Its deployed hidden prediction uses only the input decoder composed with the frozen first affine and ReLU. "
         "SAE fits the input alone and deploys the same composition. TC fits the teacher's post-ReLU hidden response directly.",
         "",
-        "The support search uses FIT-only Gauss–Newton scores and balanced atom quotas. "
+        "The FIT-only Gauss–Newton support search uses balanced atom quotas and retains the frozen teacher's two-logit term. "
         "Each continuation starts from its own shared warm parent for that seed and family and resets Adam. "
         "Rank uses float64, with SVD singular values above the leading value × 1e−10. "
-        "Reconstruction, preactivation and logit terms use fixed FIT population variances averaged over coordinates.",
+        "Training losses and support scores use fixed FIT population variances averaged over target coordinates.",
         "",
         f"The historical corrected DNF TEST split contains {scores['test_rows']:,} examples and was used in prior studies. "
         "All deployment hashes and SELECT feature matches were locked before this campaign opened it.",
@@ -121,12 +125,13 @@ def summary(scores, plan):
         "| --- | ---: | ---: | ---: |",
     ]
     for family in ("joint", "sae"):
+        label = plan["targets"][family]["label"]
         for percent in plan["percentages"][1:]:
-            lines.append(f"| {family.upper()} {percent}% − dense {family.upper()} | "
+            lines.append(f"| {label} {percent}% − dense {label} | "
                          f"{comparison(rows[family, percent], rows[family, 0])} |")
     for percent in plan["percentages"]:
         for family, label, p in (("sae", f"SAE {percent}%", percent), ("tc", "TC", None)):
-            lines.append(f"| JOINT {percent}% − {label} | "
+            lines.append(f"| JOINT_post {percent}% − {label} | "
                          f"{comparison(rows['joint', percent], rows[family, p])} |")
     lines.extend(["", "Each table cell gives the mean paired seed difference ± sample SD and the number of usable seed pairs. "
                   "A positive difference favors the first method on that metric. Every predeclared endpoint is reported."])
@@ -142,12 +147,15 @@ def main():
     if scores["lock_sha256"] != digest(raw / "test-lock.json"):
         raise ValueError("Report does not match frozen evaluation")
     records = scores["records"]
-    if [(r["family"], r["seed"], r["percent"]) for r in records] != inventory(plan):
-        raise ValueError("Unexpected evaluated inventory")
+    identity = lock_identity(raw, plan)
+    require_identity(scores, identity, "Evaluation")
+    require_identity(read_json(raw / "test-lock.json"), identity, "TEST lock")
+    validate_records(records, plan, identity["config"])
     bundle = Path(read_json(raw / "registration.json")["bundle"])
     figures = bundle / "figures"
     figures.mkdir(exist_ok=True)
-    columns = ["family", "seed", "percent", "status", "requested", "achieved", "certified", "total",
+    columns = ["family", "label", "prediction_target", "protocol", "seed", "percent", "status",
+               "requested", "achieved", "certified", "total",
                "accidental_literal", "accidental_near", "interpretability", "accuracy", "faithfulness",
                "teacher_agreement", "energy", "error"]
     with (bundle / "metrics.csv").open("w", newline="") as stream:

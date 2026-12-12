@@ -9,6 +9,7 @@ from ...direction1.artifacts import atomic
 from ...direction1.dictionary.objectives import Dictionary
 from ..native_constraints import certify, project_decoder
 from .geometry import masks, quadratic
+from .protocol import target_identity
 
 
 def save(path, payload):
@@ -25,7 +26,7 @@ def variance(x):
 
 def dictionary(family, seed, plan, fit, target):
     torch.manual_seed(seed)
-    return Dictionary(fit, target, plan["dictionary"] | {"family": family})
+    return Dictionary(fit, target, plan["dictionary"] | {"family": family} | target_identity(plan, family))
 
 
 @torch.no_grad()
@@ -93,7 +94,8 @@ def fit_stage(model, fit, target, path, identity, seed, plan, budget, basis=None
 
 @torch.no_grad()
 def deploy(model, teacher, calibration, support, plan):
-    state = {"encoder": model.encoder.state_dict(), "settings": model.settings}
+    state = {"encoder": model.encoder.state_dict(), "settings": model.settings,
+             **target_identity(plan, model.settings["family"])}
     if model.input_head is None:
         state.update(weight=model.output_head.weight, bias=model.output_head.bias, relu=False)
         return state

@@ -15,9 +15,12 @@ from PIL import Image
 import yaml
 
 from ...direction1.artifacts import atomic, digest, read_json, save_json
+from .protocol import PROTOCOL, protocol_identity, require_identity
 
-SUBTREE = Path("direction2/dnf-joint-layer1")
-CONFIG = Path("configs/framework/dnf-joint-layer1.yaml")
+SUBTREE = Path("direction2") / PROTOCOL
+CONFIG = Path("configs/framework") / f"{PROTOCOL}.yaml"
+HISTORICAL = ("direction2/dnf-joint-layer1/"
+              "20261210t221842z-52e180a1-e8e0-47c5-b6bc-db168efbb076")
 WRAPPER = "scripts/slurm/dnf-joint-layer1.sbatch"
 FIGURES = ("01-interpretability", "02-accuracy", "03-faithfulness")
 
@@ -46,7 +49,7 @@ def update(bundle, meta, finding="Pending", validated=False):
                 lines[i] = row
                 break
         else:
-            lines[1:1] = ["", "## Signed DNF layer-one JOINT dictionary", "",
+            lines[1:1] = ["", "## Signed DNF layer-one JOINT_post dictionary", "",
                           "| Run | Status | Report and findings |", "| --- | --- | --- |", row]
         atomic(index, lambda temp: temp.write_text("\n".join(lines) + "\n"))
         if validated and meta["status"] == "completed":
@@ -74,6 +77,7 @@ def submit():
     if not remote or remote[0] != commit:
         raise ValueError("Push and verify the frozen experiment commit before submitting")
     plan = yaml.safe_load(CONFIG.read_text())
+    identity = protocol_identity(plan)
     run_id = now().strftime("%Y%m%dt%H%M%Sz") + f"-{uuid4()}"
     raw = Path(os.environ["MLP_RUNS"]) / SUBTREE / run_id
     bundle = Path("results").resolve() / SUBTREE / run_id
@@ -90,10 +94,12 @@ def submit():
             raise RuntimeError("Git source snapshot failed")
     for folder in (raw, bundle):
         (folder / "config.yaml").write_bytes((code / CONFIG).read_bytes())
-    save_json(raw / "registration.json", dict(bundle=str(bundle)))
-    meta = dict(status="planned", git_commit=commit, seeds=plan["seeds"], slurm_job_ids={},
-                gpu_type="l40s", training_partition="mit_normal_gpu", evaluation_partition="mit_normal",
-                checkpoint_paths=[], config_sha256=digest(raw / "config.yaml"), raw=str(raw), commands={})
+    save_json(raw / "registration.json", identity | dict(bundle=str(bundle)))
+    meta = identity | dict(historical_comparison=dict(label="JOINT_logits", bundle=HISTORICAL,
+                                                       prediction_target="teacher_logits"),
+                           status="planned", git_commit=commit, seeds=plan["seeds"], slurm_job_ids={},
+                           gpu_type="l40s", training_partition="mit_normal_gpu", evaluation_partition="mit_normal",
+                           checkpoint_paths=[], config_sha256=digest(raw / "config.yaml"), raw=str(raw), commands={})
     update(bundle, meta)
     print(f"Registered {bundle}", flush=True)
     cpu = ["--partition=mit_normal", "--time=00:45:00"]
@@ -130,6 +136,8 @@ def submit():
 def reconcile(raw, *, reviewed=False):
     bundle = Path(read_json(raw / "registration.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
+    identity = protocol_identity(yaml.safe_load((raw / "config.yaml").read_text()))
+    require_identity(meta, identity, "Registration")
     jobs = meta["slurm_job_ids"]
     monitored = [jobs[stage] for stage in ("fit", "evaluate", "report") if stage in jobs]
     accounting = output("sacct", "-X", "-nP", "-j", ",".join(monitored),
@@ -143,10 +151,12 @@ def reconcile(raw, *, reviewed=False):
         update(bundle, meta, "See Slurm accounting and persistent logs")
         return
     scores = read_json(raw / "scores.json")
+    require_identity(scores, identity, "Evaluation")
     if meta["config_sha256"] != digest(bundle / "config.yaml") or meta["config_sha256"] != digest(raw / "config.yaml"):
         raise ValueError("Frozen report configuration differs from registration")
     meta["checkpoint_paths"] = [r["checkpoint"] for r in scores["records"] if "checkpoint" in r]
-    meta["trials"] = [{k: r.get(k) for k in ("family", "seed", "percent", "checkpoint", "path", "status")}
+    fields = ("family", "label", "prediction_target", "seed", "percent", "checkpoint", "path", "status")
+    meta["trials"] = [{k: r.get(k) for k in fields}
                       | {"job": f"{jobs['fit']}_{3 * meta['seeds'].index(r['seed']) + ('joint', 'sae', 'tc').index(r['family'])}",
                          "config": str(bundle / "config.yaml")} for r in scores["records"]]
     with (bundle / "metrics.csv").open() as stream:
@@ -154,7 +164,8 @@ def reconcile(raw, *, reviewed=False):
     if len(rows) != len(scores["records"]) + 1:
         raise ValueError("CSV inventory differs from evaluation")
     for row, record in zip(rows[:-1], scores["records"]):
-        for key in ("family", "seed", "percent", "interpretability", "accuracy", "faithfulness", "certified"):
+        for key in ("family", "label", "prediction_target", "protocol", "seed", "percent",
+                    "interpretability", "accuracy", "faithfulness", "certified"):
             want = record.get(key)
             if row[key] != ("" if want is None else str(want)):
                 raise ValueError(f"CSV differs for {key}")
