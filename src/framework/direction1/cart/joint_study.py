@@ -11,7 +11,7 @@ from ..artifacts import digest, read_json, save_json
 from . import batchtopk_sources as src
 from . import batchtopk_study as study
 from .batchtopk_report import validation_choices
-from .joint_sources import CONTROLS, audit, base, cells, recipe, train
+from .joint_sources import CONTROLS, FINAL, audit, base, cells, recipe, train
 from .site_sources import (
     DATASETS,
     check_cache,
@@ -25,7 +25,10 @@ from .site_sources import (
 
 def check_pair(pre, three):
     for name in ("initial_encoder", "development"):
-        require(pre["checkpoint_provenance"][name] == three["checkpoint_provenance"][name], f"Different {name}")
+        require(
+            pre["checkpoint_provenance"][name] == three["checkpoint_provenance"][name],
+            f"Different {name}",
+        )
     for role, hashes in pre["checkpoint_provenance"]["targets_by_head"].items():
         require(
             hashes.items() <= three["checkpoint_provenance"]["targets_by_head"][role].items(),
@@ -55,9 +58,16 @@ def inventory(raw, plan, d):
             expected = base(plan, *cell)
             if f in CONTROLS:
                 (row,) = [e for e in info["controls"] if e["id"] == expected["id"]]
+            elif plan["protocol"] == FINAL:
+                from .final_joint import entry
+
+                row = entry(raw, info, expected, dev)
             else:
                 path = raw / "fits" / d / "evaluation" / expected["id"] / "metrics.json"
-                row = read_json(path) | {"metrics_path": str(path), "metrics_sha256": digest(path)}
+                row = read_json(path) | {
+                    "metrics_path": str(path),
+                    "metrics_sha256": digest(path),
+                }
                 require(
                     row["settings"] == recipe(info["schedule"], plan, site, f, expected["seed"])
                     and row["checkpoint_provenance"]["development"] == digest(dev)
@@ -69,8 +79,14 @@ def inventory(raw, plan, d):
             require(all(row[k] == v for k, v in expected.items()), "Wrong replica")
             if f != "raw":
                 verify_export(row, inputs, info["targets"])
-            entries[f, i] = row | {"development_sha256": digest(dev), "protocol": plan["protocol"]}
-        freeze(folder / "source.json", info | {"entries": list(entries.values()), "failures": []})
+            entries[f, i] = row | {
+                "development_sha256": digest(dev),
+                "protocol": plan["protocol"],
+            }
+        freeze(
+            folder / "source.json",
+            info | {"entries": list(entries.values()), "failures": []},
+        )
 
 
 def verify_sweep(root, plan, source, e):
@@ -85,7 +101,11 @@ def verify_sweep(root, plan, source, e):
         encoder = verify_export(e, study.read_bank(source["banks"]["fit"])[0], source["targets"])
         for role in ("fit", "validation"):
             caches[role] = check_cache(root, e, role, source["banks"][role], encoder)
-    return {"caches": caches, "records": verify_grid(root, plan, source, e), "entry": study.identity(e)}
+    return {
+        "caches": caches,
+        "records": verify_grid(root, plan, source, e),
+        "entry": study.identity(e),
+    }
 
 
 def run_sweep(raw, plan, cell, stage):
@@ -100,7 +120,10 @@ def run_sweep(raw, plan, cell, stage):
         freeze(folder / "verified.json", verify_sweep(root, plan, source, entry))
     else:
         locked(raw, site, d)
-        src.verified_file(study.dataset_dir(root, d) / "test.json", read_json(raw / "test-banks.json")[site][d])
+        src.verified_file(
+            study.dataset_dir(root, d) / "test.json",
+            read_json(raw / "test-banks.json")[site][d],
+        )
         study.test_stage(root, i, entry=entry)
     print(stage, entry["id"], "complete", flush=True)
 
@@ -122,7 +145,10 @@ def seal(raw, plan):
             source = study.source_for(root, d)
             for bank in source["banks"].values():
                 study.read_bank(bank)
-            if site == "x":
+            if plan["protocol"] == FINAL:
+                for bank in source["probabilities"].values():
+                    src.verified_file(bank["path"], bank["sha256"])
+            elif site == "x":
                 for bank in source["signed"].values():
                     src.verified_file(bank["path"], bank["sha256"])
             if site == "h1":
@@ -141,7 +167,10 @@ def seal(raw, plan):
             require([e["id"] for e in source["entries"]] == expected, "Incomplete inventory")
             for e in source["entries"]:
                 verified = verify_sweep(root, plan, source, e)
-                require(verified == read_json(study.model_location(root, e) / "verified.json"), "Changed sweep")
+                require(
+                    verified == read_json(study.model_location(root, e) / "verified.json"),
+                    "Changed sweep",
+                )
                 record["validation_records"][e["id"]] = verified["records"]
                 record["caches"][e["id"]] = verified["caches"]
         record["selections"] = [
@@ -154,7 +183,9 @@ def seal(raw, plan):
 
 
 def locked(raw, site, d):
-    combined = read_json(src.verified_file(raw / "selection_lock.json", read_json(raw / "seal.json")["sha256"]))
+    combined = read_json(
+        src.verified_file(raw / "selection_lock.json", read_json(raw / "seal.json")["sha256"])
+    )
     src.verified_file(raw / "config.yaml", combined["config"])
     for name, checksum in combined["sites"].items():
         src.verified_file(raw / name / "test-lock.json", checksum)
@@ -183,7 +214,11 @@ def main(raw, stage, i):
     src.verified_file(raw / "config.yaml", read_json(raw / "manifest.json")["config_sha256"])
     plan = study.plan_for(raw)
     jobs = cells(plan, True)
-    if stage == "audit":
+    if plan["protocol"] == FINAL and stage in ("pilot", "train"):
+        from .final_joint import execute
+
+        execute(raw, plan, jobs, stage, i)
+    elif stage == "audit":
         for d in DATASETS:
             audit(raw, plan, d)
     elif stage == "pilot":
@@ -195,7 +230,10 @@ def main(raw, stage, i):
                     fitted[cell[1:3]] = row
                     require(row["quality"]["select"]["l0"] > 0, "Collapsed pilot")
             check_pair(fitted["x", "joint_pre"], fitted["x", "joint_three"])
-        save_json(raw / "pilots.json", sorted(str(p) for p in raw.glob("fits/*/pilot/*/metrics.json")))
+        save_json(
+            raw / "pilots.json",
+            sorted(str(p) for p in raw.glob("fits/*/pilot/*/metrics.json")),
+        )
     elif stage == "train":
         require(len(read_json(raw / "pilots.json")) == 6, "Missing pilot")
         for cell in jobs[i::2]:
@@ -205,7 +243,8 @@ def main(raw, stage, i):
             inventory(raw, plan, d)
     elif stage in ("fit", "test"):
         workers = plan["cpu_workers"]
-        batch = cells(plan)[i * workers : (i + 1) * workers]
+        size = workers * (plan.get("test_batches", 1) if stage == "test" else 1)
+        batch = cells(plan)[i * size : (i + 1) * size]
         with ProcessPoolExecutor(max_workers=workers) as pool:
             tasks = [pool.submit(run_sweep, raw, plan, cell, stage) for cell in batch]
             for task in tasks:

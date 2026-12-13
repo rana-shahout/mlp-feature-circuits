@@ -11,7 +11,7 @@ from ..artifacts import read_json, save_json
 from . import batchtopk_report as legacy
 from . import batchtopk_sources as src
 from . import batchtopk_study as study
-from .joint_sources import base, cells
+from .joint_sources import FINAL, OUTPUTS, base, cells
 from .joint_study import locked
 from .report import write_csv
 from .site_report import FIELDS, KEY, achieved, aggregate, cost
@@ -25,6 +25,13 @@ STYLE = {
     "joint_pre": ("JOINT_pre", "#7041ae", "X"),
     "joint_three": ("JOINT_three", "#bf264c", "P"),
 }
+
+
+FINAL_STYLE = {k: v for k, v in STYLE.items() if k in ("raw", "sae", "tc", "oa")} | {
+    "joint_probs": ("JOINT", "#bf264c", "P"),
+    "joint_logits": ("JOINT_logits", "#7041ae", "X"),
+}
+CAPTION = "JOINT targets softmax(ℓ) at T = 1. JOINT_logits targets ℓ = W2(h1). CART predicts ℓ throughout."
 
 
 def validate_point(root, entry, row):
@@ -50,7 +57,8 @@ def read_locked(raw, plan):
             manifests[site][d] = source
             bank = read_json(
                 src.verified_file(
-                    study.dataset_dir(root, d) / "test.json", read_json(raw / "test-banks.json")[site][d]
+                    study.dataset_dir(root, d) / "test.json",
+                    read_json(raw / "test-banks.json")[site][d],
                 )
             )
             _, y, t = study.read_bank(bank)
@@ -78,7 +86,7 @@ def read_locked(raw, plan):
                             "encoder",
                         )
                     }
-                    if e["objective"].startswith("joint_"):
+                    if e["objective"] in ("joint_pre", "joint_three"):
                         values.update(
                             q["select"],
                             dead=q["dead"],
@@ -93,7 +101,28 @@ def read_locked(raw, plan):
                             direct=q["direct_nmse"],
                             preserved=q["preservation_nmse"],
                         )
-                    quality.append(values | {"flags": q["flags"], "stable": q["stable"], "job": record["job"]})
+                    if e["objective"] in OUTPUTS:
+                        import torch
+
+                        state = torch.load(e["checkpoint"], weights_only=True, map_location="cpu")
+                        values.update(
+                            target=e["target"]["method"],
+                            variance_u=float(state["best"]["variance"][0]),
+                            variance_output=float(state["best"]["variance"][1]),
+                            selection=state["selection"]["reason"],
+                            fit_l0=record["fit"]["l0"],
+                            fit_direct=record["fit"]["ly"],
+                            fit_lx=record["fit"]["lx"],
+                            probe=record["probe"]["selected"]["select"]["nmse"],
+                        )
+                    quality.append(
+                        values
+                        | {
+                            "flags": q["flags"],
+                            "stable": q["stable"],
+                            "job": record["job"],
+                        }
+                    )
                 folder = study.model_location(root, e)
                 for name, checksum in sealed["validation_records"][e["id"]].items():
                     row = read_json(src.verified_file(folder / name, checksum))
@@ -102,20 +131,32 @@ def read_locked(raw, plan):
                     require(test["fit_record_sha256"] == checksum, "Unpaired TEST record")
                     scores = {k: row.pop(k) for k in ("fit", "validation")}
                     scores["test"] = test["test"]
-                    rows.extend(row | v | {"split": k, "test_job": test["test_job"]} for k, v in scores.items())
+                    rows.extend(
+                        row | v | {"split": k, "test_job": test["test_job"]} for k, v in scores.items()
+                    )
     return rows, choices, refs, quality, manifests
 
 
 def differences(rows, contrast):
     def key(r):
-        return tuple(r[k] for k in (*KEY, "site", "replication", "tree_seed")) + (study.identity(r["options"]),)
+        return tuple(r[k] for k in (*KEY, "site", "replication", "tree_seed")) + (
+            study.identity(r["options"]),
+        )
 
     index = {key(r): r for r in rows}
     require(len(index) == len(rows), "Duplicate replica")
     result, groups = [], defaultdict(list)
     for row in rows:
         f, site = row["objective"], row["site"]
-        if contrast == "three-minus-pre":
+        if contrast == "probs-minus-logits":
+            if f != "joint_probs":
+                continue
+            ref = row | {"objective": "joint_logits"}
+        elif contrast == "tc":
+            if f not in OUTPUTS:
+                continue
+            ref = row | {"objective": "tc"}
+        elif contrast == "three-minus-pre":
             if (site, f) != ("x", "joint_three"):
                 continue
             ref = row | {"objective": "joint_pre"}
@@ -150,6 +191,7 @@ def differences(rows, contrast):
 
 
 def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
+    styles = FINAL_STYLE if plan.get("protocol") == FINAL else STYLE
     factor = 100 if y == "accuracy" else 1
     for f in families:
         points = [
@@ -162,10 +204,16 @@ def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
             and r["split"] == "test"
             and r["min_samples_leaf"] == 1
         ]
-        points.sort(key=lambda r: (r["study"] != "constant", r["budget"] is None, r["budget"] or 0))
+        points.sort(
+            key=lambda r: (
+                r["study"] != "constant",
+                r["budget"] is None,
+                r["budget"] or 0,
+            )
+        )
         require(points and all(r["n"] == 5 for r in points), "Missing plot points")
-        label, color, marker = STYLE[f]
-        bold = f.startswith("joint")
+        label, color, marker = styles[f]
+        bold = f in (*OUTPUTS, "joint_three", "joint_pre")
         ax.errorbar(
             range(len(points)) if x == "budget" else [r[x] for r in points],
             [factor * r[y] for r in points],
@@ -178,7 +226,7 @@ def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
             elinewidth=0.7,
             ms=5 if bold else 3,
             mfc=color if bold else "white",
-            ls="--" if f == "joint_three" else "-",
+            ls="--" if f in ("joint_three", "joint_probs") else "-",
             alpha=1 if bold else 0.82,
         )
     if y == "accuracy":
@@ -186,7 +234,10 @@ def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
     if x == "budget":
         budgets = [0, *plan["depth_budgets"]]
         ax.set_xticks(
-            range(len(budgets)), ["∞" if n is None else str(n) for n in budgets], fontsize=8, rotation=45
+            range(len(budgets)),
+            ["∞" if n is None else str(n) for n in budgets],
+            fontsize=8,
+            rotation=45,
         )
     if x == "nodes":
         ax.set_xscale("log")
@@ -200,7 +251,11 @@ def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
         }[x]
     )
     ax.set_ylabel(
-        {"accuracy": "Task accuracy (%)", "nmse": "Teacher-logit NMSE", "nodes": "Realized total nodes"}[y]
+        {
+            "accuracy": "Task accuracy (%)",
+            "nmse": "Teacher-logit NMSE",
+            "nodes": "Realized total nodes",
+        }[y]
     )
     ax.set_title(f"{d.upper()} · {site}")
     ax.grid(alpha=0.2)
@@ -208,6 +263,7 @@ def panel(ax, rows, d, site, families, sweep, x, y, teacher, plan):
 
 def plots(folder, rows, refs, plan):
     folder.mkdir(exist_ok=True)
+    final = plan.get("protocol") == FINAL
     names = []
     for name, sweep, x, y in [
         ("depth-accuracy", "depth", "budget", "accuracy"),
@@ -228,9 +284,9 @@ def plots(folder, rows, refs, plan):
                 label=n + (" (x only)" if f == "joint_three" else ""),
                 marker=m,
                 color=c,
-                ls="--" if f == "joint_three" else "-",
+                ls="--" if f in ("joint_three", "joint_probs") else "-",
             )
-            for f, (n, c, m) in STYLE.items()
+            for f, (n, c, m) in (FINAL_STYLE if final else STYLE).items()
         ]
         if y == "accuracy":
             handles.append(Line2D([], [], color="#555555", ls=":", label="Teacher"))
@@ -239,7 +295,7 @@ def plots(folder, rows, refs, plan):
             ncol=len(handles),
             loc="upper center",
             frameon=False,
-            title="Mean ± sample SD across five replicas",
+            title="Mean ± sample SD across five replicas" + (" · " + CAPTION if final else ""),
         )
         fig.tight_layout(rect=(0, 0, 1, 0.94))
         legacy.export(fig, folder, name)
@@ -348,11 +404,15 @@ def report(raw, plan):
     save_json(bundle / "source-manifest.json", manifests)
     save_json(bundle / "teacher.json", refs)
     save_json(
-        bundle / "validation-lock.json", {s: read_json(raw / s / "test-lock.json") for s in plan["inventory"]}
+        bundle / "validation-lock.json",
+        {s: read_json(raw / s / "test-lock.json") for s in plan["inventory"]},
     )
     write_csv(bundle / "metrics.csv", rows)
     write_csv(bundle / "aggregates.csv", ag)
-    write_csv(bundle / "coverage.csv", [{k: r[k] for k in (*KEY, "site", "n", "seed_status")} for r in ag])
+    write_csv(
+        bundle / "coverage.csv",
+        [{k: r[k] for k in (*KEY, "site", "n", "seed_status")} for r in ag],
+    )
     write_csv(bundle / "validation-selected.csv", choices)
     write_csv(bundle / "dictionary-quality.csv", quality)
     write_csv(
@@ -363,9 +423,18 @@ def report(raw, plan):
             if r["split"] == "test"
         ],
     )
-    for contrast in ("raw", "sae", "h1-minus-x", "three-minus-pre"):
+    final = plan["protocol"] == FINAL
+    for contrast in (
+        ("tc", "probs-minus-logits") if final else ("raw", "sae", "h1-minus-x", "three-minus-pre")
+    ):
         seeds, averages = differences(rows, contrast)
-        prefix = "paired" if contrast == "three-minus-pre" else contrast
+        prefix = "paired" if contrast in ("three-minus-pre", "probs-minus-logits") else contrast
         write_csv(bundle / f"{prefix}-deltas.csv", seeds)
         write_csv(bundle / f"{prefix}-aggregates.csv", averages)
-    summary(bundle, averages, choices, plots(bundle / "figures", ag, refs, plan))
+    figures = plots(bundle / "figures", ag, refs, plan)
+    if final:
+        from .final_report import publish
+
+        publish(bundle, plan, rows, averages, figures)
+    else:
+        summary(bundle, averages, choices, figures)

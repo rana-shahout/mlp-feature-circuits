@@ -1,4 +1,4 @@
-"""Provenance, frozen development data and the asymmetric JOINT inventory."""
+"""Provenance, frozen development data and versioned JOINT inventories."""
 
 import os
 from pathlib import Path
@@ -18,7 +18,27 @@ from .site_sources import DATASETS, archive, freeze, hidden, require, verify_exp
 CONTROLS = ("raw", "sae", "tc", "oa")
 
 
+FINAL = "cart-joint-final-v1"
+OUTPUTS = ("joint_probs", "joint_logits")
+
+
 def cells(plan, learned_only=False):
+    if plan["protocol"] == FINAL:
+        require(
+            tuple(plan["datasets"]) == DATASETS
+            and plan["inventory"] == {site: [*CONTROLS, *OUTPUTS] for site in ("x", "h1")}
+            and len(plan["cart_seeds"]) == len(plan["dictionary_seeds"]) == 5,
+            "Wrong final inventory",
+        )
+        return [
+            (d, site, f, i)
+            for d in DATASETS
+            for site, methods in plan["inventory"].items()
+            for f in methods
+            if not learned_only or f in OUTPUTS
+            for i in range(5)
+        ]
+    require(plan["protocol"] == "cart-joint-pre-vs-three-v1", "Unknown study")
     require(
         tuple(plan["datasets"]) == DATASETS
         and plan["weights"] == named_joint.WEIGHTS
@@ -77,7 +97,8 @@ def audit(raw, plan, d):
     bundle = Path(os.environ["MLP_POOL_ROOT"]) / "results"
     meta, v1 = src.completed_source(bundle / plan["reference"])
     require(
-        v1 == Path(os.environ["MLP_RUNS"]) / plan["reference"] and meta["git_commit"] == plan["reference_code"],
+        v1 == Path(os.environ["MLP_RUNS"]) / plan["reference"]
+        and meta["git_commit"] == plan["reference_code"],
         "Wrong v1 source",
     )
     src.verified_file(v1 / "config.yaml", plan["reference_config"])
@@ -150,8 +171,32 @@ def audit(raw, plan, d):
         features, y, _ = study.read_bank(split_banks[site]["select"])
         np.testing.assert_allclose(u, features, atol=2e-5, rtol=2e-5)
         np.testing.assert_array_equal(sy, y)
+    final = plan["protocol"] == FINAL
+    if final:
+        from .final_joint import historical, targets
+
+        require(
+            read_json(q / "choices" / d / "joint.json")["chain"] == chain,
+            "Different original JOINT recipe",
+        )
+        require(
+            schedule["family"] == "joint" and schedule["schema"] == 4 and schedule["gate"] == "batchtopk",
+            "Wrong recipe",
+        )
+        hashes = {f: {} for f in OUTPUTS}
+        probabilities = {}
+        for role, logits in (("fit", fy), ("select", sy)):
+            path = directory / f"{role}-probabilities.pt"
+            expected = targets("joint_probs", logits)
+            if not path.exists():
+                save_torch(path, expected)
+            stored = torch.load(path, map_location="cpu", weights_only=True)
+            torch.testing.assert_close(stored, expected)
+            probabilities[role] = {"path": str(path), "sha256": digest(path)}
+            hashes["joint_probs"][role] = tensor_hash(stored)
+            hashes["joint_logits"][role] = tensor_hash(logits)
     signed = {}
-    for role, inputs in (("fit", fx), ("select", sx)):
+    for role, inputs in () if final else (("fit", fx), ("select", sx)):
         path = directory / f"{role}-pre.npy"
         pre = torch.cat([net.W1(chunk) for chunk in inputs.split(2048)]).detach().numpy()
         require(pre.min() < 0 < pre.max(), "Expected signed preactivations")
@@ -163,7 +208,10 @@ def audit(raw, plan, d):
     for site in plan["inventory"]:
         dest = study.dataset_dir(raw / site, d)
         dest.mkdir(parents=True, exist_ok=True)
-        freeze(dest / "refinement.json", read_json(study.dataset_dir(v1, d) / "refinement.json"))
+        freeze(
+            dest / "refinement.json",
+            read_json(study.dataset_dir(v1, d) / "refinement.json"),
+        )
         inputs = study.read_bank(split_banks[site]["fit"])[0]
         controls = []
         for e in original[site]["entries"]:
@@ -172,7 +220,8 @@ def audit(raw, plan, d):
                 continue
             expected = base(plan, d, site, f, e["replication"])
             require(
-                all(e[k] == v for k, v in expected.items() if k not in ("id", "site")), "Control seed mismatch"
+                all(e[k] == v for k, v in expected.items() if k not in ("id", "site")),
+                "Control seed mismatch",
             )
             if f != "raw":
                 prov = e["checkpoint_provenance"]
@@ -199,7 +248,10 @@ def audit(raw, plan, d):
             "reference_lock": plan["reference_lock"],
             "config": digest(raw / "config.yaml"),
         }
-        if site == "x":
+        if final:
+            info.update(output_hashes=hashes, recipe=quality, probabilities=probabilities)
+            info["logits"] = historical(original[site], info, plan, inputs, v1, q)
+        elif site == "x":
             info["signed"] = signed
         if site == "h1":
             path = src.verified_file(study.dataset_dir(v1, d) / "prefix.pt", hsrc["prefix_sha256"])
@@ -257,7 +309,10 @@ def train(raw, plan, cell, pilot=False):
     init = initial(fx, fy, s)
     if site == "x" and f == "joint_three":
         pre = recipe(info["schedule"], plan, site, "joint_pre", label["seed"], pilot)
-        require(init == initial(fx, {k: fy[k] for k in pre["weights"]}, pre), "Unmatched initialization")
+        require(
+            init == initial(fx, {k: fy[k] for k in pre["weights"]}, pre),
+            "Unmatched initialization",
+        )
     prov = info["teacher"]["provenance"] | {
         "site": site,
         "targets_by_head": hashes,
@@ -271,7 +326,10 @@ def train(raw, plan, cell, pilot=False):
     with lock(folder / ".lock"):
         if (folder / "metrics.json").exists():
             row = read_json(folder / "metrics.json")
-            require(row["settings"] == s and row["checkpoint_provenance"] == prov, "Changed training identity")
+            require(
+                row["settings"] == s and row["checkpoint_provenance"] == prov,
+                "Changed training identity",
+            )
             src.checked_encoder(row)
             return row
         model, history, index, _ = optimization.fit(s, prov, info["targets"], net, *data, path)

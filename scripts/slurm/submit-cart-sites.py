@@ -24,7 +24,18 @@ JOINT = "cart-joint-pre-vs-three"
 JOINT_HEADING = "## Direction 1 — JOINT_pre versus JOINT_three CART"
 
 
-def register(name=NAME):
+FINAL = "cart-joint-final-v1"
+
+
+def heading(name):
+    return {
+        FINAL: "## Direction 1 — JOINT versus JOINT_logits CART",
+        JOINT: JOINT_HEADING,
+        NAME: HEADING,
+    }[name]
+
+
+def register(name=FINAL):
     config = Path(f"configs/framework/{name}.yaml")
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     frozen = subprocess.check_output(["git", "show", f"{commit}:{config}"])
@@ -39,7 +50,7 @@ def register(name=NAME):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.mkdir()
         (path / "config.yaml").write_bytes(frozen)
-    if name == JOINT:
+    if name in (JOINT, FINAL):
         for site in plan["inventory"]:
             (raw / site).mkdir()
             (raw / site / "config.yaml").write_bytes(frozen)
@@ -67,18 +78,21 @@ def register(name=NAME):
             "status": "planned",
             "checkpoint_paths": [],
             "gpu_type": None,
-            "seeds": {"cart": plan["cart_seeds"], "dictionary": plan["dictionary_seeds"]},
+            "seeds": {
+                "cart": plan["cart_seeds"],
+                "dictionary": plan["dictionary_seeds"],
+            },
             "slurm_job_ids": [],
             "jobs": [],
         },
     )
-    index(bundle, "planned", JOINT_HEADING if name == JOINT else HEADING)
+    index(bundle, "planned", heading(name))
     print(raw, flush=True)
     return raw
 
 
 def stages(plan):
-    if plan["protocol"] == JOINT + "-v1":
+    if plan["protocol"] in (JOINT + "-v1", FINAL):
         from math import ceil
 
         from src.framework.direction1.cart.joint_sources import cells
@@ -87,12 +101,12 @@ def stages(plan):
         return {
             "audit": (1, 25),
             "pilot": (1, 15),
-            "train": (2, 60),
+            "train": (2, 20 if plan["protocol"] == FINAL else 60),
             "inventory": (1, 25),
-            "fit": (groups, 150),
+            "fit": (groups, 60 if plan["protocol"] == FINAL else 150),
             "seal": (1, 90),
             "prepare": (1, 15),
-            "test": (groups, 30),
+            "test": (ceil(groups / plan.get("test_batches", 1)), 15 if plan["protocol"] == FINAL else 30),
             "report": (1, 90),
             "collect": (1, 10),
         }
@@ -119,8 +133,8 @@ def launch(raw, start):
     bundle = Path(info["bundle"])
     meta = read_json(bundle / "metadata.json")
     plan = yaml.safe_load((raw / "config.yaml").read_text())
-    joint = plan["protocol"] == JOINT + "-v1"
-    config = Path(f"configs/framework/{JOINT}.yaml") if joint else CONFIG
+    joint = plan["protocol"] in (JOINT + "-v1", FINAL)
+    config = Path(f"configs/framework/{raw.parent.name}.yaml") if joint else CONFIG
     if any(
         digest(p) != info["config_sha256"]
         for p in (raw / "config.yaml", bundle / "config.yaml", raw / "code" / config)
@@ -176,17 +190,25 @@ def launch(raw, start):
         meta["slurm_job_ids"].append(job["id"])
         meta["status"] = "running"
         save_json(bundle / "metadata.json", meta)
-        index(bundle, "running", JOINT_HEADING if joint else HEADING)
+        index(bundle, "running", heading(raw.parent.name))
         print(stage, dependency, flush=True)
 
 
 def status(raw):
     bundle = Path(read_json(raw / "manifest.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
-    joint = raw.parent.name == JOINT
+    joint = raw.parent.name in (JOINT, FINAL)
     ids = ",".join(map(str, meta["slurm_job_ids"]))
     states = subprocess.check_output(
-        ["sacct", "-X", "-nP", "-j", ids, "-o", "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES"],
+        [
+            "sacct",
+            "-X",
+            "-nP",
+            "-j",
+            ids,
+            "-o",
+            "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES",
+        ],
         text=True,
     )
     (bundle / "slurm.txt").write_text(states)
@@ -223,7 +245,7 @@ def status(raw):
                     )
             write_csv(bundle / "partial-coverage.csv", coverage)
         save_json(bundle / "metadata.json", meta)
-        index(bundle, meta["status"], JOINT_HEADING if joint else HEADING)
+        index(bundle, meta["status"], heading(raw.parent.name))
     print(meta["status"], len(records), "dictionary stages", flush=True)
 
 
@@ -231,10 +253,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["submit", "resume", "status"])
     parser.add_argument("raw", nargs="?", type=Path)
-    parser.add_argument("--joint", action="store_true", help="Register the JOINT_pre versus JOINT_three study")
+    parser.add_argument("--joint", action="store_true", help="Run the default final-output comparison")
+    parser.add_argument(
+        "--legacy-sites",
+        action="store_true",
+        help="Register the original x versus h1 study",
+    )
     parser.add_argument("--start", default="audit")
     args = parser.parse_args()
     if args.action == "status":
         status(args.raw)
     else:
-        launch(register(JOINT if args.joint else NAME) if args.action == "submit" else args.raw, args.start)
+        launch(
+            register(NAME if args.legacy_sites else FINAL) if args.action == "submit" else args.raw,
+            args.start,
+        )
