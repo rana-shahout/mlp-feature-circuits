@@ -137,7 +137,8 @@ def test_finalize_and_collect(tmp_path, monkeypatch):
         raw.mkdir(parents=True)
         (raw / "manifest.json").write_text(json.dumps(dict(bundle=str(bundle))))
         collect(raw)
-        assert calls[-1][-3:] == [key, str(bundle), "--finalize"]
+        assert calls[-2][-3:] == [key, str(bundle), "--finalize"]
+        assert calls[-1][-1] == "scripts/slurm/submit-decoder.py"
 
 
 def test_verified_accounting_requires_every_array_member():

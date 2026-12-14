@@ -357,6 +357,11 @@ def collect(raw):
         bundle = read_json(raw / "manifest.json")["bundle"]
         publisher = Path.home() / "mlp-feature-circuits/scripts/publish_figures.py"
         subprocess.run(["python", str(publisher), keys[raw.parent.name], bundle, "--finalize"], check=True)
+        # The gallery update is isolated from the research checkout. Use its committed
+        # runner to pair the newly verified parent with the other latest protocol.
+        repo = publisher.parents[1]
+        subprocess.run(["python", "scripts/slurm/submit-decoder.py"], cwd=repo,
+                       env=dict(os.environ, PYTHONPATH=str(repo)), check=True)
 
 
 if __name__ == "__main__":

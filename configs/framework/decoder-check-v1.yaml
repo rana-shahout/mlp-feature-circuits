@@ -1,0 +1,11 @@
+protocol: decoder-check-v1
+sources: [cart-joint-final-v1, cart-vector-majority-v1]
+inventory:
+  dnf: [raw, sae, tc, oa, joint_probs, joint_logits]
+  mnist: [raw, sae, tc, oa, joint_probs, joint_logits]
+  absolute-value: [raw, sae, tc, oa, joint_vector]
+  recursive-majority: [raw, sae, tc, oa, joint_probs, joint_logits]
+sites: [x, h1]
+selection: Lowest five-replica mean validation teacher NMSE over fitted primary depth and leaf sweeps, then mean nodes, realized depth and configuration ID. No common historical single optimum.
+replicas: 5
+batch: 2048

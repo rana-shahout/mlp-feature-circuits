@@ -61,7 +61,12 @@ class Study:
     captions: dict
 
 
+DECODER = "direction1/decoder-check"
 STUDIES = {
+    DECODER: Study("decoder-check-v1","main","Decoder versus CART","DNF, MNIST, absolute value and recursive majority",
+        "direction1/cart/decoder_check.py",
+        "Native heads use the trained affine map. Reconstruction keeps the teacher suffix. Absolute JOINT regresses continuous teacher outputs. Function error uses |x|. For classification, "+CLASS+" "+CART,
+        {d:d+" · native head, reconstruction and selected CART" for d in ("dnf","mnist","absolute-value","recursive-majority")}),
     FINAL: Study(
         "cart-joint-final-v1", "main", "Final-output CART", "Signed DNF and MNIST",
         "direction1/cart/joint_report.py", CLASS + "\n\n" + CART,
@@ -126,7 +131,7 @@ def created(run):
     return datetime.strptime(stamp, "%Y%m%dt%H%M%Sz").replace(tzinfo=timezone.utc)
 
 
-def jobs(meta, local, vector=False):
+def jobs(meta, local, vector=False, diagnostic=False):
     """Collectors are consumers. Require every upstream task including the report."""
     if local:
         ids = meta["slurm_job_ids"]
@@ -136,6 +141,9 @@ def jobs(meta, local, vector=False):
         stages = {j["stage"]: j for j in meta["jobs"]}
         required = {"audit", "pilot", "train", "inventory", "seal", "prepare", "test", "report"}
         required |= {"base", "cache", "profile", "forest", "refine", "extra", "verify"} if vector else {"fit"}
+        if diagnostic:
+            required = {"audit","evaluate","report"}
+            require(stages["evaluate"]["count"]==46,"Missing evaluations")
         require(required <= stages.keys(), "Missing required stage")
         expected = set()
         for name in required:
@@ -212,11 +220,12 @@ def verify(key, bundle, finalize):
     else:
         require(registration["git_commit"] == code and meta["run_id"] == registration["run_id"] == bundle.name,
                 "Incorrect generating commit or run")
-        require(meta["seeds"] == dict(cart=plan["cart_seeds"], dictionary=plan["dictionary_seeds"]),
+        if key != DECODER:
+            require(meta["seeds"] == dict(cart=plan["cart_seeds"], dictionary=plan["dictionary_seeds"]),
                 "Seed mismatch")
         require(not read(bundle / "failures.json"), "Recorded failures")
     start = created(bundle.name)
-    end = jobs(meta, local, key == VECTOR)
+    end = jobs(meta, local, key == VECTOR, key == DECODER)
     completed = meta.get("completed_at_utc") or end
     require(datetime.fromisoformat(completed) >= start, "Invalid completion date")
     with tempfile.TemporaryDirectory() as tmp:
