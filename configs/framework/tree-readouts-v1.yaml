@@ -1,0 +1,47 @@
+protocol: tree-readouts-v1
+source_commit: 0de19c49aff01fabf2d9ae420ad42ea9119579db
+decoder: direction1/decoder-check-v1/20261214t161359z-0d4bf8d9-79f4-4745-8b52-485ddd7a5b63
+choices_sha256: da0f0ec430b5984c50df93434dae055fa62dc7656c113c52fd9f99d84d62f419
+distillation: direction1/feature-mlp-distillation-v1/20261214t181058z-640144cb-47cd-4ca5-972e-39d4d1a81067
+distillation_sha256: da21fd6fbd114c772204efd0c6fa4edae278d44105aa59e1a6a2d8686bf79ac1
+source_jobs: [33080093, 33081634, 33086411, 33086430, 33086432]
+replay_nodes: [node1923, node2010, node2023, node2104, node2112, node2312, node2316, node3623]
+sites: [x, h1]
+inventory:
+  dnf: &cls [raw, sae, tc, oa, joint_probs, joint_logits]
+  mnist: *cls
+  absolute-value: [raw, sae, tc, oa, joint_vector]
+  recursive-majority: *cls
+  majority-t4: *cls
+seeds:
+  trees: [4043,4049,4051,4057,4073]
+  majority: [27043,27047,27059,27061,27067]
+  recursive-majority: &rm [24107,24109,24113,24121,24133]
+  majority-t4: *rm
+  dnf: &dict [7143,7144,7145,7146,7147]
+  mnist: *dict
+  absolute-value: [75011,75013,75017,75029,75037]
+development: first paired replica on T2 (overlaps final evaluation), separate seed 27041/24103 on T4. Validation only.
+agreement_targets: [0.9,0.95,0.98,0.99]
+nmse_targets: [0.1,0.05,0.02,0.01]
+grid:
+  ridge:
+    - {alpha: 1.0, solver: cholesky, fit_intercept: true}
+    - {alpha: 100.0, solver: cholesky, fit_intercept: true}
+  cart:
+    - {max_leaf_nodes: 128, min_samples_leaf: 4}
+    - {max_leaf_nodes: 1024, min_samples_leaf: 16, ccp_alpha: 0.00001}
+    - {max_leaf_nodes: null, min_samples_leaf: 1}
+  forest:
+    - {max_leaf_nodes: 32, n_estimators: 4, max_features: sqrt, min_samples_leaf: 16, bootstrap: true}
+    - {max_leaf_nodes: 512, n_estimators: 12, max_features: 0.1, min_samples_leaf: 4, bootstrap: true}
+    - {max_leaf_nodes: 4096, n_estimators: 16, max_features: sqrt, min_samples_leaf: 1, bootstrap: true}
+  extra:
+    - {max_leaf_nodes: 32, n_estimators: 4, max_features: sqrt, min_samples_leaf: 16, bootstrap: false}
+    - {max_leaf_nodes: 512, n_estimators: 12, max_features: 0.1, min_samples_leaf: 4, bootstrap: false}
+    - {max_leaf_nodes: 4096, n_estimators: 16, max_features: sqrt, min_samples_leaf: 1, bootstrap: false}
+  coordinate:
+    - {total_leaves: 128, min_samples_leaf: 4, max_features: sqrt}
+    - {total_leaves: 1024, min_samples_leaf: 16, max_features: 1.0}
+    - {total_leaves: 16384, min_samples_leaf: 1, max_features: sqrt}
+t4_cache_manifest: 3588bcf2ffe9ef56be8f46850bb876c5a9af1ae250c1fed82f48b50d4a5a67da
