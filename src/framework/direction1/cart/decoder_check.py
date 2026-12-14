@@ -129,10 +129,19 @@ def site_suffix(net, site):
     return net if site == "x" else net.W2
 
 
-def parity(enc, model, u, cached):
+def parity(enc, model, u, cached, audit=None):
     z = enc(u)
-    for other in (model.encoder(u), cached):
-        require(torch.equal(z != 0, other != 0), "Feature support mismatch")
+    for name, other in (("checkpoint", model.encoder(u)), ("cache", cached)):
+        mask = (z != 0) != (other != 0)
+        if mask.any():
+            margin = (enc.scores(u)[mask] - enc.cutoff).abs().max().item()
+            raise ValueError(
+                f"Feature support mismatch {name}, {int(mask.sum())} flips at most {margin:g} from cutoff"
+            )
+        if audit is not None:
+            audit["support_differences"] = 0
+            k = name + "_max_abs"
+            audit[k] = max(audit.get(k, 0.0), (z - other).abs().max().item())
         torch.testing.assert_close(z, other, atol=2e-6, rtol=2e-5)
     return cached
 
@@ -295,11 +304,20 @@ def evaluate(choice, i):
             z = torch.from_numpy(u[sl].copy())
             if model is not None:
                 z = parity(
-                    enc, model, z, torch.from_numpy(cache[sl].copy()) if cache is not None else enc(z)
+                    enc,
+                    model,
+                    z,
+                    torch.from_numpy(cache[sl].copy()) if cache is not None else enc(z),
+                    proof[role],
                 )
                 for route, p in predictions(model, z, suffix).items():
                     paths[route].append(p.numpy())
             codes.append(z.numpy())
+        if role == "select" and model is not None:
+            proof[role].pop("cache_max_abs")
+            proof[role]["note"] = (
+                "No CART cache on dictionary SELECT. Shared exported code evaluated once per route."
+            )
         codes = np.concatenate(codes)
         require(np.isfinite(codes).all(), "Nonfinite features")
         proof[role]["features"] = src.fingerprint(codes)
@@ -354,7 +372,17 @@ def evaluate(choice, i):
                     "CART validation drift",
                 )
     return dict(
-        entry=e, rows=output, proof=proof, choice=study.identity(choice), job=os.environ.get("SLURM_JOB_ID")
+        entry=e,
+        rows=output,
+        proof=proof,
+        choice=study.identity(choice),
+        job=os.environ.get("SLURM_JOB_ID"),
+        host=os.uname().nodename,
+        cpu=next(
+            line.split(":", 1)[1].strip()
+            for line in Path("/proc/cpuinfo").read_text().splitlines()
+            if line.startswith("model name")
+        ),
     )
 
 
@@ -416,7 +444,35 @@ def gaps(rows):
                 for k in ("accuracy", "agreement", "nmse", "function_nmse"):
                     if k in r:
                         row[k] = (r[k] - c[k]) * (1 if k in ("accuracy", "agreement") else -1)
-                yield row | dict(budget=budget)
+                yield row | dict(
+                    budget=budget,
+                    tree_options=c["options"],
+                    tree_sha256=c["artifact_sha256"],
+                    n_rows=r["n_rows"],
+                )
+
+
+def verify_metrics(choices, rows):
+    """After locking, compare archived metrics with actual inference on the same split."""
+    original = {}
+    for src_info in {c["source"]["bundle"]: c["source"] for c in choices}.values():
+        path = src.verified_file(Path(src_info["bundle"]) / "metrics.csv", src_info["metrics"])
+        with path.open() as file:
+            for a in csv.DictReader(file):
+                if a["study"] in ("depth", "leaf"):
+                    original[a.get("entry", a.get("id")), a["artifact_sha256"], a["split"]] = a
+    teachers = {}
+    for row in rows:
+        pair = (row["dataset"], row["replication"], row["split"])
+        require(
+            teachers.setdefault(pair, row["teacher_sha256"]) == row["teacher_sha256"], "Unpaired teacher"
+        )
+        if row["route"] != "cart" or row["split"] == "select":
+            continue
+        ref = original[row["entry"], row["artifact_sha256"], row["split"]]
+        for k in ("nodes", "depth", "accuracy", "agreement", "function_nmse", "nmse"):
+            if k in row:
+                require(math.isclose(row[k], float(ref[k]), abs_tol=1e-10), f"Archived CART mismatch {k}")
 
 
 def report(raw, plan, bundle):
@@ -457,10 +513,18 @@ def report(raw, plan, bundle):
                         == expected,
                         "Missing route",
                     )
-                coverage[-1].update(entry=e, sha256=digest(p), proof=result["proof"], job=result["job"])
+                coverage[-1].update(
+                    entry=e,
+                    sha256=digest(p),
+                    proof=result["proof"],
+                    job=result["job"],
+                    host=result["host"],
+                    cpu=result["cpu"],
+                )
                 rows.extend(result["rows"])
     save_json(bundle / "coverage.json", coverage)
     require(all(a["available"] for a in coverage), "Missing artifacts, see coverage.json")
+    verify_metrics(choices, rows)
     ag = list(summarize(rows))
     delta = list(gaps(rows))
     dg = list(summarize(delta))
@@ -482,6 +546,8 @@ def report(raw, plan, bundle):
     comparisons = []
     lines = [
         "# Trained decoders versus frozen CART",
+        "",
+        "Do trained decoders recover the task or teacher outputs from exactly the codes given to CART?",
         "",
         "Exploratory evaluation on previously assessed splits. Five paired replicas per point, mean ± sample SD. "
         + plan["selection"],
@@ -531,6 +597,11 @@ def report(raw, plan, bundle):
                 return f"{a[k] * m:.4g} ± {a[k + '_sd'] * m:.2g}" if k in a else "N/A"
 
             teacher = t["raw", "teacher", "", "test"][task] * scale
+            specs = {
+                c["objective"]: c["trees"]["selected"]["config"]
+                for c in choices
+                if c["dataset"] == d and c["site"] == s
+            }
             ax.axhline(teacher, ls=":", color="black", label="Teacher")
             lines += [
                 "### " + s,
@@ -570,8 +641,9 @@ def report(raw, plan, bundle):
                     gap = dif.get((f, route, "selected", "test"), {})
                     nmse = fmt(a, "nmse") if "nmse" in a else "prob " + fmt(a, "probability_nmse")
                     size = fmt(a, "nodes") + " / " + fmt(a, "depth") if route == "cart" else "—"
+                    constraint = f" · {specs[f][0]} {specs[f][1] or '∞'}" if route == "cart" else ""
                     lines.append(
-                        f"| {names[f]} | {label} | {fmt(t[f, route, budget, 'fit'], task, scale)} | {fmt(a, task, scale)} | {fmt(gap, task, scale)} | {fmt(a, 'agreement')} | {nmse} | {size} |"
+                        f"| {names[f]} | {label}{constraint} | {fmt(t[f, route, budget, 'fit'], task, scale)} | {fmt(a, task, scale)} | {fmt(gap, task, scale)} | {fmt(a, 'agreement')} | {nmse} | {size} |"
                     )
             lines += [
                 "",
@@ -613,6 +685,10 @@ def report(raw, plan, bundle):
                             probability_nmse=row.get("probability_nmse"),
                             cart_nodes=t[f, "cart", "selected", "test"]["nodes"],
                             cart_depth=t[f, "cart", "selected", "test"]["depth"],
+                            cart_task=t[f, "cart", "selected", "test"][task],
+                            cart_nmse=t[f, "cart", "selected", "test"]["nmse"],
+                            cart_agreement=t[f, "cart", "selected", "test"].get("agreement"),
+                            cart_options=specs[f][2],
                             task_gap=gap[task],
                             task_gap_sd=gap[task + "_sd"],
                             logit_or_vector_nmse_gap=gap.get("nmse"),
@@ -626,7 +702,21 @@ def report(raw, plan, bundle):
                         lines.append(
                             f"- {names[f]} · {flag}. The task gap was {fmt(gap, task, scale)} at the locked setting and {fmt(end, task, scale)} without limits. The head led at {count}/{len(panel)} settings. Teacher NMSE gap · {fidelity}."
                         )
-            lines += [""]
+            rec = t["sae", RECON, "", "test"]
+            cap = t["sae", "cart", "selected", "test"]
+            tc = t["tc", DIRECT, "", "test"]
+            tree = t["tc", "cart", "selected", "test"]
+            fit = t["tc", DIRECT, "", "fit"]
+            direction = (
+                "The TC head leads on average. Compare tree budgets and split objectives."
+                if (tc[task] - tree[task]) * sign > 0
+                else "The TC tree matches or exceeds the head. Check decoder fit and deployment gating before attributing error to the representation."
+            )
+            lines += [
+                "",
+                f"TC scores {fmt(fit, task, scale)} on FIT and {fmt(tc, task, scale)} on TEST, versus {fmt(tree, task, scale)} for TEST CART. {direction} SAE with the retained suffix scores {fmt(rec, task, scale)}, versus {fmt(cap, task, scale)} for its tree. This route still uses teacher computation.",
+                "",
+            ]
             ax.set(
                 title=d + " · " + s,
                 xticks=range(len(fs)),
@@ -635,7 +725,7 @@ def report(raw, plan, bundle):
                 xlim=(-0.55, len(fs) - 0.45),
             )
             ax.grid(axis="y", alpha=0.2)
-            ax.legend(loc="lower left", fontsize=8, ncol=2, bbox_to_anchor=(0, 1.07))
+            ax.legend(loc="lower center", fontsize=9, ncol=4, bbox_to_anchor=(0.5, 1.07))
         folder = bundle / "figures"
         folder.mkdir(exist_ok=True)
         for ext in ("pdf", "png"):

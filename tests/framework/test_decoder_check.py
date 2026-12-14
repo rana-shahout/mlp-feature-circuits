@@ -17,6 +17,8 @@ def test_paths():
     u = torch.randn(12, 4)
     model = torch.nn.Module()
     model.encoder = torch.nn.Identity()
+    model.encoder.scores = lambda x: x
+    model.encoder.cutoff = torch.tensor(0.)
     model.input_head = torch.nn.Linear(4, 4)
     model.output_head = torch.nn.Linear(4, 2)
     suffix = torch.nn.Linear(4, 2)
@@ -88,3 +90,75 @@ def test_unpaired():
     for field in ("teacher_sha256", "bank", "seed", "tree_seed"):
         with pytest.raises(ValueError, match="Unpaired"):
             list(gaps([a, a | {"route": "cart", "budget": "selected", field: "wrong"}]))
+
+
+def test_complete_report(tmp_path):
+    """A synthetic one-panel fixture exercises both sites and all four route labels."""
+    from src.framework.direction1.cart.report import write_csv
+    from src.framework.direction1.artifacts import save_json, digest
+    from src.framework.direction1.cart import decoder_check as dc
+
+    raw = tmp_path / "run"
+    bundle = tmp_path / "bundle"
+    raw.mkdir()
+    bundle.mkdir()
+    (raw / "config.yaml").write_text("fixture")
+    plan = dict(inventory={"dnf": ["raw", "sae", "tc"]}, sites=["x", "h1"], selection="fixture")
+    choices = []
+    metrics = []
+    aggregate = []
+    entries = []
+    for j, (d, s, f) in enumerate(dc.cells(plan)):
+        choice = dict(dataset=d, site=s, objective=f, trees={"selected": {"config": ["leaf", "4", "{}"]}})
+        choices.append(choice)
+        aggregate.append(dict(dataset=d, site=s, objective=f, study="leaf", split="test", accuracy=0.75))
+        for i in range(5):
+            name = f"{s}-{f}-{i}"
+            e = dict(id=name, objective=f, replication=i)
+            rows = []
+            for role in ("fit", "validation", "test", "select"):
+                a = dict(
+                    dataset=d,
+                    site=s,
+                    objective=f,
+                    replication=i,
+                    split=role,
+                    seed=i,
+                    tree_seed=i,
+                    teacher_sha256="teacher",
+                    bank=role,
+                    entry=name,
+                    target_space="logits",
+                    n_rows=10,
+                    accuracy=0.75,
+                    agreement=0.75,
+                    nmse=0.32,
+                    budget="",
+                )
+                rows.append(a | dict(route="teacher"))
+                for label in ("selected", "unrestricted"):
+                    c = a | dict(
+                        route="cart", budget=label, options="{}", artifact_sha256=label, nodes=7, depth=3
+                    )
+                    metrics.append(c | dict(study="leaf"))
+                    rows.append(c)
+                if f != "raw":
+                    rows.append(a | dict(route=dc.RECON if f == "sae" else dc.DIRECT, accuracy=0.80))
+            entries.append((j, i, dict(entry=e, rows=rows, job="1", proof={}, host="test", cpu="test")))
+    for n, data in [("metrics", metrics), ("aggregates", aggregate)]:
+        write_csv(tmp_path / (n + ".csv"), data)
+    for choice in choices:
+        choice["source"] = dict(
+            bundle=str(tmp_path),
+            metrics=digest(tmp_path / "metrics.csv"),
+            aggregates=digest(tmp_path / "aggregates.csv"),
+        )
+    for j, i, entry in entries:
+        save_json(raw / f"{j}-{i}.json", entry | dict(choice=dc.study.identity(choices[j])))
+    save_json(raw / "choices.json", choices)
+    save_json(
+        raw / "lock.json", dict(config=digest(raw / "config.yaml"), choices=digest(raw / "choices.json"))
+    )
+    dc.report(raw, plan, bundle)
+    assert (bundle / "figures/dnf.png").is_file()
+    assert "native head ahead" in (bundle / "SUMMARY.md").read_text()

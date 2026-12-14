@@ -45,6 +45,8 @@ if len(sys.argv) > 1:
         ]
     save_json(b / "metadata.json", m)
     index(b, "incomplete", "## Direction 1 — Decoder check")
+    if failures or not (b / "SUMMARY.md").exists():
+        raise RuntimeError(f"Unverified diagnostic. See {b}/failures.json and logs")
     subprocess.run(
         [
             sys.executable,
@@ -79,9 +81,14 @@ else:
             manifest=digest(parent / "source-manifest.json"),
             metrics=digest(parent / "metrics.csv"),
         )
+    supersedes = []
     for prior in (folder / "decoder-check-v1").glob("*/metadata.json"):
         old = read_json(prior)
-        if old.get("parents") == parents and old["status"] in ("running", "planned", "completed"):
+        if old.get("parents") != parents:
+            continue
+        if old["status"] in ("incomplete", "failed"):
+            supersedes.append(old["run_id"])
+        if old["status"] in ("running", "planned", "completed"):
             print("Already registered", prior)
             sys.exit(0)
     rid = datetime.now(timezone.utc).strftime("%Y%m%dt%H%M%Sz-") + str(uuid.uuid4())
@@ -103,6 +110,7 @@ else:
     (raw / "mpl").mkdir()
     m = dict(
         parents=parents,
+        supersedes=supersedes,
         git_commit=commit,
         raw=str(raw),
         bundle=str(b),
@@ -122,6 +130,7 @@ else:
     save_json(b / "metadata.json", m)
     index(b, "planned", "## Direction 1 — Decoder check")
     print(raw, flush=True)
+    plan = study.plan_for(raw)
     prior = None
     partition = "mit_preemptable"
     for stage, n in [
@@ -141,9 +150,14 @@ else:
         ]
         if n > 1:
             args.append(f"--array=0-{n - 1}%16")
+            # Only the inference stage executes the archived GEMM and strict threshold.
+            args.append("--constraint=" + "|".join(plan["replay_nodes"]))
         if prior:
             args += [
-                "--dependency=" + ("afterany" if stage == "collect" else "afterok") + ":" + prior,
+                "--dependency="
+                + ("afterany" if stage in ("report", "collect") else "afterok")
+                + ":"
+                + prior,
                 "--kill-on-invalid-dep=yes",
             ]
         args += list(map(str, [code / "scripts/slurm/decoder-check.sbatch", stage, raw]))
