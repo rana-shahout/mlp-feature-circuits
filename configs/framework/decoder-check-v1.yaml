@@ -11,4 +11,4 @@ replicas: 5
 batch: 2048
 # Engaging node features used for reproducible CPU matrix multiplication.
 # A node assignment never replaces numerical and support checks on every row.
-replay_nodes: [node1923, node2010, node2023, node2104, node2108, node2112, node2312, node2316, node2905, node3623]
+replay_nodes: [node1923, node2010, node2023, node2104, node2112, node2312, node2316, node3623]

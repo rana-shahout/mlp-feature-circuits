@@ -25,6 +25,8 @@ def test_paths():
     z = parity(model.encoder, model, u, u)
     with pytest.raises(ValueError):
         parity(model.encoder, model, u, torch.zeros_like(u))
+    with pytest.raises(ValueError, match="Feature value mismatch"):
+        parity(model.encoder, model, u, torch.nextafter(u, u * 2))
     p = predictions(model, z, suffix)
     torch.testing.assert_close(p[RECON], suffix(model.input_head(u)))
     torch.testing.assert_close(p[DIRECT], model.output_head(u))
@@ -71,7 +73,7 @@ def test_selected_deployment(tmp_path):
             predictions(restored, z, site_suffix(net, site))[DIRECT], model.output_head(z)
         )
         torch.testing.assert_close(restored.input_head.bias, model.input_head.bias)
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError, match="Feature value mismatch"):
             parity(enc, restored, u, enc(u) + enc(u).sign())
 
 

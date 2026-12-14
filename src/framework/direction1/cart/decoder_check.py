@@ -142,7 +142,7 @@ def parity(enc, model, u, cached, audit=None):
             audit["support_differences"] = 0
             k = name + "_max_abs"
             audit[k] = max(audit.get(k, 0.0), (z - other).abs().max().item())
-        torch.testing.assert_close(z, other, atol=2e-6, rtol=2e-5)
+        require(torch.equal(z, other), f"Feature value mismatch {name}")
     return cached
 
 
