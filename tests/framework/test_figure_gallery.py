@@ -153,3 +153,24 @@ def test_verified_accounting_requires_every_array_member():
     assert pub.jobs(meta, False) == DATE
     with pytest.raises(ValueError, match="stage"):
         pub.jobs(meta, False, True)
+
+
+def test_tree_gallery_keeps_distillation(repo):
+    before = pub.push(repo, pub.MLP, RUN, CODE, DATE, images(pub.MLP, "blue"))
+    after = pub.push(repo, pub.TREES, NEW, CODE, DATE, images(pub.TREES, "red"))
+    assert not pub.git(repo, "diff", before, after, "--", f"figures/{pub.MLP}")
+    assert pub.STUDIES[pub.TREES].branch == "tree-readouts-v1"
+    assert len(pub.STUDIES[pub.TREES].captions) == 5
+
+
+def test_tree_accounting():
+    counts = dict(index=1, audit=58, pilot=1, screen=58, fit=58, test=58, report=1)
+    jobs = [dict(stage=k, count=n, id=i) for i, (k, n) in enumerate(counts.items(), 1)]
+    records = [str(j["id"]) + (f"_{i}" if j["count"] > 1 else "") +
+               "|cpu|COMPLETED|0:0||||2026-12-15T01:00:00"
+               for j in jobs for i in range(j["count"])]
+    meta = dict(jobs=jobs, slurm_job_ids=list(range(1, 8)), slurm_records=records)
+    assert pub.jobs(meta, False, trees=True) == DATE
+    records.pop(2)
+    with pytest.raises(ValueError, match="Unverified"):
+        pub.jobs(meta, False, trees=True)
