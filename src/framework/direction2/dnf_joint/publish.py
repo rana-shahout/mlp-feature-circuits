@@ -98,7 +98,7 @@ def submit():
     save_json(raw / "registration.json", identity | dict(bundle=str(bundle)))
     meta = identity | dict(historical_comparison=dict(label="JOINT_logits", bundle=HISTORICAL,
                                                        prediction_target="teacher_logits"),
-                           status="planned", git_commit=commit, seeds=plan["seeds"], slurm_job_ids={},
+                           status="planned", git_commit=commit, source_branch=branch, seeds=plan["seeds"], slurm_job_ids={},
                            gpu_type="l40s", training_partition="mit_normal_gpu", evaluation_partition="mit_normal",
                            checkpoint_paths=[], config_sha256=digest(raw / "config.yaml"), raw=str(raw), commands={})
     update(bundle, meta)
@@ -137,6 +137,8 @@ def submit():
 def reconcile(raw, *, reviewed=False):
     bundle = Path(read_json(raw / "registration.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
+    if meta["status"] == "completed" and meta.get("summary_validated_at_utc"):
+        return
     plan = yaml.safe_load((raw / "config.yaml").read_text())
     identity = protocol_identity(plan)
     training_tasks = tasks(plan)
@@ -191,15 +193,16 @@ def reconcile(raw, *, reviewed=False):
         if not content.startswith(b"%PDF-") or b"/Subtype /Image" in content:
             raise ValueError("Expected a vector PDF")
     complete_time = datetime.fromisoformat(jobs_by_id[jobs["report"]][4]).astimezone(timezone.utc)
-    meta.update(status="completed", completed_at_utc=complete_time.isoformat(),
+    meta.update(status="incomplete", completed_at_utc=complete_time.isoformat(),
                 artifact_checks_at_utc=now().isoformat(), scored_models=sum("accuracy" in r for r in scores["records"]))
-    if reviewed:
-        meta["summary_validated_at_utc"] = now().isoformat()
     relative = bundle.relative_to(bundle.parents[2])
     links = " · ".join(f"[{label}]({relative}/figures/{name}.pdf)"
                        for label, name in zip(("Clause recovery", "Accuracy", "Faithfulness"), FIGURES))
     update(bundle, meta, f"{meta['scored_models']}/{len(scores['records'])} primary models · [Summary]({relative}/SUMMARY.md) · {links}",
-           validated=reviewed)
+           validated=False)
+    publisher = Path.home() / "mlp-feature-circuits/scripts/publish_figures.py"
+    subprocess.run([sys.executable, str(publisher), "direction2/local-replacement",
+                    str(bundle), "--finalize"], check=True)
 
 
 if __name__ == "__main__":

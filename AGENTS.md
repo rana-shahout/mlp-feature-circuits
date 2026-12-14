@@ -18,7 +18,7 @@ At the end of every completed implementation task:
 3. Automatically push the commit to the current intended GitHub branch using the existing SSH remote, without waiting for additional confirmation.
 4. Verify that GitHub has the commit on the intended branch. Report the commit hash, push status, and final Git status in the final summary.
 
-- Never commit credentials, datasets, checkpoints, virtual environments, generated results, or caches.
+- Never commit credentials, datasets, checkpoints, weights, arrays, serialized models, logs, caches, virtual environments or full results. The sole generated-output exception is the managed GitHub gallery described below.
 - Never force-push, overwrite remote changes, or discard existing user changes.
 - If validation fails or a merge conflict occurs, report the issue and stop before pushing.
 - For research experiments, commit the experiment code and frozen configuration before submitting Slurm jobs, and record the commit hash in the experiment metadata.
@@ -48,7 +48,14 @@ At the end of every completed implementation task:
 - Before publishing, verify completion against Slurm and the run artifacts, check the recorded provenance, reconcile the summary and figures with the metrics, and confirm that each required artifact exists and each relative link resolves. Preview the summary in VS Code and check both figure formats for legibility. Record the review time in UTC as `summary_validated_at_utc` in metadata.
 - Keep one row per run in `results/INDEX.md`, with status, key findings, and relative links to the summary and figures. Use pending entries for unavailable artifacts. Keep links to published runs pointed at their unique directories. Serialize index and latest-link updates if multiple runs finish concurrently.
 - Set `results/latest` to a relative symlink to the validated completed run with the newest recorded completion time. Use the run ID to break an exact timestamp tie. Leave the link absent until a run qualifies. To switch it, create a temporary symlink in `results/` with the new relative target, then use `mv -Tf` to replace the previous symlink atomically. Check that the destination is a symlink or absent before replacement and verify that `results/latest/SUMMARY.md` and its embedded figures resolve.
-- Keep generated bundles, index, and external storage links out of Git. Commit the convention and tooling only.
+- Keep generated bundles, the ORCD index and storage links out of Git. The ignored `results` symlink stays in place.
+
+### Automatic GitHub figure publication (all research branches)
+
+- Completion includes automatic verification and publication to [Latest figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures). Commit only managed regular PNG files and their README pages under `figures/` as generated output. Keep all PDFs, metrics and historical runs on ORCD.
+- Use the shared publisher in `~/mlp-feature-circuits/scripts/publish_figures.py` from the final collector, including on experiment branches. Register each new protocol with an explicit study key, expected scope, filenames and locked replay checks. Wire the collector before launching. Run in a CPU allocation with `source setup.sh`. On recovery run `python ~/mlp-feature-circuits/scripts/publish_figures.py STUDY_KEY BUNDLE --finalize` after successful upstream accounting. Omit `--finalize` for a verified completed bundle.
+- Keep the actual code commit and branch in registration. The shared publisher serializes writers and uses an isolated index based on remote main. Research code stays on its source branch. Verify the remote SHA and gallery link. Report any failure and retry safely. Never hand-stage result directories or publish intermediate checkpoints.
+- Keep one current set per study by registration time. Optimize PNGs, reuse identical blobs and publish once per verified report. Normal Git history retains prior revisions. Stable filenames limit directory clutter but do not cap Git storage. Never rewrite history to reclaim space.
 
 ## Environment and validation
 
