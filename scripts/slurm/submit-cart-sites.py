@@ -25,10 +25,12 @@ JOINT_HEADING = "## Direction 1 — JOINT_pre versus JOINT_three CART"
 
 
 FINAL = "cart-joint-final-v1"
+VECTOR = "cart-vector-majority-v1"
 
 
 def heading(name):
     return {
+        VECTOR: "## Direction 1 — Absolute value and recursive majority",
         FINAL: "## Direction 1 — JOINT versus JOINT_logits CART",
         JOINT: JOINT_HEADING,
         NAME: HEADING,
@@ -249,6 +251,92 @@ def status(raw):
     print(meta["status"], len(records), "dictionary stages", flush=True)
 
 
+def vector(raw, start):
+    from src.framework.direction1.cart.vector_run import cells, forest_jobs, profiles
+
+    manifest = read_json(raw / "manifest.json")
+    bundle = Path(manifest["bundle"])
+    meta = read_json(bundle / "metadata.json")
+    if meta["status"] == "completed" or any(
+        digest(p) != manifest["config_sha256"]
+        for p in (
+            raw / "config.yaml",
+            bundle / "config.yaml",
+            raw / "code/configs/framework" / f"{VECTOR}.yaml",
+        )
+    ):
+        raise ValueError("Completed run or changed plan")
+    plan = yaml.safe_load((raw / "config.yaml").read_text())
+    jobs = cells(plan)
+    active = set(subprocess.check_output(["squeue", "--me", "-h", "-o", "%F"], text=True).split())
+    if active.intersection(map(str, meta["slurm_job_ids"])):
+        raise ValueError("Already active")
+    n = plan["shards"]
+    first = {
+        "audit": (1, 30, []),
+        "pilot": (1, 15, ["audit"]),
+        "train": (2, 50, ["pilot"]),
+        "inventory": (1, 30, ["train"]),
+        "cache": (n, 20, ["inventory"]),
+        "profile": (len(profiles(plan, jobs)), 25, ["cache"]),
+    }
+    if start in first:
+        stages = first
+    else:
+        if len(list(raw.glob("profile-*.json"))) != len(profiles(plan, jobs)):
+            raise ValueError("Incomplete full-row profile")
+        import math
+
+        estimate = max(read_json(p)["estimated_128_seconds"] for p in raw.glob("profile-*.json"))
+        minutes = min(720, max(60, math.ceil(estimate / 60 * 3)))
+        stages = {
+            "base": (len(jobs), max(120, minutes), []),
+            "forest": (len(forest_jobs(plan, jobs)), minutes, []),
+            "refine": (1, 20, ["base"]),
+            "extra": (n, 90, ["refine"]),
+            "verify": (n, 60, ["extra", "forest"]),
+            "seal": (1, 45, ["verify"]),
+            "prepare": (1, 20, ["seal"]),
+            "test": (n, 90, ["prepare"]),
+            "report": (1, 60, ["test"]),
+        }
+    submitted = {}
+    for stage in list(stages)[list(stages).index(start) :]:
+        count, minutes, parents = stages[stage]
+        gpu = stage in ("pilot", "train")
+        part = "mit_normal_gpu" if gpu else "mit_normal"
+        mem = "3800M" if stage in ("base", "forest") else "10G"
+        args = [
+            "--parsable",
+            f"--chdir={raw / 'code'}",
+            f"--job-name=vec-{stage}",
+            f"--partition={part}",
+            f"--time={minutes}",
+            f"--mem={mem}",
+            f"--output={bundle}/logs/%x-%A_%a.log",
+        ]
+        if gpu:
+            args.append("--gpus=l40s:1")
+        if count > 1:
+            args.append(f"--array=0-{count - 1}%{min(count, 48)}")
+        deps = [submitted[k] for k in parents if k in submitted]
+        if deps:
+            args += ["--dependency=afterok:" + ":".join(deps), "--kill-on-invalid-dep=yes"]
+        args += [str(raw / "code/scripts/slurm/cart-sites.sbatch"), stage, str(raw), "vector"]
+        subprocess.run(["sbatch", "--test-only", *args], check=True)
+        cmd = ["sbatch", *args]
+        jid = subprocess.check_output(cmd, text=True).strip().split(";")[0]
+        submitted[stage] = jid
+        meta["jobs"].append(
+            {"stage": stage, "id": int(jid), "partition": part, "command": shlex.join(cmd), "count": count}
+        )
+        meta["slurm_job_ids"].append(int(jid))
+        meta["status"] = "running"
+        save_json(bundle / "metadata.json", meta)
+        index(bundle, "running", heading(VECTOR))
+        print(stage, jid, flush=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["submit", "resume", "status"])
@@ -259,9 +347,19 @@ if __name__ == "__main__":
         action="store_true",
         help="Register the original x versus h1 study",
     )
+    parser.add_argument(
+        "--vector", action="store_true", help="Register absolute value and recursive majority"
+    )
     parser.add_argument("--start", default="audit")
     args = parser.parse_args()
-    if args.action == "status":
+    if args.vector or (args.raw and args.raw.parent.name == VECTOR):
+        if args.action == "status":
+            from src.framework.direction1.cart.vector_report import status
+
+            status(args.raw)
+        else:
+            vector(register(VECTOR) if args.action == "submit" else args.raw, args.start)
+    elif args.action == "status":
         status(args.raw)
     else:
         launch(

@@ -5,6 +5,9 @@
 
 source scripts/slurm/common.sh
 export PYTHONPATH="$PWD" OPENBLAS_NUM_THREADS=1 MPLCONFIGDIR="$2/matplotlib"
+if [[ ${3:-} == vector ]]; then
+    exec python -m src.framework.direction1.cart.vector_run "$1" "$2"
+fi
 if [[ $1 == collect ]]; then
     exec python scripts/slurm/submit-cart-sites.py status "$2"
 fi

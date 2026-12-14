@@ -1,0 +1,55 @@
+protocol: cart-vector-majority-v1
+datasets: [absolute-value, recursive-majority]
+sites: [x, h1]
+inventory:
+  absolute-value: [raw, sae, tc, oa, joint_vector]
+  recursive-majority: [raw, sae, tc, oa, joint_probs, joint_logits]
+dictionary_seeds:
+  absolute-value: [75011, 75013, 75017, 75029, 75037]
+  recursive-majority: [24107, 24109, 24113, 24121, 24133]
+cart_seeds: [4043, 4049, 4051, 4057, 4073]
+teachers: [27043, 27047, 27059, 27061, 27067]
+dev_teacher: 27041
+dev_dictionary: 24103
+pilot_steps: 64
+absolute: direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c
+majority: direction1/recursive-majority-27-v1/20261210t211805z-5614a525-b648-4602-95f7-1c74081aeec4
+archive: direction1/cart-batchtopk/20261207t192846z-29f1c632-3844-4c5e-b2ac-3787bef82415
+previous: direction1/cart-joint-final-v1/20261213t171038z-ec377235-4650-42c0-8c15-82cfb24e57da
+pins: {direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c/config.yaml: 724278371e8701f99c67f92ef63f1a5e62a37fd6cbec81cef5d08c8afe98f0e6,
+  direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c/teacher-256.json: 5201ffc94da7f8a3f4bf22c28ec99990938a7dda89f8fa2bec26c49cf3cfa7aa,
+  direction1/absolute-value-dictionary-quality/20261207t185516z-ad82f738-0ac7-4675-97d7-bcabec3b495c/s-0.9/manifest.json: 5398968d7f4ad2d1ee122d188402778ced14e872bed05bb62f17c1386945ff8e,
+  direction1/cart-batchtopk/20261207t192846z-29f1c632-3844-4c5e-b2ac-3787bef82415/test-lock.json: 5d976d8caa781053581f0d56aad54fa8fd4d8d952c84c0ae57f7c06746c5f61c,
+  direction1/cart-batchtopk/20261207t192846z-29f1c632-3844-4c5e-b2ac-3787bef82415/banks/absolute-value/source.json: 9fcbba311e88a697af49ff9232be03afcc243ae98a63b0010aee15432e1dc80f,
+  direction1/recursive-majority-27-v1/20261210t211805z-5614a525-b648-4602-95f7-1c74081aeec4/manifest.json: 2a8aee726d58b1c0e43ab69290056613935a4f4791d9a81a6cad4fcaa0352f05,
+  direction1/recursive-majority-27-v1/20261210t211805z-5614a525-b648-4602-95f7-1c74081aeec4/data/manifest.json: 85228109186004c1487680d267d472189a42a144ac6d432fc0315a9bf4c17049,
+  direction1/recursive-majority-27-v1/20261210t211805z-5614a525-b648-4602-95f7-1c74081aeec4/config.yaml: 771d0a7dcee855381bc603733cfaec589eaa9eb87d481c491442fc495e239c54,
+  direction1/cart-joint-final-v1/20261213t171038z-ec377235-4650-42c0-8c15-82cfb24e57da/config.yaml: aab9ac4c3cb99c0b30be7113d117c7d6b63ac245e8b06e4175c96800a7597a93,
+  direction1/cart-joint-final-v1/20261213t171038z-ec377235-4650-42c0-8c15-82cfb24e57da/selection_lock.json: 6fb4614f1f41db209821bb2c8202a75463351308d32c2deb674dbb1289999fbf,
+  direction1/cart-joint-final-v1/20261213t171038z-ec377235-4650-42c0-8c15-82cfb24e57da/x/banks/dnf/source.json: 586e40e347ec259e5be0e1d6dc68a83035da5bffc5cd22b00c05aad567664e75}
+t2: {27041: e97da6568731a4db30366f819bae2b1b642d40ec22cad723ca72fb7322614a59, 27043: ab43c042df2d242f3a3253d95aa1d9610db07326d96fa009505cc977630df2d4,
+  27047: d3161a5a0cc831ffe70eda48f74d2ad86ea2e8ffe90f36b442ecdc8ef668ca1f, 27059: 283536b3719ea6438b39db62c5091fa60cddcc82f8b0b694d42061d37a77c4bc,
+  27061: 086c9a0e2549cc81bb25485e12d65e66c6c69f82bc1585f9d6eaee756bc4ec19, 27067: deb53395f68fab5354346bd4b28476439092178c2a01bac21d6e92669f1f3c03}
+forest:
+  n_estimators: [8, 32, 128]
+  max_leaf_nodes: [16, 64, 256]
+  min_samples_leaf: 4
+  max_features: 1.0
+  bootstrap: true
+  criterion: squared_error
+node_budgets: [256, 1024, 4096, 16384, 65536]
+test_exposure: Exploratory. Prior corrected CART assessed absolute TEST. Prior T2 campaign assessed majority TEST.
+depth_budgets: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 24, 28, 32, 40, 48, 64, null]
+leaf_budgets: [2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96, 128, 160, 192, 256, 320, 384, 512, 640, 768, 1024,
+  1280, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384, null]
+secondary_budgets: [16, 64, 256, 1024]
+secondary_depth_budgets: [4, 8, 12, 16]
+secondary:
+- {min_samples_leaf: 1}
+- {min_samples_leaf: 4}
+- {min_samples_leaf: 16}
+refinement_cap: 6
+refinement_ratio: 1.45
+agreement_targets: [0.9, 0.95, 0.98, 0.99]
+nmse_targets: [0.1, 0.05, 0.02, 0.01]
+shards: 22

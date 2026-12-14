@@ -63,8 +63,11 @@ def checked_ids(directory, split):
     return ids
 
 
-def examples(directory, split, *, locked_depth=None):
-    if split == "test":
+def examples(directory, split, *, locked_depth=None, vector_run=None):
+    if split == "test" and vector_run is not None:
+        from ..cart.vector_run import check_lock
+        check_lock(vector_run, directory)
+    elif split == "test":
         if locked_depth is None:
             raise ValueError("TEST requires a verified depth lock")
         from .evaluation import check_lock
