@@ -98,3 +98,15 @@ def test_grid_and_lock():
     rows[0]["split"] = "test"
     with pytest.raises(ValueError):
         c.select([rows])
+
+
+def test_rare_and_dormant_inputs():
+    x = torch.tensor([[2., 0., 0.], [2., 1e-8, 0.]])
+    scale = c.rms(x)
+    torch.testing.assert_close(scale[1:], x.square().mean().sqrt().expand(2))
+    assert torch.equal(c.rms(x*0), torch.ones(3))
+    new = torch.tensor([[0., 0., 1.]])
+    net = c.mlp(3, [2], 2)
+    expected = net(new/scale)
+    torch.testing.assert_close(c.fold(net, scale)(new), expected)
+    assert 0 < (new/scale).max() < 1

@@ -209,7 +209,7 @@ def report(raw, cfg, b):
     lines = [
         "# Can a frozen dictionary simplify the remaining MLP?",
         "",
-        "Exploratory repeated TEST evaluation. Points are independently trained shortlists chosen on development data. Reported winners use validation only. No TEST envelope. Each mean and sample SD uses five paired runs. DNF and MNIST share one teacher each. Repeated deterministic RAW affine controls are dependent. Majority varies T4 teachers as well as dictionary and student seeds. DNF reuses SELECT for validation.",
+        "Exploratory repeated TEST evaluation. A single development repair floors each input RMS at pooled FIT RMS for all nonlinear students to limit amplification of rare coordinates. Points are independently trained shortlists chosen on development data. Reported winners use validation only. No TEST envelope. Each mean and sample SD uses five paired runs. DNF and MNIST share one teacher each. Repeated deterministic RAW affine controls are dependent. Majority varies T4 teachers as well as dictionary and student seeds. DNF reuses SELECT for validation.",
         "",
         "Behavior requires mean accuracy within 0.5 percentage points of the teacher or better and agreement ≥ 99%. Logit preservation additionally requires normalized squared error ≤ 0.01. Smallest refers to student parameters found within the finite search. Robust and minimum total MAC choices appear in [all choices](smallest.csv).",
         "",

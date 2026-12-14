@@ -13,7 +13,7 @@ teacher each and their five selected dictionaries. The T4 majority study
 uses six distinct frozen teachers, including development. Every student
 targets the full detached logits. The loss divides squared vector error by
 summed FIT population variance, floored at 1e-12. Nonlinear student inputs
-use FIT RMS with a 1e-6 floor folded into the first weight matrix. The
+use per-coordinate FIT RMS with a pooled FIT RMS floor folded into the first weight matrix. The
 unscaled affine baseline centers both matrices, uses FP64 QR and SVD,
 and minimizes mean squared vector error plus lambda times squared weight
 norm, with an unpenalized intercept. Ties favor lower ridge or LR.
@@ -40,3 +40,15 @@ Online timing uses 4096 ordered examples for parity, strict feature
 support, FP32 value checks, and equal predicted classes. Only qualified
 routes receive end-to-end times. No sparsity discount applies. Every
 historical cache is checked for exact values in 2048-row CPU batches.
+
+## Single development repair
+
+The initial development run `20261214t172418z-8b1ad6f6-c173-4bc3-8034-ebe3c522c05f`
+amplified FIT-inactive coordinates on reserved validation rows. In MNIST x TC,
+609 dimensions were inactive on FIT and some fired on 64 validation examples.
+The old fixed 1e-6 denominator yielded a maximum scaled magnitude of 387849.
+Use the larger of coordinate RMS and pooled RMS of the same FIT matrix
+for every nonlinear student, including RAW. An entirely zero FIT matrix
+uses scale one. Keep every coordinate. Replay the full development grid
+with fresh student initialization. The affine ridge path and native heads
+remain unscaled. No TEST data entered this decision.

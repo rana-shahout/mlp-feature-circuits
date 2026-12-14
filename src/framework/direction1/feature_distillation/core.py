@@ -70,7 +70,10 @@ def metrics(pred, y, t, v, prob=False):
 
 
 def rms(z):
-    return z.square().mean(0).sqrt().clamp_min(1e-6)
+    # Bound amplification of FIT-rare coordinates using only FIT energy.
+    energy = z.square().mean(0)
+    floor = energy.mean().sqrt()
+    return energy.sqrt().clamp_min(torch.where(floor > 0, floor, 1.0))
 
 
 def fold(m, scale):

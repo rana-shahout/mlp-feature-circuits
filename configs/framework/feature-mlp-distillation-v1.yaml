@@ -20,7 +20,8 @@ interval: 2
 patience: 10
 batch: 1024
 precision: float32
-scaling: fit_rms
+scaling: fit_rms_with_pooled_fit_floor
+repair_of: 20261214t172418z-8b1ad6f6-c173-4bc3-8034-ebe3c522c05f
 shortlist: 6
 grid: [[1],[2],[4],[8],[16],[32],[64],[128],[256],[4,4],[16,16],[64,64],[256,256],[16,64],[64,16]]
 extra_majority_x: [[4,4,4],[16,16,16],[64,64,64],[256,256,256]]

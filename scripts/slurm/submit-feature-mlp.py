@@ -61,6 +61,7 @@ def register():
     cfg = plan_for(raw)
     m = dict(
         run_id=run,
+        repair_of=cfg.get("repair_of"),
         raw=str(raw),
         bundle=str(b),
         git_commit=sha,
