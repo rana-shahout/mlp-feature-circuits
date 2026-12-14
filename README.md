@@ -1,5 +1,7 @@
 # MLP feature circuits
 
+**[Latest figures](figures/README.md)** · Verified research plots, metrics and source commits
+
 The canonical Direction 1 dictionary workflow is **Dictionary Learning v3**.
 It studies dictionary quality on frozen DNF and Digits8x8 teachers using FIT
 and SELECT. No sparse setting met all three-seed readiness criteria.

@@ -1,0 +1,422 @@
+"""Verify an ORCD report, then publish only its managed gallery to origin/main."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+from PIL import Image, ImageChops
+
+ROOT = Path(__file__).resolve().parents[1]
+URL = "https://github.com/rana-shahout/mlp-feature-circuits"
+BOOKMARK = URL + "/tree/main/figures"
+FINAL = "direction1/cart-final"
+VECTOR = "direction1/cart-vector-majority"
+LOCAL = "direction2/local-replacement"
+CLASS = (
+    "JOINT reconstructs the selected input and predicts teacher probabilities "
+    "(softmax of the final logits at temperature 1). JOINT_logits reconstructs the same input "
+    "and predicts the logits directly. Each uses two affine heads on one code. "
+    "CART always predicts logits. Accuracy uses true labels. Agreement uses the teacher’s class."
+)
+CART = (
+    "**x** is the raw input. **h1** is the frozen first layer’s output after ReLU. "
+    "Raw CART splits on that site directly. The other trees use only dictionary codes. "
+    "SAE reconstructs the site, TC predicts the final untransformed teacher output, "
+    "and output-aware SAE also penalizes output error through the remaining teacher. "
+    "Deployment at h1 retains the teacher prefix. Node counts exclude feature extraction.\n\n"
+    "NMSE divides mean squared output error by the mean coordinate variance of the target on FIT. "
+    "Depth caps and leaf limits are independent sweeps. ∞ means unrestricted."
+)
+
+
+def panels(task, metric):
+    return {
+        "depth-" + task: metric + " by permitted depth",
+        "depth-nmse": "Teacher NMSE by permitted depth",
+        "realized-depth-performance": metric + " by realized depth",
+        "depth-nodes": "Total nodes by permitted depth",
+        "nodes-" + task: metric + " by actual nodes in the leaf sweep",
+        "nodes-nmse": "Teacher NMSE by actual nodes in the leaf sweep",
+    }
+
+
+@dataclass(frozen=True)
+class Study:
+    protocol: str
+    branch: str
+    title: str
+    datasets: str
+    code: str
+    description: str
+    captions: dict
+
+
+STUDIES = {
+    FINAL: Study(
+        "cart-joint-final-v1", "main", "Final-output CART", "Signed DNF and MNIST",
+        "direction1/cart/joint_report.py", CLASS + "\n\n" + CART,
+        panels("accuracy", "Task accuracy"),
+    ),
+    VECTOR: Study(
+        "cart-vector-majority-v1", "main", "Vector regression and majority CART",
+        "Absolute value and recursive majority", "direction1/cart/vector_report.py",
+        "For **absolute value**, JOINT reconstructs the site and predicts the continuous "
+        "64-coordinate teacher output. The output activation is identity, so there is one JOINT. "
+        "Function NMSE uses |x| as the target. Teacher NMSE uses the frozen MLP. "
+        "Forest curves use 8, 32 and 128 trees. Nodes and split tests sum over all trees.\n\n"
+        "For **recursive majority**, " + CLASS + " Each replica has its own teacher.\n\n" + CART,
+        {"absolute-value-" + k: "Absolute value · " + v for k, v in panels("function-nmse", "Function NMSE").items()}
+        | {"recursive-majority-" + k: "Recursive majority · " + v for k, v in panels("accuracy", "Task accuracy").items()}
+        | {f"absolute-forest-{x}-{y}": f"Absolute value · CART and forests · {metric} by {axis}"
+           for x, axis in [("nodes", "total nodes"), ("comparisons-mean", "mean split tests per input")]
+           for y, metric in [("nmse", "teacher NMSE"), ("function-nmse", "function NMSE")]},
+    ),
+    LOCAL: Study(
+        "dnf-joint-variants", "dnf-local-replacement", "Local replacement", "Signed DNF",
+        "direction2/dnf_joint/report.py",
+        "The dictionary reads raw **x**. SAE and the JOINT variants reconstruct x, then the frozen "
+        "first affine layer and ReLU produce **h1** for the original output layer. "
+        "JOINT_pre additionally predicts signed first-layer preactivations, JOINT_post predicts h1, "
+        "and JOINT_three predicts both in parallel with half weight each. "
+        "TC predicts h1 directly and has one checkpoint per seed.\n\n"
+        "The horizontal axis measures certified zeros in the induced first-layer matrix. "
+        "Clause recovery averages held-out correlations over 12 clauses with feature matches fixed "
+        "on SELECT. Accuracy uses DNF labels. F is one minus squared intervention response error "
+        "divided by teacher response energy across clause-changing and control pairs.",
+        {"01-interpretability": "Mean held-out clause correlation",
+         "02-accuracy": "DNF test accuracy", "03-faithfulness": "Intervention response score F"},
+    ),
+}
+
+
+def require(ok, msg):
+    if not ok:
+        raise ValueError(msg)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read(path):
+    return json.loads(path.read_text())
+
+
+def git(repo, *args, data=None, **env):
+    return subprocess.check_output(["git", *args], cwd=repo, env=dict(os.environ, **env), input=data)
+
+
+def git_text(repo, *args, **kwargs):
+    return git(repo, *args, **kwargs).decode().strip()
+
+
+def created(run):
+    stamp, uid = run.split("-", 1)
+    require(str(uuid.UUID(uid)) == uid, "Bad run UUID")
+    return datetime.strptime(stamp, "%Y%m%dt%H%M%Sz").replace(tzinfo=timezone.utc)
+
+
+def jobs(meta, local, vector=False):
+    """Collectors are consumers. Require every upstream task including the report."""
+    if local:
+        ids = meta["slurm_job_ids"]
+        expected = {ids["fit"] + "_" + str(i) for i in range(25)} | {ids["evaluate"], ids["report"]}
+        records = meta["accounting"]
+    else:
+        stages = {j["stage"]: j for j in meta["jobs"]}
+        required = {"audit", "pilot", "train", "inventory", "seal", "prepare", "test", "report"}
+        required |= {"base", "cache", "profile", "forest", "refine", "extra", "verify"} if vector else {"fit"}
+        require(required <= stages.keys(), "Missing required stage")
+        expected = set()
+        for name in required:
+            j = stages[name]
+            require(j["id"] in meta["slurm_job_ids"] and j["count"] > 0, "Invalid job registration")
+            expected.update(str(j["id"]) + (f"_{i}" if j["count"] > 1 else "") for i in range(j["count"]))
+        records = meta["slurm_records"]
+    states = {row.split("|")[0]: row.split("|") for row in records}
+    for task in expected:
+        require(states.get(task, [])[2:4] == ["COMPLETED", "0:0"], f"Unverified Slurm task {task}")
+    if not local:
+        return datetime.fromisoformat(states[str(stages["report"]["id"])][7]).replace(tzinfo=timezone.utc).isoformat()
+    return meta["completed_at_utc"]
+
+
+def check_images(bundle, replay, study):
+    images = {}
+    summary = (bundle / "SUMMARY.md").read_text()
+    for link in re.findall(r"\]\(([^)]+)\)", summary):
+        require(not link.startswith("/") and (bundle / link).is_file(), f"Broken report link {link}")
+    for stem in study.captions:
+        name = stem + ".png"
+        source = bundle / "figures" / name
+        pdf = source.with_suffix(".pdf")
+        for path in (source, pdf):
+            require(path.is_file() and not path.is_symlink() and f"(figures/{path.name})" in summary,
+                    f"Missing regular report figure {path.name}")
+        require(pdf.read_bytes().startswith(b"%PDF-"), "Invalid PDF")
+        with Image.open(source, formats=["PNG"]) as image, Image.open(replay / "figures" / name) as expected:
+            require(image.size == expected.size and min(image.size) >= 900 and image.n_frames == 1, name)
+            require(abs(image.info["dpi"][0] - 300) < 1, "Unexpected source resolution")
+            require(not ImageChops.difference(image.convert("RGBA"), expected.convert("RGBA")).getbbox(alpha_only=False),
+                    f"Image disagrees with replayed metrics: {name}")
+            # Strip metadata. Resize only oversized renders, then encode as lossless PNG.
+            rgb = Image.new("RGB", image.size, "white")
+            rgb.paste(image, mask=image.convert("RGBA").getchannel("A"))
+            rgb.thumbnail((2200, 2900), Image.Resampling.LANCZOS)
+            target = replay / name
+            rgb.save(target, optimize=True)
+            images[name] = target.read_bytes()
+    return images
+
+
+def verify(key, bundle, finalize):
+    study = STUDIES[key]
+    meta = read(bundle / "metadata.json")
+    pool = Path(os.environ["MLP_POOL_ROOT"]) / "results"
+    relative = Path(key.split("/")[0]) / study.protocol / bundle.name
+    require(bundle == (pool / relative).resolve() and not (pool / relative).is_symlink(), "Wrong study bundle")
+    raw = Path(meta["raw"])
+    require(raw.resolve() == (Path(os.environ["MLP_RUNS"]) / relative).resolve(), "Wrong raw run")
+    require((bundle / "logs").is_dir() and not (bundle / "figures").is_symlink(), "Invalid bundle")
+    require(meta["status"] == "completed" or (finalize and meta["status"] in ("running", "incomplete")),
+            "Incomplete publication")
+    if not finalize:
+        require(meta.get("summary_validated_at_utc") and meta.get("completed_at_utc"), "Unreviewed report")
+    local = key == LOCAL
+    registration = read(raw / ("registration.json" if local else "manifest.json"))
+    require(Path(registration["bundle"]).resolve() == bundle, "Registration mismatch")
+    code = meta["git_commit"]
+    require(re.fullmatch("[0-9a-f]{40}", code), "Invalid commit")
+    branch = meta.get("source_branch", study.branch)
+    require(branch == study.branch, "Unexpected source branch")
+    git(ROOT, "merge-base", "--is-ancestor", code, "origin/" + branch)
+    config = f"configs/framework/{study.protocol}.yaml"
+    frozen = git(ROOT, "show", code + ":" + config)
+    require(frozen == (bundle / "config.yaml").read_bytes() == (raw / "config.yaml").read_bytes()
+            and sha(frozen) == meta["config_sha256"], "Configuration mismatch")
+    plan = yaml.safe_load(frozen)
+    require(plan["protocol"] == study.protocol, "Wrong protocol")
+    if local:
+        require(meta["protocol"] == registration["protocol"] == study.protocol and meta["seeds"] == plan["seeds"],
+                "Local identity mismatch")
+    else:
+        require(registration["git_commit"] == code and meta["run_id"] == registration["run_id"] == bundle.name,
+                "Incorrect generating commit or run")
+        require(meta["seeds"] == dict(cart=plan["cart_seeds"], dictionary=plan["dictionary_seeds"]),
+                "Seed mismatch")
+        require(not read(bundle / "failures.json"), "Recorded failures")
+    start = created(bundle.name)
+    end = jobs(meta, local, key == VECTOR)
+    completed = meta.get("completed_at_utc") or end
+    require(datetime.fromisoformat(completed) >= start, "Invalid completion date")
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        with subprocess.Popen(["git", "archive", code, "src", "configs"], cwd=ROOT, stdout=subprocess.PIPE) as archive:
+            subprocess.run(["tar", "xf", "-", "-C", tmp], stdin=archive.stdout, check=True)
+            require(archive.wait() == 0, "Cannot restore generating code")
+        for path in ("src/framework/" + study.code, config):
+            require((raw / "code" / path).read_bytes() == (dest / path).read_bytes(),
+                    f"Generating snapshot differs from {code} at {path}")
+        # Run the pinned report readers and renderers in isolation. Never write into the source bundle.
+        subprocess.run([sys.executable, ROOT / "scripts/gallery_replay.py", bundle, raw, dest], cwd=tmp,
+                       env=dict(os.environ, PYTHONPATH=tmp, MPLBACKEND="Agg", MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp),
+                       check=True)
+        images = check_images(bundle, dest, study)
+    return meta, completed, images
+
+
+MARK = "<!-- managed-research-gallery "
+TOP = "figures/README.md"
+
+
+def page(key, info):
+    study = STUDIES[key]
+    commit = info["sha"]
+    base = f"{URL}/blob/{commit}"
+    lines = [
+        f"# {study.title}", "", "[All studies](../../README.md)", "",
+        f"**{study.datasets}** · Completed {info['date']} UTC · Five paired replicas · Mean ± sample SD",
+        "", study.description, "",
+        "These exploratory results use previously evaluated test data.", "",
+        f"- Source run `{info['run']}` on `{study.branch}`",
+        f"- [Generating commit]({URL}/commit/{commit}) `{commit}`",
+        f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
+        f"[Plot code]({base}/src/framework/{study.code})", "",
+    ]
+    for stem, caption in study.captions.items():
+        lines += [f"### {caption}", "", f"![{caption}]({stem}.png)", ""]
+    lines += [MARK + json.dumps(info, sort_keys=True) + " -->", ""]
+    return "\n".join(lines).encode()
+
+
+def home(pages):
+    lines = [
+        "# Latest figures", "",
+        "Open a study for plots, metric definitions, replica counts and the exact generating code. "
+        "Full reports and vector PDFs remain on MIT ORCD.", "",
+        "| Study | Datasets | Completed (UTC) | Status |", "| --- | --- | --- | --- |",
+    ]
+    for key, study in STUDIES.items():
+        if key in pages:
+            lines.append(f"| [{study.title}]({key}/) | {study.datasets} | {pages[key]['date']} | Completed |")
+    return ("\n".join(lines) + "\n").encode()
+
+
+def file_at(repo, rev, path):
+    entry = git_text(repo, "ls-tree", rev, "--", path)
+    if not entry:
+        return None
+    require(entry.startswith("100644 blob "), f"Refusing nonregular {path}")
+    return git(repo, "show", rev + ":" + path)
+
+
+def changes(repo, base, key, run, code, completed, images):
+    """Plan the entire replacement before touching an index. Only prior owned PNGs can disappear."""
+    study = STUDIES[key]
+    require(set(images) == {stem + ".png" for stem in study.captions}, "Incomplete PNG allowlist")
+    require(all(blob.startswith(b"\x89PNG\r\n\x1a\n") for blob in images.values()), "Expected PNG")
+    pages = {}
+    for other in STUDIES:
+        data = file_at(repo, base, f"figures/{other}/README.md")
+        if data is not None:
+            marker = next((s for s in data.decode().splitlines() if s.startswith(MARK)), None)
+            require(marker and marker.endswith(" -->"), f"Unmanaged README in {other}")
+            pages[other] = json.loads(marker[len(MARK):-4])
+    top = file_at(repo, base, TOP)
+    require(top is None or top == home(pages), "Unmanaged edits in gallery index")
+    old = pages.get(key)
+    if old:
+        require(old["protocol"] == study.protocol, "Unexpected gallery protocol")
+        require((created(run), run) >= (created(old["run"]), old["run"]), "Stale report")
+        require(run != old["run"] or code == old["sha"], "Generating commit changed")
+    owned = old["images"] if old else {}
+    folder = f"figures/{key}/"
+    delta = {}
+    for name in sorted(set(owned) | set(images)):
+        require(re.fullmatch(r"[a-z0-9-]+\.png", name), "Invalid managed filename")
+        before = file_at(repo, base, folder + name)
+        if before is not None:
+            require(name in owned and sha(before) == owned[name], f"Unmanaged or manually edited {name}")
+        if before != images.get(name):
+            delta[folder + name] = images.get(name)
+    pages[key] = dict(protocol=study.protocol, run=run, sha=code, date=completed[:10],
+                      images={name: sha(blob) for name, blob in images.items()})
+    for path, blob in [(folder + "README.md", page(key, pages[key])), (TOP, home(pages))]:
+        if file_at(repo, base, path) != blob:
+            delta[path] = blob
+    return delta
+
+
+def fetch(repo):
+    git(repo, "fetch", "--quiet", "--no-tags", "origin", "refs/heads/main")
+    return git_text(repo, "rev-parse", "origin/main")
+
+
+def push(repo, key, run, code, completed, images):
+    common = Path(git_text(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
+    with (common / "figure-publication.lock").open("a") as lock, tempfile.TemporaryDirectory() as tmp:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for attempt in range(4):
+            base = fetch(repo)
+            delta = changes(repo, base, key, run, code, completed, images)
+            if not delta:
+                print(f"Already current at {base} · {BOOKMARK}")
+                return base
+            # An isolated index based on the remote tree keeps every user worktree untouched.
+            env = dict(GIT_INDEX_FILE=str(Path(tmp) / str(attempt)))
+            git(repo, "read-tree", base, **env)
+            for path, blob in delta.items():
+                if blob is None:
+                    git(repo, "update-index", "--force-remove", "--", path, **env)
+                else:
+                    oid = git_text(repo, "hash-object", "-w", "--stdin", data=blob)
+                    git(repo, "update-index", "--add", "--cacheinfo", "100644", oid, path, **env)
+            tree = git_text(repo, "write-tree", **env)
+            commit = git_text(repo, "commit-tree", tree, "-p", base, "-m", f"Publish {key} figures from {run}")
+            touched = git_text(repo, "diff", "--no-renames", "--name-only", base, commit).splitlines()
+            require(set(touched) == set(delta), "Unexpected staged paths")
+            result = subprocess.run(["git", "push", "origin", f"{commit}:refs/heads/main"], cwd=repo)
+            head = fetch(repo)
+            if result.returncode and head == base:
+                raise RuntimeError("Gallery push failed without concurrent changes")
+            if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], cwd=repo).returncode:
+                require(result.returncode and head != base, "Cannot verify pushed commit")
+                continue
+            require(not changes(repo, head, key, run, code, completed, images), "Remote content mismatch")
+            print(f"Verified {commit} on main · {BOOKMARK}")
+            return commit
+    raise RuntimeError("Concurrent updates exhausted publication retries")
+
+
+def replace(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(data)
+    os.chmod(tmp.name, path.stat().st_mode & 0o777)
+    os.replace(tmp.name, path)
+
+
+def finish(bundle, meta, completed):
+    """Finalize only after replay. Repeated publication leaves verified ORCD records alone."""
+    root = bundle.parents[2]
+    with (root / ".index.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        current = read(bundle / "metadata.json")
+        if current["status"] == "completed" and current.get("summary_validated_at_utc"):
+            return
+        require(current == meta, "Registration changed during review")
+        index = root / "INDEX.md"
+        lines = index.read_text().splitlines()
+        rel = bundle.relative_to(root)
+        i, = [i for i, line in enumerate(lines) if f"({rel}/metadata.json)" in line]
+        lines[i] = (f"| [{bundle.name}]({rel}/metadata.json) | completed | [Summary]({rel}/SUMMARY.md) · "
+                    f"[Figures]({rel}/figures/) · Verified five-replica report |")
+        latest = root / "latest"
+        require(latest.is_symlink() or not latest.exists(), "Unmanaged latest")
+        candidate = (datetime.fromisoformat(completed), bundle.name, bundle)
+        for path in root.glob("*/*/*/metadata.json"):
+            data = read(path)
+            if data.get("status") == "completed" and data.get("summary_validated_at_utc") and data.get("completed_at_utc"):
+                candidate = max(candidate, (datetime.fromisoformat(data["completed_at_utc"]), path.parent.name, path.parent))
+        target = candidate[-1]
+        require((target / "SUMMARY.md").is_file(), "Missing latest summary")
+        current.update(status="completed", completed_at_utc=completed,
+                       summary_validated_at_utc=datetime.now(timezone.utc).isoformat(),
+                       summary_sha256=sha((bundle / "SUMMARY.md").read_bytes()),
+                       review="Replayed locked measurements and figure pixels. Checked seeds, links and Slurm tasks.")
+        replace(bundle / "metadata.json", (json.dumps(current, indent=2) + "\n").encode())
+        replace(index, ("\n".join(lines) + "\n").encode())
+        if latest.resolve() != target:
+            tmp = root / (".latest-" + str(uuid.uuid4()))
+            tmp.symlink_to(target.relative_to(root))
+            os.replace(tmp, latest)
+        require(latest.resolve() == target, "Incorrect latest link")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("study", choices=STUDIES)
+    parser.add_argument("bundle", type=Path)
+    parser.add_argument("--finalize", action="store_true", help="Complete a fully verified new ORCD report")
+    args = parser.parse_args()
+    bundle = args.bundle.resolve(strict=True)
+    key = args.study
+    print(f"Verifying {key} from {bundle.name}", flush=True)
+    git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
+    meta, completed, images = verify(key, bundle, args.finalize)
+    if args.finalize:
+        finish(bundle, meta, completed)
+    push(ROOT, key, bundle.name, meta["git_commit"], completed, images)
+
+
+if __name__ == "__main__":
+    main()

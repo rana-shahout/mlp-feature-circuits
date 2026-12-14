@@ -71,6 +71,7 @@ def register(name=FINAL):
         "git_commit": commit,
         "config_sha256": digest(config),
         "run_id": rid,
+        "source_branch": subprocess.check_output(["git", "branch", "--show-current"], text=True).strip(),
     }
     save_json(raw / "manifest.json", meta)
     save_json(
@@ -110,7 +111,7 @@ def stages(plan):
             "prepare": (1, 15),
             "test": (ceil(groups / plan.get("test_batches", 1)), 15 if plan["protocol"] == FINAL else 30),
             "report": (1, 90),
-            "collect": (1, 10),
+            "collect": (1, 45 if plan["protocol"] == FINAL else 10),
         }
     n = len(plan["datasets"])
     count = len(trials(plan))
@@ -164,6 +165,8 @@ def launch(raw, start):
             f"--time={minutes}",
             f"--output={bundle}/logs/%x-%A_%a.log",
         ]
+        if stage == "collect" and raw.parent.name == FINAL:
+            args.append("--mem=10G")
         if joint and stage in ("fit", "test"):
             workers = plan["cpu_workers"]
             args += [f"--cpus-per-task={workers}", f"--mem={4 * workers}G"]
@@ -199,6 +202,8 @@ def launch(raw, start):
 def status(raw):
     bundle = Path(read_json(raw / "manifest.json")["bundle"])
     meta = read_json(bundle / "metadata.json")
+    if meta["status"] == "completed":
+        return
     joint = raw.parent.name in (JOINT, FINAL)
     ids = ",".join(map(str, meta["slurm_job_ids"]))
     states = subprocess.check_output(
@@ -209,8 +214,9 @@ def status(raw):
             "-j",
             ids,
             "-o",
-            "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES",
+            "JobID,Partition,State,ExitCode,Elapsed,NodeList,AllocTRES,End",
         ],
+        env=dict(os.environ, TZ="UTC"),
         text=True,
     )
     (bundle / "slurm.txt").write_text(states)
@@ -231,7 +237,7 @@ def status(raw):
         failed = any(s in states for s in ("FAILED", "CANCELLED", "TIMEOUT", "OUT_OF_MEMORY", "PREEMPTED"))
         if complete or failed:
             meta["status"] = "incomplete"
-            meta["review"] = "Pending manual publication review" if complete else "Check Slurm failures"
+            meta["review"] = "Awaiting report verification" if complete else "Check Slurm failures"
         if not complete:
             coverage = []
             for src in raw.glob("*/banks/*/source.json" if joint else "banks/*/source.json"):
@@ -299,6 +305,7 @@ def vector(raw, start):
             "prepare": (1, 20, ["seal"]),
             "test": (n, 90, ["prepare"]),
             "report": (1, 60, ["test"]),
+            "collect": (1, 45, ["report"]),
         }
     submitted = {}
     for stage in list(stages)[list(stages).index(start) :]:
@@ -321,7 +328,8 @@ def vector(raw, start):
             args.append(f"--array=0-{count - 1}%{min(count, 48)}")
         deps = [submitted[k] for k in parents if k in submitted]
         if deps:
-            args += ["--dependency=afterok:" + ":".join(deps), "--kill-on-invalid-dep=yes"]
+            mode = "afterany" if stage == "collect" else "afterok"
+            args += [f"--dependency={mode}:" + ":".join(deps), "--kill-on-invalid-dep=yes"]
         args += [str(raw / "code/scripts/slurm/cart-sites.sbatch"), stage, str(raw), "vector"]
         subprocess.run(["sbatch", "--test-only", *args], check=True)
         cmd = ["sbatch", *args]
@@ -337,9 +345,23 @@ def vector(raw, start):
         print(stage, jid, flush=True)
 
 
+def collect(raw):
+    if raw.parent.name == VECTOR:
+        from src.framework.direction1.cart.vector_report import status as vector_status
+
+        vector_status(raw)
+    else:
+        status(raw)
+    keys = {FINAL: "direction1/cart-final", VECTOR: "direction1/cart-vector-majority"}
+    if raw.parent.name in keys:
+        bundle = read_json(raw / "manifest.json")["bundle"]
+        publisher = Path.home() / "mlp-feature-circuits/scripts/publish_figures.py"
+        subprocess.run(["python", str(publisher), keys[raw.parent.name], bundle, "--finalize"], check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["submit", "resume", "status"])
+    parser.add_argument("action", choices=["submit", "resume", "status", "collect"])
     parser.add_argument("raw", nargs="?", type=Path)
     parser.add_argument("--joint", action="store_true", help="Run the default final-output comparison")
     parser.add_argument(
@@ -352,7 +374,9 @@ if __name__ == "__main__":
     )
     parser.add_argument("--start", default="audit")
     args = parser.parse_args()
-    if args.vector or (args.raw and args.raw.parent.name == VECTOR):
+    if args.action == "collect":
+        collect(args.raw)
+    elif args.vector or (args.raw and args.raw.parent.name == VECTOR):
         if args.action == "status":
             from src.framework.direction1.cart.vector_report import status
 
