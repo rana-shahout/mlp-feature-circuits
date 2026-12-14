@@ -154,7 +154,12 @@ def cart(bundle, raw, plan, dest, vector):
 if __name__ == "__main__":
     b, run, tmp = map(Path, sys.argv[1:])
     config = yaml.safe_load((b / "config.yaml").read_text())
-    if config["protocol"] == "decoder-check-v1":
+    if config["protocol"] == "feature-mlp-distillation-v1":
+        from src.framework.direction1.feature_distillation.report import report
+        report(run,config,tmp)
+        for filename in ("metrics.csv","choices.json","shortlist.json","aggregates.csv","smallest.csv","latency.csv","ridge.csv","development.csv","budgets.csv","source-manifest.json","SUMMARY.md"):
+            check(digest(tmp/filename)==digest(b/filename),filename)
+    elif config["protocol"] == "decoder-check-v1":
         from src.framework.direction1.cart.decoder_check import report
         report(run,config,tmp)
         for filename in ("metrics.csv","choices.json","coverage.json","aggregates.csv","fidelity.csv","paired-deltas.csv","paired-aggregates.csv"):

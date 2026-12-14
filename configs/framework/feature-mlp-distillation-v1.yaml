@@ -1,0 +1,40 @@
+protocol: feature-mlp-distillation-v1
+parent: direction1/cart-joint-final-v1/20261213t171038z-ec377235-4650-42c0-8c15-82cfb24e57da
+source_sha256: 1bad4ef03510e21eb53b0a2c7f2d8ca596acd44c86bed3d4d321ad8b2f385fa6
+majority: direction1/recursive-majority-27-v1/20261210t211805z-5614a525-b648-4602-95f7-1c74081aeec4
+shapes:
+  dnf: [64,256,2]
+  mnist: [784,256,10]
+  recursive-majority: [27,256,256,256,2]
+sites: [x, h1]
+methods: [raw, sae, tc, joint_probs, joint_logits, oa]
+students: [45041,45043,45049,45051,45057,45073]
+dictionaries: [6143,7143,7144,7145,7146,7147]
+majority_teachers: [27041,27043,27047,27059,27061,27067]
+majority_dictionaries: [24103,24107,24109,24113,24121,24133]
+ridge: [0, 0.000001, 0.0001, 0.01, 1]
+learning_rates: [0.001, 0.003]
+epochs: 100
+minimum: 20
+interval: 2
+patience: 10
+batch: 1024
+precision: float32
+scaling: fit_rms
+shortlist: 6
+grid: [[1],[2],[4],[8],[16],[32],[64],[128],[256],[4,4],[16,16],[64,64],[256,256],[16,64],[64,16]]
+extra_majority_x: [[4,4,4],[16,16,16],[64,64,64],[256,256,256]]
+behavior: {max_drop: 0.005, min_agreement: 0.99}
+logit_nmse: 0.01
+tie: [g_macs, hidden_depth, architecture]
+replay_nodes: [node1923, node2010, node2023, node2104, node2112, node2312, node2316, node3623]
+teacher_hashes:
+  27041: a8658a84a1139a2f739198905fd52e2216d0e7cfe25010b9948cdaebb7a4a3ad
+  27043: 203aef6bdc48a5f2c37da7251cfcf8afd1edcbd58db7edb2af092cc3695eff5d
+  27047: f48af4af3e0c5d1297a24f99bfbe484e5b81bc3ffebf6e2a12c635be46c5c214
+  27059: 6e23e795ec784a7d58bfdcdfa7d22a5b949329441c6a08b4490349ecd886259d
+  27061: a4c89df267827cc1e9b0ecced64272dd265554bcbf3db0f124bcf592d04d3c4f
+  27067: d6a3cdf6a48364905c2a5d639fc2be0e1e699375f5052cd80ed52df29f9e5482
+development_exports:
+  dnf: {sae: sae-direct-64, tc: tc-direct-64, oa: oa-direct-64, joint_logits: joint-beta-4.0}
+  mnist: {sae: sae-direct-64, tc: tc-direct-64, oa: oa-beta-0.25, joint_logits: joint-direct-64}

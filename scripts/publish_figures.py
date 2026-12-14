@@ -62,7 +62,12 @@ class Study:
 
 
 DECODER = "direction1/decoder-check"
+MLP = "direction1/feature-mlp-distillation"
 STUDIES = {
+    MLP: Study("feature-mlp-distillation-v1","main","Frozen features and small MLPs","DNF, MNIST and recursive majority (T4)",
+        "direction1/feature_distillation/report.py",
+        "Each student G predicts full teacher logits from raw inputs (x), the first post-ReLU activation (h1), or a single frozen dictionary at that site. SAE reconstructs, TC predicts logits, OA also preserves the remaining teacher output. JOINT reconstructs and regresses softmax probabilities. JOINT_logits reconstructs and predicts logits. Native probability heads have no logit NMSE. Accuracy uses task labels. NMSE divides squared vector error by summed FIT logit variance. Total MACs include the prefix and dense encoder. Only development-shortlisted students appear. Teacher and dictionary variation are paired for T4. DNF and MNIST each share one teacher. TEST is exploratory.",
+        {"accuracy-g":"Task accuracy versus student parameters","nmse-g":"Logit NMSE versus student parameters","nmse-total":"Logit NMSE versus total dense MACs"}),
     DECODER: Study("decoder-check-v1","main","Decoder versus CART","DNF, MNIST, absolute value and recursive majority",
         "direction1/cart/decoder_check.py",
         "Native heads use the trained affine map. Reconstruction keeps the teacher suffix. Absolute JOINT regresses continuous teacher outputs. Function error uses |x|. For classification, "+CLASS+" "+CART,
@@ -131,7 +136,7 @@ def created(run):
     return datetime.strptime(stamp, "%Y%m%dt%H%M%Sz").replace(tzinfo=timezone.utc)
 
 
-def jobs(meta, local, vector=False, diagnostic=False):
+def jobs(meta, local, vector=False, diagnostic=False, mlp=False):
     """Collectors are consumers. Require every upstream task including the report."""
     if local:
         ids = meta["slurm_job_ids"]
@@ -141,6 +146,11 @@ def jobs(meta, local, vector=False, diagnostic=False):
         stages = {j["stage"]: j for j in meta["jobs"]}
         required = {"audit", "pilot", "train", "inventory", "seal", "prepare", "test", "report"}
         required |= {"base", "cache", "profile", "forest", "refine", "extra", "verify"} if vector else {"fit"}
+        if mlp:
+            sizes = dict(audit=1,pilot=1,pilot_cpu=1,dev_dict=12,dev_cache=6,screen=36,shortlist=1,
+                         eval_dict=30,eval_cache=30,fit=70,lock=1,test_banks=1,test=30,report=1)
+            required = set(sizes)
+            require(all(stages[k]["count"] == n for k,n in sizes.items()), "Partial MLP grid")
         if diagnostic:
             required = {"audit","evaluate","report"}
             require(stages["evaluate"]["count"]==46,"Missing evaluations")
@@ -220,12 +230,14 @@ def verify(key, bundle, finalize):
     else:
         require(registration["git_commit"] == code and meta["run_id"] == registration["run_id"] == bundle.name,
                 "Incorrect generating commit or run")
-        if key != DECODER:
+        if key == MLP:
+            require(all(meta["seeds"][k] == plan[k] for k in ("students","dictionaries","majority_teachers","majority_dictionaries")), "MLP pairing")
+        elif key != DECODER:
             require(meta["seeds"] == dict(cart=plan["cart_seeds"], dictionary=plan["dictionary_seeds"]),
                 "Seed mismatch")
         require(not read(bundle / "failures.json"), "Recorded failures")
     start = created(bundle.name)
-    end = jobs(meta, local, key == VECTOR, key == DECODER)
+    end = jobs(meta, local, key == VECTOR, key == DECODER, key == MLP)
     completed = meta.get("completed_at_utc") or end
     require(datetime.fromisoformat(completed) >= start, "Invalid completion date")
     with tempfile.TemporaryDirectory() as tmp:
