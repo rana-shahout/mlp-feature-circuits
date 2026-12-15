@@ -34,16 +34,45 @@ def test_sparse_architecture_panels():
     for shape in ((4,), (64,), (16, 64), (64, 16), (4, 4)):
         records["dnf", "x", "tc", "student", shape] = {}
 
-    def widths(k):
-        return {w for m, w in view.points(records, "dnf", k, "x")}
+    panel = view.points(records, "dnf", "x", set())
+    assert {w for m, w in panel} == {(), (4,), (64,), (16, 64), (64, 16), (4, 4)}
+    assert not view.points(records, "dnf", "h1", set())
+    assert set(STUDIES[MLP].captions) == {f"{d}-{s}" for d in view.DATA for s in view.SITES}
 
-    assert widths("one") == {(4,), (64,)}
-    assert widths("unequal") == {(16, 64), (64, 16)}
-    assert widths("two") == {(4, 4)}
-    assert widths("linear") == {()}
-    assert not view.points(records, "dnf", "one", "h1")
-    assert len(STUDIES[MLP].captions) == 26
-    assert "dnf-three-accuracy" not in STUDIES[MLP].captions
+
+def test_overview_positions_lines_and_truncation():
+    import matplotlib.pyplot as plt
+
+    a = dict(accuracy=0.99, accuracy_sd=0.2, rmse=0.3, rmse_sd=0.1)
+    shapes = [(), (1,), (16,), (16, 64), (64, 16), (16, 16, 16)]
+    records = {("dnf", "x", "tc", "student", w): a for w in shapes}
+    records["dnf", "x", "raw", "student", (504,)] = a
+    records["dnf", "x", "sae", "native", ()] = a
+    records["mnist", "x", "raw", "student", ()] = a
+    panel = view.points(records, "dnf", "x", {("dnf", "x", "raw", (504,))})
+    assert len(panel) == len(shapes)
+    fig = view.overview(panel, "dnf", "x", 100)
+    top, bottom = fig.axes
+    assert top.get_shared_x_axes().joined(top, bottom)
+    assert top.get_ylim()[1] == 100
+    assert [l.get_text().replace("\n", "") for l in bottom.get_xticklabels()] == [
+        "Linear",
+        "1",
+        "16",
+        "[16,64]",
+        "[64,16]",
+        "[16,16,16]",
+    ]
+    assert len([l for l in top.lines if l.get_linestyle() == "--"]) == 1
+    for ax, y in [(top, 99), (bottom, 0.3)]:
+        assert len(ax.containers) == len(shapes)
+        lines = [l for l in ax.lines if l.get_linestyle() == "-" and l.get_color() == view.COLORS["tc"]]
+        assert len(lines) == 1 and list(lines[0].get_ydata()) == [y, y]
+        assert all(c.lines[0].get_ydata()[0] == y for c in ax.containers)
+    assert [c.lines[0].get_xdata()[0] for c in top.containers] == [
+        c.lines[0].get_xdata()[0] for c in bottom.containers
+    ]
+    plt.close(fig)
 
 
 def test_derived_tables_keep_replica_and_checkpoint_identity(tmp_path):

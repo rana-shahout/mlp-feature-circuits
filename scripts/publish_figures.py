@@ -77,10 +77,8 @@ STUDIES = {
     MLP: Study("feature-mlp-distillation-v1", "main", "Frozen features and small MLPs",
         "DNF, MNIST and recursive majority (T4)", "direction1/feature_distillation/presentation.py",
         "Task accuracy and teacher-logit RMSE by architecture.",
-        {f"{d}-{family}-{metric}": f"{d} · {family} · {metric}"
-         for d in ("dnf","mnist","recursive-majority")
-         for family in ("linear","one","two","unequal","three")
-         if family != "three" or d == "recursive-majority" for metric in ("accuracy","rmse")}),
+        {f"{d}-{site}": f"{d} · {site} · accuracy and logit RMSE"
+         for d in ("dnf", "mnist", "recursive-majority") for site in ("x", "h1")}),
     DECODER: Study("decoder-check-v1","main","Decoder versus CART","DNF, MNIST, absolute value and recursive majority",
         "direction1/cart/decoder_check.py",
         "Native heads use the trained affine map. Reconstruction keeps the teacher suffix. Absolute JOINT regresses continuous teacher outputs. Function error uses |x|. For classification, "+CLASS+" "+CART,
@@ -349,11 +347,14 @@ def page(key, info, body=None):
     if body is not None:
         require(key in (MLP, TREES), "Unexpected report body")
         train = info["training_commit"]
-        lines = lines[:5] + ["", body, "", "## Provenance", "",
+        provenance = "<details><summary>Provenance</summary>" if key == MLP else "## Provenance"
+        lines = lines[:5] + ["", body, "", provenance, "",
             f"- Training run `{info['source_run']}` on {study.branch} · [Training commit]({URL}/commit/{train}) `{train}`",
             f"- Report `{info['run']}` · [Plotting commit]({URL}/commit/{commit}) `{commit}`",
             f"- [Configuration]({URL}/blob/{train}/configs/framework/{study.protocol}.yaml) · "
             f"[Plot code]({base}/src/framework/{study.code})", ""]
+        if key == MLP:
+            lines += ["</details>", ""]
     for stem, caption in (() if body is not None else study.captions.items()):
         lines += [f"### {caption}", "", f"![{caption}]({stem}.png)", ""]
     lines += [MARK + json.dumps(info, sort_keys=True) + " -->", ""]

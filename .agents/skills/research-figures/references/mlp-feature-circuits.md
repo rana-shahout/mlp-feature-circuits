@@ -15,7 +15,7 @@ Use the following display names without changing internal method IDs:
 | `joint_logits` | JOINT_logits |
 | `oa` | Output-aware SAE |
 | `random` | Random |
-| Empty hidden-width list / affine | Linear readout (no hidden layers) |
+| Empty hidden-width list / affine | Linear |
 | `x` | Input x |
 | `h1` | First hidden activation h1 |
 
@@ -35,11 +35,11 @@ At x, the suffix is the whole teacher; at h1 it is the remaining network after t
 
 ## Architecture views
 
-- Use one dataset per figure, with x and h1 as two panels. Keep accuracy and RMSE separate.
-- Compare linear readouts categorically by feature method. Do not call them width zero on nonlinear curves.
-- For nonlinear G, separate hidden-depth families. Use hidden width for equal-width families and explicit tuples for unequal widths. Show the available evaluated points only. The current TEST set covers development-shortlisted architectures, not necessarily the full development sweep.
-- Keep deeper-family results and poor fits accessible. Include a small table of the existing validation-locked choices across the full search, not just the family emphasized in the gallery.
-- State that equal hidden widths can have different parameter counts because input feature dimensions differ. Use the original qualification rules; do not select the best architecture from TEST accuracy or RMSE.
+- Publish exactly six feature-MLP overviews, one per dataset and site. Lead with DNF, MNIST and recursive majority at x. Put h1 in a separate collapsed section. Keep numerical details, diagnostics, efficiency and provenance collapsed or linked.
+- Stack accuracy above raw teacher-logit RMSE on the same categorical axis labeled “G architecture (hidden-layer widths)”. Include the teacher accuracy line once at the top. Show one mean and sample SD per student and architecture. Keep accuracy within 0–100%, mark truncated bars and retain full uncertainty in the tables.
+- Group Linear, ascending single widths, exact pairs and exact triples by hidden depth. Omit empty groups. Offset methods consistently. Connect only within one method’s one-hidden-layer series and explain categorical spacing. Keep linear and deeper results as isolated points. Preserve unstable configurations and disclose missing coverage, including absent one-layer SAE on recursive-majority x in the current study.
+- Include every evaluated shortlist point. Only verified ancillary RAW cost matches may be deferred to the numerical details, with explicit disclosure. Reuse locked validation choices when describing how much G qualified. Pair each main figure with two brief observations about required capacity and how accuracy compares with logit error. Never select winners on TEST.
+- Name the site and dataset in each title and verify teacher depth from the source configuration. Equal widths can have different parameter counts and encoder costs.
 
 ## RMSE definition and conversion
 

@@ -6,6 +6,7 @@ import json
 import math
 from collections import defaultdict
 from pathlib import Path
+import shutil
 from statistics import mean, stdev
 
 import matplotlib.pyplot as plt
@@ -26,17 +27,6 @@ METHODS = dict(
     random="Random",
 )
 COLORS = dict(zip(METHODS, ["#252525", "#1976ba", "#c95a00", "#76349b", "#cb2063", "#168545", "#747b8f"]))
-FAMILIES = {
-    "one": "1 hidden layer",
-    "linear": "Linear readout (no hidden layers)",
-    "two": "2 hidden layers",
-    "unequal": "2 hidden layers · unequal widths",
-    "three": "3 hidden layers",
-}
-METRICS = {
-    "accuracy": "Task accuracy (%) — higher is better",
-    "rmse": "Teacher-logit RMSE — lower is better",
-}
 FILES = [
     "metrics.csv",
     "aggregates.csv",
@@ -63,14 +53,6 @@ def rmse(row, classes):
     if row["space"] != "logits" or not (0 < v < math.inf and 0 <= n < math.inf):
         raise ValueError("invalid logit statistics")
     return math.sqrt(n * v / classes)
-
-
-def family(shape):
-    if len(set(shape)) > 1:
-        if len(shape) != 2:
-            raise ValueError(shape)
-        return "unequal"
-    return ["linear", "one", "two", "three"][len(shape)]
 
 
 def read_csv(path):
@@ -122,127 +104,147 @@ def derive(source, dest):
     }
 
 
-def points(records, dataset, kind, site):
+def points(records, dataset, site, ancillary):
+    """Only TEST students at this site, retaining sparse coverage."""
     return {
         (m, w): a
         for (d, s, m, route, w), a in records.items()
-        if (d, s, route) == (dataset, site, "student") and family(w) == kind
+        if (d, s, route) == (dataset, site, "student") and (d, s, m, w) not in ancillary
     }
 
 
-def draw(records, dataset, kind, metric, path):
-    panels = {s: points(records, dataset, kind, s) for s in SITES}
-    panels = {s: p for s, p in panels.items() if p}
-    methods = [m for m in METHODS if any(k == m for p in panels.values() for k, w in p)]
-    fig, axes = plt.subplots(1, len(panels), figsize=(16 if len(panels) == 2 else 10, 7), squeeze=False)
-    fig.subplots_adjust(
-        left=0.095 if len(panels) == 2 else 0.15, right=0.975, bottom=0.31, top=0.82, wspace=0.19
+def layout(shapes):
+    """Give long tuples more label room without encoding numerical distance."""
+    positions, groups = {}, {}
+    cursor = 0
+    for w in sorted(set(shapes), key=lambda w: (len(w), w)):
+        depth = len(w)
+        width = (1.25, 1, 1.38, 1.6)[depth]
+        positions[w] = cursor + width / 2
+        groups.setdefault(depth, [cursor, cursor])[1] = cursor + width
+        cursor += width
+    return positions, groups
+
+
+def tick(w):
+    if not w:
+        return "Linear"
+    if len(w) == 1:
+        return str(w[0])
+    if len(w) == 3 or sum(len(str(i)) for i in w) > 5:
+        return "[" + ",".join(map(str, w[:-1])) + ",\n" + str(w[-1]) + "]"
+    return "[" + ",".join(map(str, w)) + "]"
+
+
+def overview(panel, dataset, site, teacher):
+    pos, groups = layout(w for m, w in panel)
+    end = max(b for a, b in groups.values())
+    width = max(15.5, end * 1.08 + 1.6)
+    fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=(width, 10.6))
+    fig.subplots_adjust(left=1.16 / width, right=1 - 0.26 / width, top=0.80, bottom=0.174, hspace=0.19)
+    location = "input x" if site == "x" else "first hidden activation h1"
+    fig.suptitle(f"{DATA[dataset]} — features from {location}", fontsize=26, weight="bold", y=0.986)
+    handles = [
+        Line2D([], [], marker="o", ms=11, color=COLORS[m], ls="", label=name)
+        for m, name in METHODS.items()
+        if any(key == m for key, w in panel)
+    ]
+    handles.append(Line2D([], [], ls="--", lw=2, color="#233040", label=f"Teacher {teacher:g}%"))
+    fig.legend(
+        handles=handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0.936),
+        ncol=len(handles),
+        columnspacing=1,
+        handlelength=0.8,
+        handletextpad=0.35,
+        borderaxespad=0,
     )
-    fig.suptitle(f"{DATA[dataset]}   /   {FAMILIES[kind]}", fontsize=21, y=0.97, color="#33475b")
-    acc = metric == "accuracy"
-    factor = 100 if acc else 1
-    for ax, (site, p) in zip(axes.flat, panels.items()):
-        linear = kind == "linear"
-        ticks = list(METHODS) if linear else sorted({w for _, w in p})
-        labels = [
-            str(i + 1) if linear else str(list(w)) if kind == "unequal" else str(w[0])
-            for i, w in enumerate(ticks)
-        ]
-        ax.set_xticks(range(len(ticks)), labels)
-        ax.set_xlim(-0.55, len(ticks) - 0.45)
-        ax.set_xlabel(
-            (
-                "Feature method"
-                if linear
-                else "Hidden widths of G" if kind == "unequal" else "Hidden width of G"
-            ),
-            fontsize=22,
-            labelpad=5,
+    bottom.set_xticks(list(pos.values()), [tick(w) for w in pos])
+    bottom.set_xlim(0, end)
+    bottom.set_xlabel("G architecture (hidden-layer widths)", labelpad=12)
+    top.tick_params(axis="x", bottom=False)
+    for depth, (left, right) in groups.items():
+        top.text(
+            (left + right) / 2,
+            1.095,
+            ["Linear", "1 hidden layer", "2 hidden layers", "3 hidden layers"][depth],
+            ha="center",
+            va="bottom",
+            transform=top.get_xaxis_transform(),
+            fontsize=18,
+            weight="bold",
+            color="#425366",
         )
-        ax.set_title(SITES[site], fontsize=24, pad=11, weight="bold")
-        ax.tick_params(labelsize=18, length=0, pad=6)
-        ax.grid(axis="y", color="#dfe5eb", lw=1, alpha=.9)
-        ax.set_axisbelow(True)
-        ax.spines[["top", "right", "left"]].set_visible(False)
-        ax.spines["bottom"].set_color("#b0bbc6")
-        bounds = []
-        for mi, m in enumerate(methods):
-            xy = []
-            for (method, w), r in sorted(p.items()):
-                if m != method:
+        for ax in (top, bottom):
+            if left:
+                ax.axvline(left, color="#b0bbc6", lw=1.2, zorder=0)
+            if depth % 2 == 0:
+                ax.axvspan(left, right, color="#f3f6fa", zorder=-1)
+    top.axhline(teacher, ls="--", lw=2, color="#233040", zorder=1.6)
+    for ax, metric, scale in [(top, "accuracy", 100), (bottom, "rmse", 1)]:
+        ax.set_ylabel("Task accuracy (%) ↑" if ax is top else "Teacher-logit RMSE ↓")
+        ax.tick_params(length=0, pad=7)
+        ax.spines[["bottom", "left"]].set_visible(False)
+        ax.grid(axis="y", color="#c3ced9", alpha=0.6)
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
+        low, high = (teacher, 100) if ax is top else (0, 0)
+        for i, m in enumerate(METHODS):
+            color = COLORS[m]
+            line = []
+            for w, x in pos.items():
+                r = panel.get((m, w))
+                if r is None:
                     continue
-                x = ticks.index(m if linear else w)
-                if not linear:
-                    x += (mi - (len(methods) - 1) / 2) * min(0.12, 0.72 / len(methods))
-                y = factor * float(r[metric])
-                sd = factor * float(r[metric + "_sd"])
-                bounds.extend([y - sd, y + sd])
-                xy.append((x, y, sd))
-            if xy:
-                x, y, sd = zip(*xy)
-                if kind not in ("linear", "unequal"):
-                    ax.plot(x, y, lw=2.2, color=COLORS[m], alpha=0.75, zorder=1.6)
+                x += (i - 3) * 0.12
+                y = scale * float(r[metric])
+                sd = scale * float(r[metric + "_sd"])
+                lo = max(0, y - sd)
+                hi = min(100, y + sd) if ax is top else y + sd
+                low, high = min(low, lo), max(high, hi)
+                if len(w) == 1:
+                    line.append((x, y))
                 ax.errorbar(
                     x,
                     y,
-                    yerr=sd,
+                    yerr=[[y - lo], [hi - y]],
                     fmt="o",
-                    ls="none",
-                    color=COLORS[m],
-                    ms=9,
+                    ms=8.4,
+                    mew=0.75,
                     mec="white",
-                    mew=1,
-                    lw=2.2,
-                    elinewidth=2,
-                    capsize=4,
+                    color=color,
+                    elinewidth=1.35,
+                    capsize=2.6,
+                    clip_on=False,
+                    zorder=3,
                 )
-        lo, hi = min(bounds), max(bounds)
-        if acc:
-            ref = float(records[dataset, site, "raw", "teacher", ()]["accuracy"]) * 100
-            span = max(hi, ref) - min(lo, ref)
-            pad = max(0.12, span * 0.1)
-            ax.set_ylim(min(lo, ref) - pad, max(hi, ref) + pad * 2.15)
-            ax.axhline(ref, ls="--", color="#354150", lw=2, zorder=1)
-            ax.annotate(
-                f"Teacher {ref:g}%",
-                (0.98, max(hi, ref)),
-                xycoords=("axes fraction", "data"),
-                textcoords="offset points",
-                xytext=(0, 7),
-                ha="right",
-                fontsize=16,
-                bbox=dict(facecolor="white", edgecolor="none", pad=1),
-            )
+                for clipped, limit, offset, marker in [
+                    (y + sd > hi, hi, 8, "▲"),
+                    (y - sd < lo, lo, -8, "▼"),
+                ]:
+                    if clipped:
+                        ax.annotate(
+                            marker,
+                            (x, limit),
+                            xytext=(0, offset),
+                            textcoords="offset points",
+                            ha="center",
+                            va="center",
+                            color=color,
+                            fontsize=9,
+                            annotation_clip=False,
+                        )
+            if len(line) > 1:
+                ax.plot(*zip(*line), color=color, lw=2, alpha=0.7, zorder=1.7)
+        if ax is top:
+            floor = max(0, low - max(1, (100 - low) * 0.09))
+            step = next(k for k in (1, 2, 5, 10, 20, 25) if (100 - floor) <= 5 * k)
+            ax.set_yticks(range(100, int(floor) - 1, -step))
+            ax.set_ylim(floor, 100)
         else:
-            ax.set_ylim(min(0, lo) - 0.04 * hi, 1.1 * hi if hi else 1)
-        ax.yaxis.set_major_locator(MaxNLocator(nbins=5))
-        ax.ticklabel_format(axis="y", useOffset=False)
-    fig.supylabel(METRICS[metric], fontsize=22, x=0.022 if len(panels) == 1 else 0.012, y=0.51)
-    handles = [
-        Line2D(
-            [],
-            [],
-            marker="o",
-            ls="",
-            ms=11,
-            color=COLORS[m],
-            label=(f"{i+1}  " if kind == "linear" else "") + METHODS[m],
-        )
-        for i, m in enumerate(methods)
-    ]
-    fig.legend(
-        handles=handles,
-        loc="lower center",
-        ncol=4 if len(panels) == 2 else 3,
-        fontsize=18,
-        frameon=False,
-        columnspacing=1.1,
-        handlelength=0.9,
-        handletextpad=0.35,
-    )
-    for ext in ("pdf", "png"):
-        fig.savefig(path.with_suffix("." + ext), dpi=300)
-    plt.close(fig)
+            ax.set_ylim(0, high * 1.06 if high else 1)
+    bottom.tick_params(axis="x", pad=17)
+    return fig
 
 
 def score(a, metric):
@@ -257,19 +259,41 @@ def caption(a):
     return score(a, "accuracy") + " / " + score(a, "rmse") if a else "N/A"
 
 
-def narrative(records):
-    def student(d, s, m, *w):
-        return records[d, s, m, "student", w]
+def observations(records, winners, d):
+    """Describe pre-specified contrasts, never rank TEST configurations."""
+    first, second = {
+        "dnf": ("tc", "joint_logits"),
+        "mnist": ("raw", "oa"),
+        "recursive-majority": ("tc", "raw"),
+    }[d]
 
-    def acc(*args):
-        return score(student(*args), "accuracy") + "%"
+    def chosen(m):
+        pick = winners[f"{d}-x-{m}"].get("behavior_smallest")
+        if not pick:
+            return f"{METHODS[m]} unmet", None
+        w = tuple(pick["shape"])
+        return f"{METHODS[m]} {list(w) if w else 'Linear'}", records[d, "x", m, "student", w]
 
-    d, n, t = DATA
-    return f"""## What these plots show
+    a, ra = chosen(first)
+    b, rb = chosen(second)
+    if not ra or not rb:
+        return [
+            f"- Locked behavior choices · {a} and {b}.",
+            "- See the numerical details for the available accuracy and RMSE measurements.",
+        ]
 
-- **Linear readouts.** On DNF input x, JOINT_logits reaches {acc(d,'x','joint_logits')} and RAW reaches {acc(d,'x','raw')}. On MNIST input x, TC reaches {acc(n,'x','tc')} and RAW reaches {acc(n,'x','raw')}.
-- **Hidden capacity.** On MNIST input x, RAW with one hidden layer of width 128 reaches {acc(n,'x','raw',128)}. More capacity does not consistently help. At h1, TC goes from {acc(n,'h1','tc')} with a linear readout to {acc(n,'h1','tc',64)} at width 64, with large variation across replicas. These scores alone do not identify the cause.
-- **Accuracy and score error.** At recursive majority h1, JOINT and JOINT_logits linear readouts both reach {acc(t,'h1','joint_logits')}. Their RMSEs are {score(student(t,'h1','joint_probs'),'rmse')} and {score(student(t,'h1','joint_logits'),'rmse')}, respectively. Correct classifications can conceal different score errors."""
+    def pair(r):
+        return f"{100*float(r['accuracy']):.3f}% accuracy and {r['rmse']:.3g} RMSE"
+
+    return [
+        f"- By G parameter count, **{a}** and **{b}** were the smallest tested students to qualify for their respective methods.",
+        f"- {a} reached {pair(ra)}. {b} reached {pair(rb)}. "
+        + (
+            "Higher accuracy came with higher logit error."
+            if (float(ra["accuracy"]) - float(rb["accuracy"])) * (ra["rmse"] - rb["rmse"]) > 0
+            else "Accuracy was nearly identical, while logit error differed."
+        ),
+    ]
 
 
 def tables(records, winners):
@@ -339,89 +363,100 @@ def report(source, dest):
     checks, picks, details, costs = tables(records, winners)
     figures = dest / "figures"
     figures.mkdir()
+    cfg = yaml.safe_load((source / "config.yaml").read_text())
+    plan = json.loads((source / "shortlist.json").read_text())
+    # Exclude only explicit budget controls outside the shared development grid.
+    ancillary = {
+        (r["dataset"], r["site"], "raw", (r["raw_width"],))
+        for r in plan["budgets"]
+        if [r["raw_width"]] not in cfg["grid"]
+    }
     lines = [
-        """How much G is needed to predict accurately from each feature set?
-
-Exploratory TEST results on previously assessed examples. Points show mean ± sample SD across five paired replicas. Dictionary and nonlinear student seeds vary across replicas. DNF and MNIST each share one teacher, so repeated deterministic RAW linear fits are dependent. Recursive majority varies the four-layer teacher by replica. Random had a smaller search budget. DNF reused dictionary SELECT for validation.
-
-RAW passes the site directly to G. The sparse autoencoder (SAE) reconstructs the site. Output-aware SAE adds a penalty for output error after reconstruction. The transcoder (TC) predicts final logits. During dictionary training JOINT reconstructs and predicts probabilities, while JOINT_logits reconstructs and predicts logits. All newly fitted students predict the full teacher logits, the scores before softmax.
-
-**Linear readout (no hidden layers)** means G(z) = Az + b fitted for this experiment, independently of the dictionary’s existing decoder. The frozen encoder can still be nonlinear. Input x is the original input and h1 is the first activation after ReLU. Only fitted students appear in the plots. The dashed reference gives teacher task accuracy.
-
-Widths are evenly spaced categories. Points are offset by method for visibility. Lines guide the eye between evaluated widths only. Methods had different development shortlists. Gaps indicate unevaluated settings. Equal widths can have different G parameter counts because the input dimensions differ. Width alone cannot establish efficiency. Error bars retain the full numerical intervals, even where they extend beyond 0–100% or below zero.""",
+        "The top panel shows task accuracy (higher is better). The bottom shows teacher-logit RMSE (zero is ideal). "
+        "Each dot is one fitted student G, averaged over five paired replicas on previously assessed TEST data. These results are exploratory.",
+        "",
+        "**Linear** means a fresh G(z) = Az + b with no hidden layer. The frozen encoder can still be nonlinear. "
+        "A single number is one hidden width. Brackets give successive widths. Spacing is categorical and carries no compute scale. "
+        "Lines connect only evaluated one-hidden-layer points within each method.",
+        "",
+        "Thin bars show one sample SD. Triangles mark intervals truncated at 0 or 100% accuracy or zero RMSE. The tables retain the unclipped means and SDs. "
+        "The dashed line shows teacher accuracy. Behavior qualification uses locked validation means, requiring ≥99% agreement and accuracy no more than 0.5 percentage points below the teacher.",
+        "",
+        "## Main results · Input x",
         "",
     ]
-    for metric in METRICS:
-        lines += ["## Accuracy" if metric == "accuracy" else "## Teacher-logit RMSE", ""]
-        if metric == "rmse":
+    for s in SITES:
+        if s == "h1":
             lines += [
-                "Lower is better. Compare within a dataset and site because teacher scales differ. For each replica we recover raw logit error as √(NMSE × summed FIT logit variance / output dimension), then average the five roots. The original NMSE thresholds remain unchanged.",
+                "## Secondary results: h1",
+                "",
+                "<details><summary>Show first hidden activation results</summary>",
                 "",
             ]
         for d, dataset in DATA.items():
-            links = []
-            for kind, label in FAMILIES.items():
-                if not any(points(records, d, kind, s) for s in SITES):
-                    continue
-                stem = f"{d}-{kind}-{metric}"
-                with plt.style.context([str(STYLE), {"savefig.bbox": None, "axes.grid": False}]):
-                    draw(records, d, kind, metric, figures / stem)
-                label += " (Input x only)" if not points(records, d, kind, "h1") else ""
-                links.append(f"[{label}]({stem}.png)")
+            panel = points(records, d, s, ancillary)
+            stem = f"{d}-{s}"
+            teacher = 100 * float(records[d, s, "raw", "teacher", ()]["accuracy"])
+            with plt.style.context([str(STYLE), {"savefig.bbox": None, "axes.grid": False}]):
+                fig = overview(panel, d, s, teacher)
+                for ext in ("png", "pdf"):
+                    fig.savefig(figures / f"{stem}.{ext}", dpi=300)
+                plt.close(fig)
+            depth = len(cfg["shapes"][d]) - 1
             lines += [
-                f"### {dataset}",
+                f"### {dataset} · {depth}-layer teacher",
                 "",
-                " · ".join(links[1:]),
-                "",
-                "!" + links[0],
-                "",
-                "!" + links[1],
+                f"![{dataset} — {SITES[s]} accuracy and teacher-logit RMSE]({stem}.png)",
                 "",
             ]
-        if metric == "accuracy":
-            lines.extend([narrative(records), ""])
+            if s == "x":
+                lines.extend(observations(records, winners, d))
+                if d == "recursive-majority" and not any(m == "sae" and len(w) == 1 for m, w in panel):
+                    lines += [
+                        "",
+                        "SAE was evaluated with a linear readout and deeper students only. No one-hidden-layer SAE points were measured here.",
+                    ]
+                lines.append("")
     lines += [
-        "## Dictionary checks",
-        "",
-        "Each entry shows TEST accuracy (%) / raw logit RMSE. N/A marks an unavailable or incompatible measurement. The existing output decoder reads frozen features directly. JOINT’s probability scores support classification only. The original teacher remainder applies the unchanged suffix to the original activation, including the entire teacher at x. Reconstruction + teacher remainder decodes features back to an activation before applying that suffix.",
-        *checks,
-        "",
-        "## Smallest validation-qualified G",
-        "",
-        "Across all shortlisted architectures, the smallest G by parameter count with mean validation accuracy at most 0.5 percentage points below teacher accuracy and agreement ≥ 99%. Unmet means no tested model met both criteria. Choices were locked before TEST.",
-        *picks,
-        "",
-        "## Supporting results",
-        "",
-        "Three hidden layers were evaluated only on recursive majority at Input x. All unequal-width comparisons use the exact ordered pair.",
-        "",
-    ]
-    for d, dataset in DATA.items():
-        lines += [
-            dataset
-            + " · "
-            + " · ".join(
-                f"[{FAMILIES[k]} {metric}]({d}-{k}-{metric}.png)"
-                for k in ("two", "unequal", "three")
-                for metric in METRICS
-                if (figures / f"{d}-{k}-{metric}.png").exists()
-            ),
-            "",
-        ]
-    lines += [
-        "<details><summary>Every evaluated student and its G parameter count</summary>",
-        *details,
-        "",
         "</details>",
         "",
-        "<details><summary>Efficiency details</summary>",
+        "## Supporting details",
         "",
-        "Dense multiply-accumulates per example. The h1 prefix retains the first teacher layer. Qualified batch 1 and 256 latency measurements are in the ORCD report.",
-        *costs,
+        "<details><summary>Methods, coverage and metric definitions</summary>",
+        "",
+        "RAW uses the site directly. SAE reconstructs it. Output-aware SAE also penalizes teacher output error after reconstruction. TC predicts final teacher logits. "
+        "JOINT and JOINT_logits both reconstruct the site. During dictionary training JOINT predicts teacher probabilities and JOINT_logits predicts logits. Every fresh G targets the original logits, the scores before softmax.",
+        "",
+        "Development shortlists differ by method. Random had a smaller budget. DNF and MNIST each share one teacher, so repeated deterministic RAW linear fits are dependent. "
+        "Dictionary and nonlinear student seeds vary. Recursive majority also varies the teacher. DNF reused dictionary SELECT for validation. "
+        "RMSE is computed per replica as √(NMSE × summed FIT logit variance / output dimension), then averaged. Compare within a dataset and site.",
+        "",
+        f"Only the {len(ancillary)} extra cost-matched RAW configurations are omitted from the plots. They remain in the full table. Width alone cannot establish compression because input dimensions and encoder costs vary.",
+        "",
+        *[
+            f"- {DATA[d]} · {SITES[s]} · RAW widths "
+            + ", ".join(map(str, sorted(w[0] for ds, st, m, w in ancillary if (ds, st) == (d, s))))
+            for d in DATA
+            for s in SITES
+        ],
         "",
         "</details>",
         "",
     ]
+    for title, rows in [
+        ("Smallest behavior-qualified G by parameter count across all tested architectures", picks),
+        ("All evaluated students · TEST means ± sample SD", details),
+        (
+            "Dictionary checks · accuracy (%) / logit RMSE",
+            [
+                "",
+                "The existing output decoder reads the frozen code. Probability predictions have no logit RMSE. The original teacher remainder applies the suffix to the original site, including the whole teacher at x. Reconstruction decodes the activation before applying that suffix. N/A marks unavailable measurements.",
+                *checks,
+            ],
+        ),
+        ("Efficiency · dense multiply-accumulates per example", costs),
+    ]:
+        lines += [f"<details><summary>{title}</summary>", *rows, "", "</details>", ""]
     body = "\n".join(lines)
     (dest / "gallery.md").write_text(body)
     summary = (
@@ -429,7 +464,6 @@ Widths are evenly spaced categories. Points are offset by method for visibility.
         .replace("](mnist-", "](figures/mnist-")
         .replace("](recursive-majority-", "](figures/recursive-majority-")
     )
-    import shutil
 
     for name in (
         "latency.csv",
