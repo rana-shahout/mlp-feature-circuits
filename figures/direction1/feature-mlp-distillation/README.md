@@ -4,167 +4,75 @@
 
 **DNF, MNIST and recursive majority (T4)** · Completed 2026-12-15 UTC · Five paired replicas · Mean ± sample SD
 
-How much G is needed to predict accurately from each feature set?
+The top panel shows task accuracy (higher is better). The bottom shows teacher-logit RMSE (zero is ideal). Each dot is one fitted student G, averaged over five paired replicas on previously assessed TEST data. These results are exploratory.
 
-Exploratory TEST results on previously assessed examples. Points show mean ± sample SD across five paired replicas. Dictionary and nonlinear student seeds vary across replicas. DNF and MNIST each share one teacher, so repeated deterministic RAW linear fits are dependent. Recursive majority varies the four-layer teacher by replica. Random had a smaller search budget. DNF reused dictionary SELECT for validation.
+**Linear** means a fresh G(z) = Az + b with no hidden layer. The frozen encoder can still be nonlinear. A single number is one hidden width. Brackets give successive widths. Spacing is categorical and carries no compute scale. Lines connect only evaluated one-hidden-layer points within each method.
 
-RAW passes the site directly to G. The sparse autoencoder (SAE) reconstructs the site. Output-aware SAE adds a penalty for output error after reconstruction. The transcoder (TC) predicts final logits. During dictionary training JOINT reconstructs and predicts probabilities, while JOINT_logits reconstructs and predicts logits. All newly fitted students predict the full teacher logits, the scores before softmax.
+Thin bars show one sample SD. Triangles mark intervals truncated at 0 or 100% accuracy or zero RMSE. The tables retain the unclipped means and SDs. The dashed line shows teacher accuracy. Behavior qualification uses locked validation means, requiring ≥99% agreement and accuracy no more than 0.5 percentage points below the teacher.
 
-**Linear readout (no hidden layers)** means G(z) = Az + b fitted for this experiment, independently of the dictionary’s existing decoder. The frozen encoder can still be nonlinear. Input x is the original input and h1 is the first activation after ReLU. Only fitted students appear in the plots. The dashed reference gives teacher task accuracy.
+## Main results · Input x
 
-Widths are evenly spaced categories. Points are offset by method for visibility. Lines guide the eye between evaluated widths only. Methods had different development shortlists. Gaps indicate unevaluated settings. Equal widths can have different G parameter counts because the input dimensions differ. Width alone cannot establish efficiency. Error bars retain the full numerical intervals, even where they extend beyond 0–100% or below zero.
+### DNF · 2-layer teacher
 
-## Accuracy
+![DNF — Input x accuracy and teacher-logit RMSE](dnf-x.png)
 
-### DNF
+- By G parameter count, **TC [1]** and **JOINT_logits Linear** were the smallest tested students to qualify for their respective methods.
+- TC [1] reached 99.994% accuracy and 2.79 RMSE. JOINT_logits Linear reached 100.000% accuracy and 0.67 RMSE. Accuracy was nearly identical, while logit error differed.
 
-[Linear readout (no hidden layers)](dnf-linear-accuracy.png) · [2 hidden layers](dnf-two-accuracy.png) · [2 hidden layers · unequal widths (Input x only)](dnf-unequal-accuracy.png)
+### MNIST · 2-layer teacher
 
-![1 hidden layer](dnf-one-accuracy.png)
+![MNIST — Input x accuracy and teacher-logit RMSE](mnist-x.png)
 
-![Linear readout (no hidden layers)](dnf-linear-accuracy.png)
+- By G parameter count, **RAW [128]** and **Output-aware SAE [256]** were the smallest tested students to qualify for their respective methods.
+- RAW [128] reached 97.582% accuracy and 0.549 RMSE. Output-aware SAE [256] reached 97.758% accuracy and 0.716 RMSE. Higher accuracy came with higher logit error.
 
-### MNIST
+### Recursive majority · 4-layer teacher
 
-[Linear readout (no hidden layers)](mnist-linear-accuracy.png) · [2 hidden layers](mnist-two-accuracy.png) · [2 hidden layers · unequal widths](mnist-unequal-accuracy.png)
+![Recursive majority — Input x accuracy and teacher-logit RMSE](recursive-majority-x.png)
 
-![1 hidden layer](mnist-one-accuracy.png)
+- By G parameter count, **TC [1]** and **RAW [64, 16]** were the smallest tested students to qualify for their respective methods.
+- TC [1] reached 99.994% accuracy and 6.56 RMSE. RAW [64, 16] reached 99.646% accuracy and 4.48 RMSE. Higher accuracy came with higher logit error.
 
-![Linear readout (no hidden layers)](mnist-linear-accuracy.png)
+SAE was evaluated with a linear readout and deeper students only. No one-hidden-layer SAE points were measured here.
 
-### Recursive majority
+## Secondary results: h1
 
-[Linear readout (no hidden layers)](recursive-majority-linear-accuracy.png) · [2 hidden layers](recursive-majority-two-accuracy.png) · [2 hidden layers · unequal widths](recursive-majority-unequal-accuracy.png) · [3 hidden layers (Input x only)](recursive-majority-three-accuracy.png)
+<details><summary>Show first hidden activation results</summary>
 
-![1 hidden layer](recursive-majority-one-accuracy.png)
+### DNF · 2-layer teacher
 
-![Linear readout (no hidden layers)](recursive-majority-linear-accuracy.png)
+![DNF — First hidden activation h1 accuracy and teacher-logit RMSE](dnf-h1.png)
 
-## What these plots show
+### MNIST · 2-layer teacher
 
-- **Linear readouts.** On DNF input x, JOINT_logits reaches 100.000 ± 0.000% and RAW reaches 81.790 ± 0.000%. On MNIST input x, TC reaches 97.586 ± 0.061% and RAW reaches 86.490 ± 0.000%.
-- **Hidden capacity.** On MNIST input x, RAW with one hidden layer of width 128 reaches 97.582 ± 0.060%. More capacity does not consistently help. At h1, TC goes from 97.520 ± 0.234% with a linear readout to 58.450 ± 43.577% at width 64, with large variation across replicas. These scores alone do not identify the cause.
-- **Accuracy and score error.** At recursive majority h1, JOINT and JOINT_logits linear readouts both reach 100.000 ± 0.000%. Their RMSEs are 2.936 ± 0.4543 and 1.415 ± 0.1554, respectively. Correct classifications can conceal different score errors.
+![MNIST — First hidden activation h1 accuracy and teacher-logit RMSE](mnist-h1.png)
 
-## Teacher-logit RMSE
+### Recursive majority · 4-layer teacher
 
-Lower is better. Compare within a dataset and site because teacher scales differ. For each replica we recover raw logit error as √(NMSE × summed FIT logit variance / output dimension), then average the five roots. The original NMSE thresholds remain unchanged.
+![Recursive majority — First hidden activation h1 accuracy and teacher-logit RMSE](recursive-majority-h1.png)
 
-### DNF
+</details>
 
-[Linear readout (no hidden layers)](dnf-linear-rmse.png) · [2 hidden layers](dnf-two-rmse.png) · [2 hidden layers · unequal widths (Input x only)](dnf-unequal-rmse.png)
+## Supporting details
 
-![1 hidden layer](dnf-one-rmse.png)
+<details><summary>Methods, coverage and metric definitions</summary>
 
-![Linear readout (no hidden layers)](dnf-linear-rmse.png)
+RAW uses the site directly. SAE reconstructs it. Output-aware SAE also penalizes teacher output error after reconstruction. TC predicts final teacher logits. JOINT and JOINT_logits both reconstruct the site. During dictionary training JOINT predicts teacher probabilities and JOINT_logits predicts logits. Every fresh G targets the original logits, the scores before softmax.
 
-### MNIST
+Development shortlists differ by method. Random had a smaller budget. DNF and MNIST each share one teacher, so repeated deterministic RAW linear fits are dependent. Dictionary and nonlinear student seeds vary. Recursive majority also varies the teacher. DNF reused dictionary SELECT for validation. RMSE is computed per replica as √(NMSE × summed FIT logit variance / output dimension), then averaged. Compare within a dataset and site.
 
-[Linear readout (no hidden layers)](mnist-linear-rmse.png) · [2 hidden layers](mnist-two-rmse.png) · [2 hidden layers · unequal widths](mnist-unequal-rmse.png)
+Only the 10 extra cost-matched RAW configurations are omitted from the plots. They remain in the full table. Width alone cannot establish compression because input dimensions and encoder costs vary.
 
-![1 hidden layer](mnist-one-rmse.png)
+- DNF · Input x · RAW widths 504, 512
+- DNF · First hidden activation h1 · RAW widths 510, 512
+- MNIST · Input x · RAW widths 1344
+- MNIST · First hidden activation h1 · RAW widths 1024
+- Recursive majority · Input x · RAW widths 494, 547
+- Recursive majority · First hidden activation h1 · RAW widths 510, 512
 
-![Linear readout (no hidden layers)](mnist-linear-rmse.png)
+</details>
 
-### Recursive majority
-
-[Linear readout (no hidden layers)](recursive-majority-linear-rmse.png) · [2 hidden layers](recursive-majority-two-rmse.png) · [2 hidden layers · unequal widths](recursive-majority-unequal-rmse.png) · [3 hidden layers (Input x only)](recursive-majority-three-rmse.png)
-
-![1 hidden layer](recursive-majority-one-rmse.png)
-
-![Linear readout (no hidden layers)](recursive-majority-linear-rmse.png)
-
-## Dictionary checks
-
-Each entry shows TEST accuracy (%) / raw logit RMSE. N/A marks an unavailable or incompatible measurement. The existing output decoder reads frozen features directly. JOINT’s probability scores support classification only. The original teacher remainder applies the unchanged suffix to the original activation, including the entire teacher at x. Reconstruction + teacher remainder decodes features back to an activation before applying that suffix.
-
-### DNF · Input x
-
-Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 100.000 ± 0.000 / 0.2118 ± 0.02608 |
-| TC | 99.968 ± 0.023 / 1.367 ± 0.04106 | N/A |
-| JOINT | 98.335 ± 0.089 / N/A | 99.136 ± 0.340 / 2.693 ± 0.3974 |
-| JOINT_logits | 100.000 ± 0.000 / 0.6999 ± 0.01459 | 99.669 ± 0.097 / 2.35 ± 0.2134 |
-| Output-aware SAE | N/A | 99.999 ± 0.002 / 0.3748 ± 0.04868 |
-| Random | N/A | N/A |
-
-### DNF · First hidden activation h1
-
-Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 100.000 ± 0.000 / 0.4997 ± 0.01066 |
-| TC | 99.994 ± 0.007 / 0.935 ± 0.04714 | N/A |
-| JOINT | 100.000 ± 0.000 / N/A | 100.000 ± 0.000 / 0.6504 ± 0.08954 |
-| JOINT_logits | 100.000 ± 0.000 / 0.2579 ± 0.00841 | 100.000 ± 0.000 / 0.3013 ± 0.006708 |
-| Output-aware SAE | N/A | 100.000 ± 0.000 / 0.3091 ± 0.009451 |
-| Random | N/A | N/A |
-
-### MNIST · Input x
-
-Original teacher remainder · 97.860 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 97.860 ± 0.091 / 0.7957 ± 0.008523 |
-| TC | 97.558 ± 0.072 / 0.7687 ± 0.0482 | N/A |
-| JOINT | 96.670 ± 0.062 / N/A | 97.874 ± 0.038 / 1.006 ± 0.0223 |
-| JOINT_logits | 96.768 ± 0.083 / 1.2 ± 0.006626 | 97.800 ± 0.042 / 0.791 ± 0.01541 |
-| Output-aware SAE | N/A | 97.912 ± 0.038 / 0.5892 ± 0.01043 |
-| Random | N/A | N/A |
-
-### MNIST · First hidden activation h1
-
-Original teacher remainder · 97.860 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 97.674 ± 0.063 / 0.5662 ± 0.01341 |
-| TC | 79.310 ± 14.561 / 5.499 ± 2.661 | N/A |
-| JOINT | 98.080 ± 0.059 / N/A | 97.668 ± 0.067 / 0.8118 ± 0.1004 |
-| JOINT_logits | 97.852 ± 0.049 / 0.2919 ± 0.006047 | 97.818 ± 0.061 / 0.3456 ± 0.008224 |
-| Output-aware SAE | N/A | 97.794 ± 0.034 / 0.4824 ± 0.00946 |
-| Random | N/A | N/A |
-
-### Recursive majority · Input x
-
-Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 100.000 ± 0.000 / 0.279 ± 0.01781 |
-| TC | 99.989 ± 0.005 / 3.217 ± 0.3111 | N/A |
-| JOINT | 99.198 ± 0.079 / N/A | 96.293 ± 0.259 / 9.235 ± 1.251 |
-| JOINT_logits | 99.959 ± 0.023 / 4.294 ± 0.3202 | 98.391 ± 0.167 / 7.136 ± 0.8508 |
-| Output-aware SAE | N/A | 100.000 ± 0.000 / 0.2283 ± 0.03661 |
-| Random | N/A | N/A |
-
-### Recursive majority · First hidden activation h1
-
-Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
-
-| Feature method | Existing output decoder | Reconstruction + teacher remainder |
-|---|---|---|
-| RAW | N/A | N/A |
-| SAE | N/A | 100.000 ± 0.000 / 1.388 ± 0.1653 |
-| TC | 99.769 ± 0.101 / 5.524 ± 0.5997 | N/A |
-| JOINT | 100.000 ± 0.000 / N/A | 100.000 ± 0.001 / 2.097 ± 0.2346 |
-| JOINT_logits | 100.000 ± 0.000 / 1.448 ± 0.155 | 100.000 ± 0.000 / 1.772 ± 0.2405 |
-| Output-aware SAE | N/A | 100.000 ± 0.000 / 1.019 ± 0.1162 |
-| Random | N/A | N/A |
-
-## Smallest validation-qualified G
-
-Across all shortlisted architectures, the smallest G by parameter count with mean validation accuracy at most 0.5 percentage points below teacher accuracy and agreement ≥ 99%. Unmet means no tested model met both criteria. Choices were locked before TEST.
+<details><summary>Smallest behavior-qualified G by parameter count across all tested architectures</summary>
 
 ### DNF · Input x
 
@@ -238,17 +146,9 @@ Across all shortlisted architectures, the smallest G by parameter count with mea
 | Output-aware SAE | [8] | 4,122 | 99.578 ± 0.377 | 5.18 ± 1.644 |
 | Random | Unmet | — | — | — |
 
-## Supporting results
+</details>
 
-Three hidden layers were evaluated only on recursive majority at Input x. All unequal-width comparisons use the exact ordered pair.
-
-DNF · [2 hidden layers accuracy](dnf-two-accuracy.png) · [2 hidden layers rmse](dnf-two-rmse.png) · [2 hidden layers · unequal widths accuracy](dnf-unequal-accuracy.png) · [2 hidden layers · unequal widths rmse](dnf-unequal-rmse.png)
-
-MNIST · [2 hidden layers accuracy](mnist-two-accuracy.png) · [2 hidden layers rmse](mnist-two-rmse.png) · [2 hidden layers · unequal widths accuracy](mnist-unequal-accuracy.png) · [2 hidden layers · unequal widths rmse](mnist-unequal-rmse.png)
-
-Recursive majority · [2 hidden layers accuracy](recursive-majority-two-accuracy.png) · [2 hidden layers rmse](recursive-majority-two-rmse.png) · [2 hidden layers · unequal widths accuracy](recursive-majority-unequal-accuracy.png) · [2 hidden layers · unequal widths rmse](recursive-majority-unequal-rmse.png) · [3 hidden layers accuracy](recursive-majority-three-accuracy.png) · [3 hidden layers rmse](recursive-majority-three-rmse.png)
-
-<details><summary>Every evaluated student and its G parameter count</summary>
+<details><summary>All evaluated students · TEST means ± sample SD</summary>
 
 ### DNF · Input x
 
@@ -520,9 +420,97 @@ Recursive majority · [2 hidden layers accuracy](recursive-majority-two-accuracy
 
 </details>
 
-<details><summary>Efficiency details</summary>
+<details><summary>Dictionary checks · accuracy (%) / logit RMSE</summary>
 
-Dense multiply-accumulates per example. The h1 prefix retains the first teacher layer. Qualified batch 1 and 256 latency measurements are in the ORCD report.
+The existing output decoder reads the frozen code. Probability predictions have no logit RMSE. The original teacher remainder applies the suffix to the original site, including the whole teacher at x. Reconstruction decodes the activation before applying that suffix. N/A marks unavailable measurements.
+
+### DNF · Input x
+
+Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 100.000 ± 0.000 / 0.2118 ± 0.02608 |
+| TC | 99.968 ± 0.023 / 1.367 ± 0.04106 | N/A |
+| JOINT | 98.335 ± 0.089 / N/A | 99.136 ± 0.340 / 2.693 ± 0.3974 |
+| JOINT_logits | 100.000 ± 0.000 / 0.6999 ± 0.01459 | 99.669 ± 0.097 / 2.35 ± 0.2134 |
+| Output-aware SAE | N/A | 99.999 ± 0.002 / 0.3748 ± 0.04868 |
+| Random | N/A | N/A |
+
+### DNF · First hidden activation h1
+
+Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 100.000 ± 0.000 / 0.4997 ± 0.01066 |
+| TC | 99.994 ± 0.007 / 0.935 ± 0.04714 | N/A |
+| JOINT | 100.000 ± 0.000 / N/A | 100.000 ± 0.000 / 0.6504 ± 0.08954 |
+| JOINT_logits | 100.000 ± 0.000 / 0.2579 ± 0.00841 | 100.000 ± 0.000 / 0.3013 ± 0.006708 |
+| Output-aware SAE | N/A | 100.000 ± 0.000 / 0.3091 ± 0.009451 |
+| Random | N/A | N/A |
+
+### MNIST · Input x
+
+Original teacher remainder · 97.860 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 97.860 ± 0.091 / 0.7957 ± 0.008523 |
+| TC | 97.558 ± 0.072 / 0.7687 ± 0.0482 | N/A |
+| JOINT | 96.670 ± 0.062 / N/A | 97.874 ± 0.038 / 1.006 ± 0.0223 |
+| JOINT_logits | 96.768 ± 0.083 / 1.2 ± 0.006626 | 97.800 ± 0.042 / 0.791 ± 0.01541 |
+| Output-aware SAE | N/A | 97.912 ± 0.038 / 0.5892 ± 0.01043 |
+| Random | N/A | N/A |
+
+### MNIST · First hidden activation h1
+
+Original teacher remainder · 97.860 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 97.674 ± 0.063 / 0.5662 ± 0.01341 |
+| TC | 79.310 ± 14.561 / 5.499 ± 2.661 | N/A |
+| JOINT | 98.080 ± 0.059 / N/A | 97.668 ± 0.067 / 0.8118 ± 0.1004 |
+| JOINT_logits | 97.852 ± 0.049 / 0.2919 ± 0.006047 | 97.818 ± 0.061 / 0.3456 ± 0.008224 |
+| Output-aware SAE | N/A | 97.794 ± 0.034 / 0.4824 ± 0.00946 |
+| Random | N/A | N/A |
+
+### Recursive majority · Input x
+
+Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 100.000 ± 0.000 / 0.279 ± 0.01781 |
+| TC | 99.989 ± 0.005 / 3.217 ± 0.3111 | N/A |
+| JOINT | 99.198 ± 0.079 / N/A | 96.293 ± 0.259 / 9.235 ± 1.251 |
+| JOINT_logits | 99.959 ± 0.023 / 4.294 ± 0.3202 | 98.391 ± 0.167 / 7.136 ± 0.8508 |
+| Output-aware SAE | N/A | 100.000 ± 0.000 / 0.2283 ± 0.03661 |
+| Random | N/A | N/A |
+
+### Recursive majority · First hidden activation h1
+
+Original teacher remainder · 100.000 ± 0.000 / 0 ± 0
+
+| Feature method | Existing output decoder | Reconstruction + teacher remainder |
+|---|---|---|
+| RAW | N/A | N/A |
+| SAE | N/A | 100.000 ± 0.000 / 1.388 ± 0.1653 |
+| TC | 99.769 ± 0.101 / 5.524 ± 0.5997 | N/A |
+| JOINT | 100.000 ± 0.000 / N/A | 100.000 ± 0.001 / 2.097 ± 0.2346 |
+| JOINT_logits | 100.000 ± 0.000 / 1.448 ± 0.155 | 100.000 ± 0.000 / 1.772 ± 0.2405 |
+| Output-aware SAE | N/A | 100.000 ± 0.000 / 1.019 ± 0.1162 |
+| Random | N/A | N/A |
+
+</details>
+
+<details><summary>Efficiency · dense multiply-accumulates per example</summary>
 
 ### DNF · Input x
 
@@ -795,10 +783,12 @@ Dense multiply-accumulates per example. The h1 prefix retains the first teacher 
 </details>
 
 
-## Provenance
+<details><summary>Provenance</summary>
 
 - Training run `20261214t181058z-640144cb-47cd-4ca5-972e-39d4d1a81067` on main · [Training commit](https://github.com/rana-shahout/mlp-feature-circuits/commit/0de19c49aff01fabf2d9ae420ad42ea9119579db) `0de19c49aff01fabf2d9ae420ad42ea9119579db`
-- Report `20261215t014309z-db41edf5-5fc1-4334-b008-43461e7735cc` · [Plotting commit](https://github.com/rana-shahout/mlp-feature-circuits/commit/1e0c8271227dfa23bfd566359cdb79f41a14d202) `1e0c8271227dfa23bfd566359cdb79f41a14d202`
-- [Configuration](https://github.com/rana-shahout/mlp-feature-circuits/blob/0de19c49aff01fabf2d9ae420ad42ea9119579db/configs/framework/feature-mlp-distillation-v1.yaml) · [Plot code](https://github.com/rana-shahout/mlp-feature-circuits/blob/1e0c8271227dfa23bfd566359cdb79f41a14d202/src/framework/direction1/feature_distillation/presentation.py)
+- Report `20261215t023223z-8f9e86fc-c8e7-49b2-812c-e5c48d1ac4de` · [Plotting commit](https://github.com/rana-shahout/mlp-feature-circuits/commit/317e8d9e0c596caa4a1e0f8679ce756a3dc6880d) `317e8d9e0c596caa4a1e0f8679ce756a3dc6880d`
+- [Configuration](https://github.com/rana-shahout/mlp-feature-circuits/blob/0de19c49aff01fabf2d9ae420ad42ea9119579db/configs/framework/feature-mlp-distillation-v1.yaml) · [Plot code](https://github.com/rana-shahout/mlp-feature-circuits/blob/317e8d9e0c596caa4a1e0f8679ce756a3dc6880d/src/framework/direction1/feature_distillation/presentation.py)
 
-<!-- managed-research-gallery {"date": "2026-12-15", "images": {"dnf-linear-accuracy.png": "c7168e5993c07b0ee455042c69601614a5d8a355f31d824b044ba9269cefb1d4", "dnf-linear-rmse.png": "54e880b005745acbe8395029a2b8b3bcdcba775cb2509487fd1cf237292feae1", "dnf-one-accuracy.png": "858a0e7df4ebe3d84a1a2bda724f6bc643a241e51a2fce74a8d286e865994420", "dnf-one-rmse.png": "f9ed5ede950339c376466fd0854d36aede05fa739de7ed53335198415c78bfaf", "dnf-two-accuracy.png": "2b6e79db2d90a3bf1f5ebbb1b590dffd6fe368bbcf9dcc5289e6025317d63133", "dnf-two-rmse.png": "2b5c6bd0a9fd1506e14dae13af702e2ae7c19919c3a23e4f40322ef3ac889fc1", "dnf-unequal-accuracy.png": "ccbdfc22ff3ddc44bd743c1800777bde6ae3467065927cbd026707126ea2e95d", "dnf-unequal-rmse.png": "e0c02bbfe8e270e0b92f3bdc3de7925460b7afb89807fc4286157adaa3416cc3", "mnist-linear-accuracy.png": "0c6467d22fa49c769f27462966786963f6b53893ac1806562821af59807a38ed", "mnist-linear-rmse.png": "39592359b461371d45157556b7d38ecd9aaa315e52334989a4dc4a37c7e246df", "mnist-one-accuracy.png": "d3eec4897785281dc90b42f39a55523d69ce6d7a25ee6d59345fb73f2b8fd3d5", "mnist-one-rmse.png": "69833b2baf0f92a5b36b2c73880291d5c3ae12601debd9d6c3221d715c37280d", "mnist-two-accuracy.png": "07cf39ae741cf50684a7fffa2e1e545f69a0f5320b40b463ce1a1cea032ff314", "mnist-two-rmse.png": "78b724ba37e2ebe71bd7829ff0ce8d3ba66270d4628c63fc4bf974ecc1fecf72", "mnist-unequal-accuracy.png": "d308cc4363b399ab586571d2249696f9ae508911b801ec28a09b5e122cacf579", "mnist-unequal-rmse.png": "10f6f6f97c6897954aa5c4a570bc8560b07ddef3a105e6c94f4283d3369cb0b7", "recursive-majority-linear-accuracy.png": "fcedac7ce0390672030e10a552ca9975074a43bd4e323c76fe65b25617f42610", "recursive-majority-linear-rmse.png": "a90df86a054c082923397f305a45d0a3935e595379172aaff913d2d6436eeb76", "recursive-majority-one-accuracy.png": "41e93d8e0d5b40f6359b63ef23dd49fe83ff4d4dfd40172ac2f1a584dddf07ee", "recursive-majority-one-rmse.png": "0e91cb5eb848717eb43e1e5f916649633d9e5c7ba413e5bb950aa44aa4442895", "recursive-majority-three-accuracy.png": "2f0c0704aca88395b0909516cebc17b791c163b1f4acc47ae1640878edb5b768", "recursive-majority-three-rmse.png": "b3d73ebb85691add24349e025181fbcdd8e8bba31bb75613fe4cdf44634ef906", "recursive-majority-two-accuracy.png": "798f1ac30e214a7b6fe3575c333f8e1a2b0060419ab9a8eccfa33e8a1ff7d383", "recursive-majority-two-rmse.png": "a2345b581190f94dd29a3e20c937ed6dbdb44a828508731fd470a41457afe60c", "recursive-majority-unequal-accuracy.png": "2364f300e831445c4e507117bd22c4c9d8eb9f65df02b95c971e9c42c6948ced", "recursive-majority-unequal-rmse.png": "e262a4fc1cfe353a6ac24998126a3d551adbb41c0b7b75c43e69d258cbdf2df4"}, "protocol": "feature-mlp-distillation-v1", "run": "20261215t014309z-db41edf5-5fc1-4334-b008-43461e7735cc", "sha": "1e0c8271227dfa23bfd566359cdb79f41a14d202", "source_run": "20261214t181058z-640144cb-47cd-4ca5-972e-39d4d1a81067", "training_commit": "0de19c49aff01fabf2d9ae420ad42ea9119579db"} -->
+</details>
+
+<!-- managed-research-gallery {"date": "2026-12-15", "images": {"dnf-h1.png": "5135ec9ac229dbe7380a04290e28b9964bf98b324ecaee0ec12bf94c55774ccc", "dnf-x.png": "9c7207725af7e745d258176d34fb4075447ab66c234af84fae5f5012547c63d2", "mnist-h1.png": "63cbd51db37cbcb820d3268f08d1143ebb956a68d71fd09bfa197f6cbbdab28d", "mnist-x.png": "52a19eb6f6292ddfefc5b67e198f2a04895f202cd61dbdbb7135882e7c40aa9f", "recursive-majority-h1.png": "3167d2c27b2e8d768de72f8d56c2e1d822d4258ff7f7d477fc949b36a958bebf", "recursive-majority-x.png": "d195b10eecbf3fefb7323dd56d534c4a63d1447037b851492da155d8ff48376c"}, "protocol": "feature-mlp-distillation-v1", "run": "20261215t023223z-8f9e86fc-c8e7-49b2-812c-e5c48d1ac4de", "sha": "317e8d9e0c596caa4a1e0f8679ce756a3dc6880d", "source_run": "20261214t181058z-640144cb-47cd-4ca5-972e-39d4d1a81067", "training_commit": "0de19c49aff01fabf2d9ae420ad42ea9119579db"} -->
