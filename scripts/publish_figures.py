@@ -73,10 +73,13 @@ STUDIES = {
         "Readout arrays exclude the dense encoder and retained h1 prefix. Complete timing includes both. "
         "Crosses flag unavailable batch timings. Zero nodes denotes ridge.",
         {d: d+" · task, fidelity, FIT and latency" for d in ("dnf","mnist","absolute-value","recursive-majority","majority-t4")}),
-    MLP: Study("feature-mlp-distillation-v1","main","Frozen features and small MLPs","DNF, MNIST and recursive majority (T4)",
-        "direction1/feature_distillation/report.py",
-        "Each student G predicts full teacher logits from raw inputs (x), the first post-ReLU activation (h1), or a single frozen dictionary at that site. SAE reconstructs, TC predicts logits, OA also preserves the remaining teacher output. JOINT reconstructs and regresses softmax probabilities. JOINT_logits reconstructs and predicts logits. Native probability heads have no logit NMSE. Accuracy uses task labels. NMSE divides squared vector error by summed FIT logit variance. Total MACs include the prefix and dense encoder. Only development-shortlisted students appear. Teacher and dictionary variation are paired for T4. DNF and MNIST each share one teacher. TEST is exploratory.",
-        {"accuracy-g":"Task accuracy versus student parameters","nmse-g":"Logit NMSE versus student parameters","nmse-total":"Logit NMSE versus total dense MACs"}),
+    MLP: Study("feature-mlp-distillation-v1", "main", "Frozen features and small MLPs",
+        "DNF, MNIST and recursive majority (T4)", "direction1/feature_distillation/presentation.py",
+        "Task accuracy and teacher-logit RMSE by architecture.",
+        {f"{d}-{family}-{metric}": f"{d} · {family} · {metric}"
+         for d in ("dnf","mnist","recursive-majority")
+         for family in ("linear","one","two","unequal","three")
+         if family != "three" or d == "recursive-majority" for metric in ("accuracy","rmse")}),
     DECODER: Study("decoder-check-v1","main","Decoder versus CART","DNF, MNIST, absolute value and recursive majority",
         "direction1/cart/decoder_check.py",
         "Native heads use the trained affine map. Reconstruction keeps the teacher suffix. Absolute JOINT regresses continuous teacher outputs. Function error uses |x|. For classification, "+CLASS+" "+CART,
@@ -210,8 +213,12 @@ def check_images(bundle, replay, study):
     return images
 
 
-def verify(key, bundle, finalize):
+def verify(key, bundle, finalize, legacy=False):
     study = STUDIES[key]
+    if legacy:
+        from dataclasses import replace as variant
+        study = variant(study, code="direction1/feature_distillation/report.py",
+                        captions=dict.fromkeys(("accuracy-g", "nmse-g", "nmse-total")))
     meta = read(bundle / "metadata.json")
     pool = Path(os.environ["MLP_POOL_ROOT"]) / "results"
     relative = Path(key.split("/")[0]) / study.protocol / bundle.name
@@ -275,7 +282,49 @@ MARK = "<!-- managed-research-gallery "
 TOP = "figures/README.md"
 
 
-def page(key, info):
+def verify_presentation(bundle, meta, finalize):
+    """Verify both snapshots. Use original registration time for gallery freshness."""
+    root = Path(os.environ["MLP_POOL_ROOT"]) / "results" / "direction1" / STUDIES[MLP].protocol
+    raw = Path(os.environ["MLP_RUNS"]) / "direction1" / STUDIES[MLP].protocol / bundle.name
+    source = root / meta["source_run"]
+    require(source.parent == root and source.name != bundle.name, "Invalid training source")
+    created(source.name)
+    require(bundle == (root / bundle.name).resolve() and raw == Path(meta["raw"]), "Wrong report")
+    require(meta["status"] == "completed" or (finalize and meta["status"] == "incomplete"),
+            "Report generation incomplete")
+    require(meta["render_exit"] == 0 and (bundle / "logs/render.log").is_file(), "Failed rendering")
+    registration = read(raw / "manifest.json")
+    require(all(meta[k] == v for k, v in registration.items() if k != "status")
+            and registration["run_id"] == bundle.name and Path(registration["bundle"]).resolve() == bundle,
+            "Report registration mismatch")
+    training, _, _ = verify(MLP, source.resolve(), False, legacy=True)
+    require(meta["training_commit"] == training["git_commit"] and meta["seeds"] == training["seeds"]
+            and meta["config_sha256"] == training["config_sha256"]
+            and (bundle / "config.yaml").read_bytes() == (source / "config.yaml").read_bytes()
+            == (raw / "config.yaml").read_bytes(), "Training source mismatch")
+    code = meta["git_commit"]
+    require(re.fullmatch("[0-9a-f]{40}", code) and meta["source_branch"] == "main", "Invalid plot commit")
+    git(ROOT, "merge-base", "--is-ancestor", code, "origin/main")
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        archive = git(ROOT, "archive", code, "src", "scripts", "configs", ".agents/skills/research-figures/assets/research.mplstyle")
+        require(sha(archive) == meta["snapshot"] == sha((raw/"code.tar").read_bytes()), "Plot snapshot changed")
+        subprocess.run(["tar", "xf", "-", "-C", tmp], input=archive, check=True)
+        subprocess.run([sys.executable, "-c",
+                        "from src.framework.direction1.feature_distillation.presentation import report, Path;"
+                        "import sys;report(Path(sys.argv[1]),Path.cwd())", source], cwd=tmp,
+                       env=dict(os.environ, PYTHONPATH=tmp, MPLBACKEND="Agg", MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp),
+                       check=True)
+        for name in ("SUMMARY.md", "gallery.md", "metrics.csv", "aggregates.csv", "choices.json",
+                     "seal.json", "shortlist.json", "source-manifest.json", "smallest.csv", "latency.csv", "provenance.json"):
+            require((bundle/name).read_bytes() == (dest/name).read_bytes(), "Derived report mismatch " + name)
+        images = check_images(bundle, dest, STUDIES[MLP])
+        body = (dest / "gallery.md").read_text()
+        require(set(re.findall(r"\]\(([^)]+)\)", body)) == set(images), "Gallery links disagree")
+    return meta, meta.get("completed_at_utc") or meta["rendered_at_utc"], images, body
+
+
+def page(key, info, body=None):
     study = STUDIES[key]
     commit = info["sha"]
     base = f"{URL}/blob/{commit}"
@@ -289,7 +338,15 @@ def page(key, info):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    for stem, caption in study.captions.items():
+    if body is not None:
+        require(key == MLP, "Unexpected report body")
+        train = info["training_commit"]
+        lines = lines[:5] + ["", body, "", "## Provenance", "",
+            f"- Training run `{info['source_run']}` on main · [Training commit]({URL}/commit/{train}) `{train}`",
+            f"- Report `{info['run']}` · [Plotting commit]({URL}/commit/{commit}) `{commit}`",
+            f"- [Configuration]({URL}/blob/{train}/configs/framework/{study.protocol}.yaml) · "
+            f"[Plot code]({base}/src/framework/{study.code})", ""]
+    for stem, caption in (() if body is not None else study.captions.items()):
         lines += [f"### {caption}", "", f"![{caption}]({stem}.png)", ""]
     lines += [MARK + json.dumps(info, sort_keys=True) + " -->", ""]
     return "\n".join(lines).encode()
@@ -316,7 +373,7 @@ def file_at(repo, rev, path):
     return git(repo, "show", rev + ":" + path)
 
 
-def changes(repo, base, key, run, code, completed, images):
+def changes(repo, base, key, run, code, completed, images, presentation=None):
     """Plan the entire replacement before touching an index. Only prior owned PNGs can disappear."""
     study = STUDIES[key]
     require(set(images) == {stem + ".png" for stem in study.captions}, "Incomplete PNG allowlist")
@@ -335,6 +392,9 @@ def changes(repo, base, key, run, code, completed, images):
         require(old["protocol"] == study.protocol, "Unexpected gallery protocol")
         require((created(run), run) >= (created(old["run"]), old["run"]), "Stale report")
         require(run != old["run"] or code == old["sha"], "Generating commit changed")
+        if presentation:
+            source = presentation[0]
+            require(created(source) >= created(old.get("source_run",old["run"])), "Stale training source")
     owned = old["images"] if old else {}
     folder = f"figures/{key}/"
     delta = {}
@@ -347,7 +407,11 @@ def changes(repo, base, key, run, code, completed, images):
             delta[folder + name] = images.get(name)
     pages[key] = dict(protocol=study.protocol, run=run, sha=code, date=completed[:10],
                       images={name: sha(blob) for name, blob in images.items()})
-    for path, blob in [(folder + "README.md", page(key, pages[key])), (TOP, home(pages))]:
+    body = None
+    if presentation:
+        source, train, body = presentation
+        pages[key].update(source_run=source, training_commit=train)
+    for path, blob in [(folder + "README.md", page(key, pages[key], body)), (TOP, home(pages))]:
         if file_at(repo, base, path) != blob:
             delta[path] = blob
     return delta
@@ -358,13 +422,13 @@ def fetch(repo):
     return git_text(repo, "rev-parse", "origin/main")
 
 
-def push(repo, key, run, code, completed, images):
+def push(repo, key, run, code, completed, images, presentation=None):
     common = Path(git_text(repo, "rev-parse", "--path-format=absolute", "--git-common-dir"))
     with (common / "figure-publication.lock").open("a") as lock, tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(lock, fcntl.LOCK_EX)
         for attempt in range(4):
             base = fetch(repo)
-            delta = changes(repo, base, key, run, code, completed, images)
+            delta = changes(repo, base, key, run, code, completed, images, presentation)
             if not delta:
                 print(f"Already current at {base} · {BOOKMARK}")
                 return base
@@ -388,7 +452,7 @@ def push(repo, key, run, code, completed, images):
             if subprocess.run(["git", "merge-base", "--is-ancestor", commit, head], cwd=repo).returncode:
                 require(result.returncode and head != base, "Cannot verify pushed commit")
                 continue
-            require(not changes(repo, head, key, run, code, completed, images), "Remote content mismatch")
+            require(not changes(repo, head, key, run, code, completed, images, presentation), "Remote content mismatch")
             print(f"Verified {commit} on main · {BOOKMARK}")
             return commit
     raise RuntimeError("Concurrent updates exhausted publication retries")
@@ -448,10 +512,35 @@ def main():
     key = args.study
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
-    meta, completed, images = verify(key, bundle, args.finalize)
+    presentation = None
+    if key == MLP:
+        # Existing collectors provide the training bundle. Retain the original
+        # replay contract and register a separate presentation on first use.
+        if "source_run" not in read(bundle / "metadata.json"):
+            training, end, _ = verify(key, bundle, args.finalize, legacy=True)
+            if args.finalize:
+                finish(bundle, training, end)
+            current = file_at(ROOT, "origin/main", f"figures/{MLP}/README.md") or b""
+            marker = next((line for line in current.decode().splitlines() if line.startswith(MARK)), None)
+            prior = json.loads(marker[len(MARK):-4]) if marker else {}
+            if prior.get("source_run") == bundle.name and not git(
+                ROOT, "diff", "--name-only", prior["sha"], "HEAD", "--",
+                "src/framework/" + STUDIES[key].code, "scripts/replot_feature_mlp.py",
+                ".agents/skills/research-figures/assets/research.mplstyle"):
+                bundle = bundle.parent / prior["run"]
+            else:
+                result = subprocess.check_output(
+                    [sys.executable, ROOT / "scripts/replot_feature_mlp.py", bundle], cwd=ROOT, text=True)
+                bundle = Path(result.strip()).resolve(strict=True)
+            print(f"Registered presentation {bundle}", flush=True)
+            args.finalize = True
+        meta, completed, images, body = verify_presentation(bundle, read(bundle/"metadata.json"), args.finalize)
+        presentation = meta["source_run"], meta["training_commit"], body
+    else:
+        meta, completed, images = verify(key, bundle, args.finalize)
     if args.finalize:
         finish(bundle, meta, completed)
-    push(ROOT, key, bundle.name, meta["git_commit"], completed, images)
+    push(ROOT, key, bundle.name, meta["git_commit"], completed, images, presentation)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,32 @@
+# Readable defaults for research gallery figures. Adapt the canvas, not the data.
+figure.figsize: 14, 6.5
+figure.dpi: 100
+figure.facecolor: white
+figure.titlesize: 26
+font.family: sans-serif
+font.sans-serif: DejaVu Sans
+font.size: 18
+axes.titlesize: 24
+axes.labelsize: 22
+axes.titlepad: 14
+axes.labelpad: 10
+axes.facecolor: white
+axes.spines.top: False
+axes.spines.right: False
+axes.grid: True
+axes.axisbelow: True
+grid.alpha: 0.18
+grid.linewidth: 0.8
+xtick.labelsize: 18
+ytick.labelsize: 18
+legend.fontsize: 18
+legend.frameon: False
+lines.linewidth: 2.5
+lines.markersize: 8
+errorbar.capsize: 4
+savefig.dpi: 300
+savefig.bbox: tight
+savefig.pad_inches: 0.18
+savefig.facecolor: white
+pdf.fonttype: 42
+ps.fonttype: 42
