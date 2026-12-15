@@ -338,6 +338,11 @@ def draw(results, teachers, d, metric, sites, path):
         bar.locator = MaxNLocator(nbins=5)
         bar.update_ticks()
     else:
+        # Matplotlib's automatic log minor labels collide on narrow ranges.
+        ticks = [m * 10**e for e in range(math.floor(math.log10(lo)), math.ceil(math.log10(hi))+1)
+                 for m in (1, 2, 5) if lo <= m * 10**e <= hi]
+        bar.set_ticks(ticks[::math.ceil(len(ticks)/7)])
+        bar.ax.minorticks_off()
         bar.ax.xaxis.set_major_formatter(FuncFormatter(lambda v, pos: f"{v:g}"))
     unit = (
         "logit units"
