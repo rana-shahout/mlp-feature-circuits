@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Tree readouts](direction1/tree-readouts/) | DNF, MNIST, absolute value and majority T2/T4 | 2026-12-15 | Completed |
 | [Frozen features and small MLPs](direction1/feature-mlp-distillation/) | DNF, MNIST and recursive majority (T4) | 2026-12-14 | Completed |
 | [Decoder versus CART](direction1/decoder-check/) | DNF, MNIST, absolute value and recursive majority | 2026-12-14 | Completed |
 | [Final-output CART](direction1/cart-final/) | Signed DNF and MNIST | 2026-12-13 | Completed |
