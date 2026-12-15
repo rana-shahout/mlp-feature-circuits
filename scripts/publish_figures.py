@@ -64,15 +64,16 @@ class Study:
 DECODER = "direction1/decoder-check"
 MLP = "direction1/feature-mlp-distillation"
 TREES = "direction1/tree-readouts"
+TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
+TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
+              "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
 STUDIES = {
     TREES: Study("tree-readouts-v1", "tree-readouts-v1", "Tree readouts", "DNF, MNIST, absolute value and majority T2/T4",
-        "direction1/tree_readouts/report.py",
-        "Five paired replicas per cell. Each learner uses its own validation NMSE choice. "
-        "RAW, SAE, TC, OA and JOINT use one site. JOINT predicts probabilities or continuous absolute-value outputs. "
-        "JOINT_logits predicts logits. All primary readouts predict full teacher outputs. "
-        "Readout arrays exclude the dense encoder and retained h1 prefix. Complete timing includes both. "
-        "Crosses flag unavailable batch timings. Zero nodes denotes ridge.",
-        {d: d+" · task, fidelity, FIT and latency" for d in ("dnf","mnist","absolute-value","recursive-majority","majority-t4")}),
+        "direction1/tree_readouts/presentation.py",
+        "Validation-selected task performance and teacher-output RMSE.",
+        {f"{d}-{metric}{site}": f"{d} · {metric}{site}" for d in TREE_DATA
+         for metric in ("task", "rmse", "gap", "bytes", "nodes", "latency")
+         for site in (("", "-x", "-h1") if metric in ("task", "rmse") else ("",))}),
     MLP: Study("feature-mlp-distillation-v1", "main", "Frozen features and small MLPs",
         "DNF, MNIST and recursive majority (T4)", "direction1/feature_distillation/presentation.py",
         "Task accuracy and teacher-logit RMSE by architecture.",
@@ -217,8 +218,10 @@ def verify(key, bundle, finalize, legacy=False):
     study = STUDIES[key]
     if legacy:
         from dataclasses import replace as variant
-        study = variant(study, code="direction1/feature_distillation/report.py",
-                        captions=dict.fromkeys(("accuracy-g", "nmse-g", "nmse-total")))
+        require(key in (MLP, TREES), "Unknown legacy report")
+        names = TREE_DATA if key == TREES else ("accuracy-g", "nmse-g", "nmse-total")
+        study = variant(study, code=study.code.replace("presentation.py", "report.py"),
+                        captions=dict.fromkeys(names))
     meta = read(bundle / "metadata.json")
     pool = Path(os.environ["MLP_POOL_ROOT"]) / "results"
     relative = Path(key.split("/")[0]) / study.protocol / bundle.name
@@ -282,10 +285,12 @@ MARK = "<!-- managed-research-gallery "
 TOP = "figures/README.md"
 
 
-def verify_presentation(bundle, meta, finalize):
+def verify_presentation(bundle, meta, finalize, key=MLP):
     """Verify both snapshots. Use original registration time for gallery freshness."""
-    root = Path(os.environ["MLP_POOL_ROOT"]) / "results" / "direction1" / STUDIES[MLP].protocol
-    raw = Path(os.environ["MLP_RUNS"]) / "direction1" / STUDIES[MLP].protocol / bundle.name
+    study = STUDIES[key]
+    require(key in (MLP, TREES), "Unknown presentation")
+    root = Path(os.environ["MLP_POOL_ROOT"]) / "results" / "direction1" / study.protocol
+    raw = Path(os.environ["MLP_RUNS"]) / "direction1" / study.protocol / bundle.name
     source = root / meta["source_run"]
     require(source.parent == root and source.name != bundle.name, "Invalid training source")
     created(source.name)
@@ -297,28 +302,31 @@ def verify_presentation(bundle, meta, finalize):
     require(all(meta[k] == v for k, v in registration.items() if k != "status")
             and registration["run_id"] == bundle.name and Path(registration["bundle"]).resolve() == bundle,
             "Report registration mismatch")
-    training, _, _ = verify(MLP, source.resolve(), False, legacy=True)
+    training, _, _ = verify(key, source.resolve(), False, legacy=True)
     require(meta["training_commit"] == training["git_commit"] and meta["seeds"] == training["seeds"]
             and meta["config_sha256"] == training["config_sha256"]
             and (bundle / "config.yaml").read_bytes() == (source / "config.yaml").read_bytes()
             == (raw / "config.yaml").read_bytes(), "Training source mismatch")
     code = meta["git_commit"]
-    require(re.fullmatch("[0-9a-f]{40}", code) and meta["source_branch"] == "main", "Invalid plot commit")
-    git(ROOT, "merge-base", "--is-ancestor", code, "origin/main")
+    require(re.fullmatch("[0-9a-f]{40}", code) and meta["source_branch"] == study.branch, "Invalid plot commit")
+    git(ROOT, "merge-base", "--is-ancestor", code, "origin/" + study.branch)
     with tempfile.TemporaryDirectory() as tmp:
         dest = Path(tmp)
         archive = git(ROOT, "archive", code, "src", "scripts", "configs", ".agents/skills/research-figures/assets/research.mplstyle")
         require(sha(archive) == meta["snapshot"] == sha((raw/"code.tar").read_bytes()), "Plot snapshot changed")
         subprocess.run(["tar", "xf", "-", "-C", tmp], input=archive, check=True)
+        module = "tree_readouts" if key == TREES else "feature_distillation"
         subprocess.run([sys.executable, "-c",
-                        "from src.framework.direction1.feature_distillation.presentation import report, Path;"
+                        f"from src.framework.direction1.{module}.presentation import report, Path;"
                         "import sys;report(Path(sys.argv[1]),Path.cwd())", source], cwd=tmp,
                        env=dict(os.environ, PYTHONPATH=tmp, MPLBACKEND="Agg", MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp),
                        check=True)
-        for name in ("SUMMARY.md", "gallery.md", "metrics.csv", "aggregates.csv", "choices.json",
-                     "seal.json", "shortlist.json", "source-manifest.json", "smallest.csv", "latency.csv", "provenance.json"):
+        files = TREE_FILES if key == TREES else (
+            "metrics.csv", "aggregates.csv", "choices.json", "seal.json", "shortlist.json",
+            "source-manifest.json", "smallest.csv", "latency.csv")
+        for name in ("SUMMARY.md", "gallery.md", "provenance.json", *files):
             require((bundle/name).read_bytes() == (dest/name).read_bytes(), "Derived report mismatch " + name)
-        images = check_images(bundle, dest, STUDIES[MLP])
+        images = check_images(bundle, dest, study)
         body = (dest / "gallery.md").read_text()
         require(set(re.findall(r"\]\(([^)]+)\)", body)) == set(images), "Gallery links disagree")
     return meta, meta.get("completed_at_utc") or meta["rendered_at_utc"], images, body
@@ -339,10 +347,10 @@ def page(key, info, body=None):
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
     if body is not None:
-        require(key == MLP, "Unexpected report body")
+        require(key in (MLP, TREES), "Unexpected report body")
         train = info["training_commit"]
         lines = lines[:5] + ["", body, "", "## Provenance", "",
-            f"- Training run `{info['source_run']}` on main · [Training commit]({URL}/commit/{train}) `{train}`",
+            f"- Training run `{info['source_run']}` on {study.branch} · [Training commit]({URL}/commit/{train}) `{train}`",
             f"- Report `{info['run']}` · [Plotting commit]({URL}/commit/{commit}) `{commit}`",
             f"- [Configuration]({URL}/blob/{train}/configs/framework/{study.protocol}.yaml) · "
             f"[Plot code]({base}/src/framework/{study.code})", ""]
@@ -513,28 +521,35 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key == MLP:
+    if key in (MLP, TREES):
         # Existing collectors provide the training bundle. Retain the original
         # replay contract and register a separate presentation on first use.
         if "source_run" not in read(bundle / "metadata.json"):
             training, end, _ = verify(key, bundle, args.finalize, legacy=True)
             if args.finalize:
                 finish(bundle, training, end)
-            current = file_at(ROOT, "origin/main", f"figures/{MLP}/README.md") or b""
+            branch = STUDIES[key].branch
+            script = "scripts/replot_tree_readouts.py" if key == TREES else "scripts/replot_feature_mlp.py"
+            current = file_at(ROOT, "origin/main", f"figures/{key}/README.md") or b""
             marker = next((line for line in current.decode().splitlines() if line.startswith(MARK)), None)
             prior = json.loads(marker[len(MARK):-4]) if marker else {}
             if prior.get("source_run") == bundle.name and not git(
-                ROOT, "diff", "--name-only", prior["sha"], "HEAD", "--",
-                "src/framework/" + STUDIES[key].code, "scripts/replot_feature_mlp.py",
+                ROOT, "diff", "--name-only", prior["sha"], "origin/" + branch, "--",
+                "src/framework/" + STUDIES[key].code, script,
                 ".agents/skills/research-figures/assets/research.mplstyle"):
                 bundle = bundle.parent / prior["run"]
             else:
+                checkout = ROOT
+                if key == TREES:
+                    worktrees = git_text(ROOT, "worktree", "list", "--porcelain").split("\n\n")
+                    checkout, = [Path(w.splitlines()[0][9:]) for w in worktrees
+                                 if "branch refs/heads/" + branch in w.splitlines()]
                 result = subprocess.check_output(
-                    [sys.executable, ROOT / "scripts/replot_feature_mlp.py", bundle], cwd=ROOT, text=True)
+                    [sys.executable, checkout / script, bundle], cwd=checkout, text=True)
                 bundle = Path(result.strip()).resolve(strict=True)
             print(f"Registered presentation {bundle}", flush=True)
             args.finalize = True
-        meta, completed, images, body = verify_presentation(bundle, read(bundle/"metadata.json"), args.finalize)
+        meta, completed, images, body = verify_presentation(bundle, read(bundle/"metadata.json"), args.finalize, key)
         presentation = meta["source_run"], meta["training_commit"], body
     else:
         meta, completed, images = verify(key, bundle, args.finalize)
