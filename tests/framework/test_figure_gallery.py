@@ -160,7 +160,7 @@ def test_tree_gallery_keeps_distillation(repo):
     after = pub.push(repo, pub.TREES, NEW, CODE, DATE, images(pub.TREES, "red"))
     assert not pub.git(repo, "diff", before, after, "--", f"figures/{pub.MLP}")
     assert pub.STUDIES[pub.TREES].branch == "tree-readouts-v1"
-    assert len(pub.STUDIES[pub.TREES].captions) == 5
+    assert len(pub.STUDIES[pub.TREES].captions) == 50
 
 
 def test_tree_accounting():
@@ -174,3 +174,18 @@ def test_tree_accounting():
     records.pop(2)
     with pytest.raises(ValueError, match="Unverified"):
         pub.jobs(meta, False, trees=True)
+
+
+def test_tree_presentation_replaces_legacy_panels(repo, monkeypatch):
+    updated = pub.STUDIES[pub.TREES]
+    with monkeypatch.context() as patch:
+        patch.setitem(pub.STUDIES, pub.TREES, replace(updated, captions=dict.fromkeys(pub.TREE_DATA)))
+        pub.push(repo, pub.TREES, RUN, CODE, DATE, images(pub.TREES, "blue"))
+    plots = images(pub.TREES, "green")
+    body = "\n".join(f"![cell]({name})" for name in plots)
+    revision = pub.push(repo, pub.TREES, NEW, "b"*40, DATE, plots, (RUN, CODE, body))
+    directory = "figures/" + pub.TREES + "/"
+    assert pub.file_at(repo, revision, directory + "dnf.png") is None
+    page = pub.file_at(repo, revision, directory + "README.md").decode()
+    assert f"Training run `{RUN}` on tree-readouts-v1" in page
+    assert set(re.findall(r"!\[cell\]\(([^)]+)\)", page)) == set(plots)

@@ -66,3 +66,11 @@ State which replicas vary teacher, dictionary, and student seeds. The current DN
 For efficiency when requested, count encoder plus G at x, and teacher prefix plus encoder plus G at h1. A small G alone does not establish full-model compression; dense MAC counts do not establish measured latency savings.
 
 Use the source gallery/protocol and `scripts/publish_figures.py` to resolve the latest completed run. Keep generated PNG/PDF and metrics on ORCD under the existing report rules. Publish only managed PNG files and their README pages under `figures/`; keep PDFs, arrays, checkpoints, and raw metrics out of GitHub. Update publisher registration when changing managed filenames. Follow the source branch and shared-gallery workflow in `AGENTS.md`; do not replace it with an ad hoc result upload.
+
+## Tree readouts
+
+Use one annotated heatmap pair per cohort and metric, with Input x on the left and First hidden activation h1 on the right. Keep Majority T2 and T4 separate. Use CART, Random forest, Extra Trees, Separate tree per output and a separated Linear readout (ridge) row. Order columns RAW, SAE, TC, Output-aware SAE, JOINT and JOINT_logits. Absolute value uses JOINT for joint_vector and omits JOINT_logits.
+
+Freeze the validation-NMSE configuration hash per cell for both views. Lead with TEST task accuracy in percent (SD in percentage points, teacher accuracy in the header) or function RMSE against |x|. Follow with teacher-logit or continuous teacher-output RMSE. Take each replica’s square root of raw mse or function_mse before computing the five-pair mean and sample SD. Keep every replica regardless of qualification or latency and disclose qualification and TEST reuse.
+
+Use the shared style, horizontal wrapped labels, one scale per pair and gray N/A. Show mean above SD, keep near-perfect accuracy distinct from 100%, and link larger single-site exports. Put FIT gaps, costs, latency and configurations in Diagnostics and efficiency. Keep the training bundle immutable and replay both training and plotting revisions through the shared publisher.
