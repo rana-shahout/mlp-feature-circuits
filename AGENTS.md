@@ -81,3 +81,8 @@ sbatch scripts/slurm/train.sbatch --resume "$MLP_RUNS/PREPARED_RUN"
 sbatch scripts/slurm/evaluate.sbatch --run-dir "$MLP_RUNS/COMPLETED_RUN"
 sbatch scripts/slurm/sweep.sbatch path/to/verified-plan.yaml NEW_SWEEP
 ```
+
+## Research figure skill
+
+- When creating, revising, reviewing, or publishing experiment figures, read and use `.agents/skills/research-figures/SKILL.md` (`$research-figures`). Follow its shared plotting style, scientific reporting checks, and project-specific reference. Explicit user requests take precedence over defaults.
+- Use the skill for future experiments as well as report-only updates. Keep numerical results, validation choices, and source provenance intact when changing presentation. The skill complements the managed figure-publication workflow above.

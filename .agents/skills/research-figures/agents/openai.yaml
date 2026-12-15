@@ -1,0 +1,4 @@
+interface:
+  display_name: "Research Figures"
+  short_description: "Readable, accurate figures for research results"
+  default_prompt: "Use $research-figures to create clear research plots from the current results."
