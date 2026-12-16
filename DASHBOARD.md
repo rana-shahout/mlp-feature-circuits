@@ -2,21 +2,21 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-16 17:37 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Tasks 2 and 3 remain on hold.
+**Checked 2026-12-16 17:55 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Tasks 2 and 3 remain on hold.
 
 ## Current submission experiments
 
 | Task | Owner | Dependency and status | Source | Slurm | Review and tests | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
-| 1.5 · [minimal-teachers-cart-v1](docs/minimal-teachers-cart-v1.md) | Research manager with independent review, testing and figures | Signed OR and absolute-value pilots queued. TEST sealed | [0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) | CUDA smoke 33284856 completed on L40S. GPU 33284868 submitted, CPU 33284884 and accounting 33284993 pending dependencies | Independent pilot review passed. All 40 teacher hashes and open-split parity checks passed. 130 CPU tests passed on the same revision. Three CUDA checks passed | Reconcile accounting, inspect pilots and estimate resources before scaling. No study figures yet |
+| 1.5 · [minimal-teachers-cart-v1](docs/minimal-teachers-cart-v1.md) | Research manager with independent review, testing and figures | GPU pilots complete. Both CPU pilots queued. TEST sealed | [0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) | CUDA smoke 33284856 completed on L40S. GPU 33284868 completed both indices. CPU 33284884 pending priority and accounting 33284993 pending dependency | Independent pilot review passed. All 40 teacher hashes and open-split parity checks passed. 130 CPU tests passed on the same revision. Three CUDA checks passed | All 11 encoders verified. Four signed OR activity fallbacks. Inspect CPU pilots and estimate resources before scaling. No study figures yet |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
-Task 1.5 run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` uses five paired teachers per cohort. Six cohorts qualified and both exactly-one cohorts remain exploratory. The pilot covers replica zero at indices 0 and 25. Resume from the existing registration after the manager allocation expires. No remaining replicas have been submitted.
+Task 1.5 run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` uses five paired teachers per cohort. Six cohorts qualified and both exactly-one cohorts remain exploratory. The pilot covers replica zero at indices 0 and 25. Continue with the existing registration. No remaining replicas have been submitted.
 
 ## Decisions for Rana
 
