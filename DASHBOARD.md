@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-16 17:55 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Tasks 2 and 3 remain on hold.
+**Checked 2026-12-16 18:17 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
@@ -18,9 +18,13 @@ Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed a
 
 Task 1.5 run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` uses five paired teachers per cohort. Six cohorts qualified and both exactly-one cohorts remain exploratory. The pilot covers replica zero at indices 0 and 25. Continue with the existing registration. No remaining replicas have been submitted.
 
-## Decisions for Rana
+## Task 1.5 pilot checkpoint
 
-No current gallery rerun is indicated by the checkpoint issue. Legacy repaired-policy estimates may require reruns. Supply the two specifications and define whether fidelity means decisions, logits or both. Only Task 1.5 is authorized.
+The source archive, protocol and configuration match the registration. Independent scientific review passed on 0d2cb29 and testing confirmed the existing verdict on that tree. GPU pilots took 31 s for OR and 21 s for absolute value. Neither provides a paired CART comparison.
+
+Slurm lists both CPU indices as pending on priority, with no reliable start time. The [publisher](scripts/publish_figures.py) requires successful `mit_normal` accounting for CART. Keep the existing array and its accounting dependency. After both finish, verify tree coverage and hashes, elapsed time, peak memory and storage before releasing indices 1–24 and 26–39.
+
+Fidelity, paired uncertainty, complexity and deployment costs remain unknown. Keep TEST and held-out challenges sealed. After verified publication, return the [scientific review](docs/CODEX_PROMPT_DIRECTION1.md#scientific-review-and-stop) and stop for Rana’s decision.
 
 ## Resume management
 
