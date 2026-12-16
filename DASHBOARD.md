@@ -2,26 +2,26 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-16 16:50 UTC** · Ready for specifications. Both assignments await Task 1 completion and Rana’s instructions. No launch authorization.
+**Checked 2026-12-16 17:09 UTC** · Task 1 is complete. Follow-up assignments await specifications and authorization.
 
 ## Current submission experiments
 
 | Task | Owner | Dependency and status | Source | Slurm | Review and tests | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 · minimal-teachers-v1 | Experiment owner | Implemented, report complete | 662f006 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 | Independent verdict pending. Pilot and audits passed | Owner finishes chain. Coordinator verifies publication |
+| 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
-| 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Blocked on 1 and specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
-| 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Blocked on 1 and specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
+| 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
+| 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
-Task 1 run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` has incomplete metadata pending finalization. Smoke 33164764, pilot, training 0–7, audit 0–7 and report completed with exit 0:0. Publication pending. Preparation allocation 33247812 is separate. Unrelated 32559974_37 was held by an administrator. Leave recovery to the experiment owner.
+Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## Decisions for Rana
 
-No current gallery rerun is indicated by the checkpoint issue. Legacy repaired-policy estimates may require reruns. After Task 1, supply the two specifications and define whether fidelity means decisions, logits or both. No campaign is authorized.
+No current gallery rerun is indicated by the checkpoint issue. Legacy repaired-policy estimates may require reruns. Supply the two specifications and define whether fidelity means decisions, logits or both. No campaign is authorized.
 
 ## Resume management
 
-Follow [the recovery checklist](TEAM.md#resume-on-engaging). Use main only. Reconcile the staged worktrees with current main before editing. Verify the publisher, then independently review Task 1 sealed evidence before paper inclusion. Refresh the local workspace and update this page after each transition.
+Follow [the recovery checklist](TEAM.md#resume-on-engaging). Use main only. Reconcile the staged worktrees with current main before editing. Task 1 approval covers validation evidence only. Refresh the local workspace and update this page after each transition.
 
 ## Acceptance checks for both specifications
 
