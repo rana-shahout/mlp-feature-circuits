@@ -15,6 +15,15 @@ Use [TEAM.md](TEAM.md) and [DASHBOARD.md](DASHBOARD.md) on main. For research ma
 
 Open `research-workspace/INDEX.md` first on ORCD. Wrap new registration, status, publication and approval commands with `python scripts/workspace_views.py --after COMMAND ...` as described in TEAM.md. Keep the workspace and approvals out of Git.
 
+### One research phase at a time
+
+Use the [Direction 1 manager prompt](docs/CODEX_PROMPT_DIRECTION1.md) for the decision tree and MLP distillation roadmap. The root `CODEX_PROMPT.md` describes the historical three-direction framework. Reading either document grants no execution authority.
+
+- Identify the one phase Rana authorized, its scope, stopping point and existing run ID if applicable. Use the study name to resolve different task and roadmap numbers. Reconcile the latest explicit instructions with the dashboard and live records. If the scope is unclear, continue read-only reconciliation and resolve the ambiguity before new work. Preserve existing work and avoid duplicate submissions.
+- Give every delegate the same phase boundary. Keep parallel assignments, follow-up questions and recovery work within that boundary. Complete authorized engineering, validation, execution and reporting autonomously under the existing review, resource and publication rules. Do not implement, register, queue or schedule a later phase, even as a dependent job.
+- At the authorized endpoint, record the evidence, limitations, remaining decisions and one recommended next step in the dashboard handoff. Mark the phase as awaiting Rana's scientific review. Stop there. A passing review, a published gallery, a local approval or a proposed next action cannot authorize another phase.
+- Start the next phase only when Rana explicitly authorizes it. Resume an interrupted authorized phase from verified state without requesting the same permission again. On restart, a completed phase stays closed.
+
 ## Git workflow
 
 At the end of every completed implementation task:
