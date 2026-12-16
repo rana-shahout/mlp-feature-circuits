@@ -67,7 +67,13 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+MINIMAL = "direction1/minimal-teachers"
+MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    MINIMAL: Study("minimal-teachers-v1","main","Minimal teachers","Two signed formulas, MNIST, majority T2/T4 and absolute value",
+        "direction1/minimal_teachers/report.py",
+        "Width validation uses two screen seeds and five fresh paired confirmations. Points show measured widths. Bars show confirmation sample SD. The dotted line marks the retained width, including exploratory references if the floor fails. Zero denotes affine. Decoder results use one separate development seed at x on SELECT. Reconstruction retains the teacher. N/A indicates an unavailable route.",
+        {f"{task}-{kind}": task+" · "+kind for task in MIN_TASKS for kind in ("width","decoder")}),
     TREES: Study("tree-readouts-v1", "tree-readouts-v1", "Tree readouts", "DNF, MNIST, absolute value and majority T2/T4",
         "direction1/tree_readouts/presentation.py",
         "Validation-selected task performance and teacher-output RMSE.",
@@ -344,6 +350,9 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
+    if key == MINIMAL:
+        lines[4] = f"**{study.datasets}** · Completed {info['date']} UTC"
+        lines[8] = "TEST and held-out challenges remain sealed. The official MNIST test set has prior exposure."
     if body is not None:
         require(key in (MLP, TREES), "Unexpected report body")
         train = info["training_commit"]
@@ -511,6 +520,47 @@ def finish(bundle, meta, completed):
         require(latest.resolve() == target, "Incorrect latest link")
 
 
+
+def verify_minimal(bundle,finalize):
+    study=STUDIES[MINIMAL]
+    meta=read(bundle/'metadata.json')
+    raw=Path(meta['raw'])
+    created(bundle.name)
+    rel=Path('direction1')/study.protocol/bundle.name
+    require(bundle==(Path(os.environ['MLP_POOL_ROOT'])/'results'/rel).resolve() and raw==Path(os.environ['MLP_RUNS'])/rel,'Wrong location')
+    registration=read(raw/'manifest.json')
+    require(all(meta[k]==registration[k] for k in ('git_commit','source_branch','snapshot','protocol','seeds','config_sha256','run_id','raw','bundle'))
+            and registration['run_id']==bundle.name and registration['source_branch']=='main' and registration['protocol']==study.protocol,'Wrong registration')
+    require(meta['status']=='completed' or (finalize and meta['status']=='incomplete'),'Incomplete')
+    code=meta['git_commit']
+    git(ROOT,'merge-base','--is-ancestor',code,'origin/main')
+    frozen=git(ROOT,'show',code+':configs/framework/'+study.protocol+'.yaml')
+    require(frozen==(raw/'config.yaml').read_bytes()==(bundle/'config.yaml').read_bytes() and sha(frozen)==meta['config_sha256'],'Wrong plan')
+    plan=yaml.safe_load(frozen)
+    require(tuple(plan['tasks'])==MIN_TASKS and meta['seeds']==plan['seeds'] and len(set(plan['seeds']['paired']))==5,'Missing scope')
+    records={r.split('|')[0]:r.split('|') for r in meta['slurm_records']}
+    stages={j['stage']:j for j in meta['jobs']}
+    for stage,count in [('pilot',1),('train',8),('audit',8),('report',1)]:
+        j=stages[stage]
+        require(j['count']==count and j['id'] in meta['slurm_job_ids'],'Wrong size')
+        for i in range(count):
+            task=j['id']+(f'_{i}' if count>1 else '')
+            require(records[task][1:4]==['mit_normal' if stage=='report' else 'mit_normal_gpu','COMPLETED','0:0'],'Upstream failure')
+    end=datetime.fromisoformat(records[stages['report']['id']][7]).astimezone(timezone.utc).isoformat()
+    with tempfile.TemporaryDirectory() as tmp:
+        dest=Path(tmp)
+        code_tar=git(ROOT,'archive',code,'src','configs','scripts','.agents/skills/research-figures/assets/research.mplstyle')
+        require(sha(code_tar)==meta['snapshot']==sha((raw/'code.tar').read_bytes()),'Changed snapshot')
+        subprocess.run(['tar','xf','-','-C',tmp],input=code_tar,check=True)
+        subprocess.run([sys.executable,'-c',
+            'from src.framework.direction1.minimal_teachers.report import report,Path; import sys;report(Path(sys.argv[1]),Path.cwd())',raw],
+            cwd=tmp,env=dict(os.environ,PYTHONPATH=tmp,MPLCONFIGDIR=tmp,XDG_CACHE_HOME=tmp),check=True)
+        for name in ('metrics.csv','curves.csv','decoders.csv','SUMMARY.md','teacher_manifest.json','decisions.json'):
+            require((dest/name).read_bytes()==(bundle/name).read_bytes(),'Replay discrepancy '+name)
+        images=check_images(bundle,dest,study)
+    return meta,meta.get('completed_at_utc') or end,images
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", choices=STUDIES)
@@ -522,7 +572,9 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MLP, TREES):
+    if key == MINIMAL:
+        meta, completed, images = verify_minimal(bundle, args.finalize)
+    elif key in (MLP, TREES):
         # Existing collectors provide the training bundle. Retain the original
         # replay contract and register a separate presentation on first use.
         if "source_run" not in read(bundle / "metadata.json"):

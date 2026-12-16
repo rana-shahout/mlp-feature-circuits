@@ -1,0 +1,53 @@
+protocol: minimal-teachers-v1
+data_seed: 863201
+formula_candidates: 128
+calibration_rows: 8192
+quartets_per_pair: 16
+roles: [TRAIN, TUNE, WIDTH, FIT, SELECT, STUDENT_VAL, TEST]
+sizes:
+  signed: [100000,20000,20000,100000,20000,20000,20000]
+  majority: [500000,25000,25000,100000,20000,20000,50000]
+  absolute: [100000,20000,20000,100000,20000,20000,20000]
+  mnist: [48000,3000,3000,48000,3000,3000,10000]
+tasks:
+  or: [signed, 64, 2, 2, 0.99]
+  exactly-one: [signed, 64, 2, 2, 0.95]
+  overlap-or: [overlap, 64, 2, 2, 0.99]
+  overlap-exactly-one: [overlap, 64, 2, 2, 0.95]
+  mnist: [mnist, 784, 10, 2, 0.97]
+  majority-t2: [majority, 27, 2, 2, 0.98]
+  majority-t4: [majority, 27, 2, 4, 0.98]
+  absolute: [absolute, 64, 64, 2, 0.001]
+widths: [0,1,2,4,8,12,16,24,32,48,64,96,128,192,256,384,512]
+wide: [256,512]
+seeds: {screen: [86011,86017], development: 86027, paired: [86029,86037,86041,86057,86069], dictionary: 86201}
+# Adam (absolute) or AdamW rates, batch, epochs, patience, weight decay
+training:
+  signed: [[0.003,0.006], 1024, 90, 18, 0.00001]
+  mnist: [[0.001,0.003], 256, 40, 9, 0.01]
+  majority: [[0.003,0.006], 2048, 50, 10, 0.0]
+  absolute: [[0.002,0.003], 1024, 185, 30, 0.0]
+minimum_epochs: 20
+strong_multiplier: 2
+refit_fraction: 0.5
+rank_rows: 2048
+rank_candidates: 4
+gap: 0.005
+sensitivity: [0.001,0.01]
+reliable: 4
+max_boundary_moves: 16
+max_compression_steps: 16
+imperfect_band: [0.02,0.05]
+audit:
+  boolean: [512,64,512,12]
+  mnist: [1024,64,256,16]
+  absolute: [256,16,512,8]
+  lr: 0.003
+  ridge: 0.00001
+  calibration: fit_global_margin_v1
+  methods: [raw,sae,tc,joint,joint_logits,oa]
+mnist_sha256:
+  t10k-images-idx3-ubyte.gz: 8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6
+  t10k-labels-idx1-ubyte.gz: f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6
+  train-images-idx3-ubyte.gz: 440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609
+  train-labels-idx1-ubyte.gz: 3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c
