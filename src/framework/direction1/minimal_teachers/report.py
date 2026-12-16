@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import yaml
 from .data import require, digest, read_json, save_json, split, ROOT, PLAN
 from .learn import restore
-from .search import passes, score
+from .search import passes, score, meets, cutoff
 from ..cart.report import write_csv
 
 STYLE = ROOT / ".agents/skills/research-figures/assets/research.mplstyle"
@@ -86,6 +86,7 @@ def plots(folder, d, t, rows):
                 labels=[0, 1, 2, 4, 8, 16, 32, 64, 128, 256, 512],
                 rotation=35,
             )
+            ax.set_xlim(-0.2, 560)
             if not reg:
                 ax.set_ylim(-1, 102)
         ax.set(
@@ -132,15 +133,71 @@ def plots(folder, d, t, rows):
     export(fig, folder / (d + "-decoder"))
 
 
+def recount(t, cfg, n):
+    """Recount ties without inventing training runs or changing a pruning parent."""
+    reg = t["task"] == "absolute"
+
+    def threshold(gap):
+        return (
+            t["target"]
+            if reg
+            else cutoff(t["reference_mean"], cfg["tasks"][t["task"]][-1], gap, n, len(cfg["seeds"]["screen"]))
+        )
+
+    t["target"] = threshold(cfg["gap"])
+
+    def count(models):
+        return passes(models, t["target"], reg)
+
+    for group in [t["wide"], t["selected"], *t["confirmations"].values(), t["imperfect"]]:
+        if group:
+            group["passes"] = count(group["models"])
+    for step in t["compression"]:
+        step["passes"] = {k: count(g) for k, g in step["options"].items()}
+    t["recorded_screen_start"] = t["screen_start"]
+    t["screen_start"] = min(
+        (int(w) for w, v in t["screen"].items() if meets(v, t["target"], reg)), default=None
+    )
+    t["smallest_observed_scratch"] = min(
+        (int(w) for w, v in t["confirmations"].items() if v["passes"] >= cfg["reliable"]), default=None
+    )
+    require(
+        t["qualified"] == (t["wide_floor_pass"] and t["selected"]["passes"] >= cfg["reliable"]),
+        "Qualification changed",
+    )
+    for gap, v in t["sensitivity"].items():
+        value = threshold(float(gap))
+        v.update(
+            target=value,
+            selected_passes=passes(t["selected"]["models"], value, reg),
+            eligible=sorted(
+                int(k)
+                for k, g in t["confirmations"].items()
+                if passes(g["models"], value, reg) >= cfg["reliable"]
+            ),
+        )
+    t["development_pass"] = meets(t["development"]["measurements"]["width"]["score"], t["target"], reg)
+
+
 def report(raw, bundle):
     cfg = yaml.safe_load(PLAN.read_text())
     reg = read_json(raw / "manifest.json")
     require(digest(PLAN) == reg["config_sha256"] == digest(raw / "config.yaml"), "protocol")
+    report_id = raw.name
+    if "source_run" in reg:
+        raw = raw.parent / reg["source_run"]
+        require(
+            digest(raw / "teacher_manifest.json") == reg["source_sha256"]
+            and read_json(raw / "manifest.json")["git_commit"] == reg["training_commit"],
+            "Source lineage",
+        )
     require(digest(raw / "data.json") == read_json(raw / "seal.json")["data"], "split manifest")
     data = read_json(raw / "data.json")
     manifest = dict(
         schema="minimal-teachers-v1.1",
-        run_id=raw.name,
+        run_id=report_id,
+        source_run=raw.name,
+        training_commit=reg.get("training_commit", reg["git_commit"]),
         git_commit=reg["git_commit"],
         snapshot=reg["snapshot"],
         config_sha256=digest(PLAN),
@@ -189,9 +246,23 @@ def report(raw, bundle):
         + str({k: v["zero_rows"] for k, v in data["splits"]["absolute"].items()})
         + ".",
     ]
+    if "source_run" in reg:
+        lines.extend(
+            [
+                "",
+                f"Recount of training run {raw.name} at {reg['training_commit']}. Classification cutoff ties count as passes. Original search paths and checkpoints are unchanged. The lowest passing scratch width observed anywhere can differ from the local starting width for compression.",
+            ]
+        )
+    lines.extend(
+        [
+            "",
+            "The width zoom shows sample SD even above 100%. The full view clips bars outside −1 to 102%. On log axes a nonpositive lower endpoint is outside the display. The decoder audit measures one development seed, which may itself miss the threshold. See [activity and error by route](decoders.csv).",
+        ]
+    )
     for d in cfg["tasks"]:
         root = raw / d
         t = read_json(root / "lock.json")
+        recount(t, cfg, data["splits"][cfg["tasks"][d][0]]["WIDTH"]["rows"])
         audit = read_json(root / "audit.json")
         require(t["task"] == d and audit["teacher"] == t["development"]["sha256"], "teacher binding")
         for role in ("TRAIN", "TUNE", "WIDTH", "FIT", "SELECT", "STUDENT_VAL"):
@@ -283,7 +354,7 @@ def report(raw, bundle):
             "",
             "## " + NAMES[d],
             "",
-            f"Wide development mean {t['reference_mean']:.6g} at {t['reference_width']}. Target {t['target']:.6g}. Constant TRAIN score {t['constant']:.5g}. Qualification {t['qualified']}. Scratch boundary resolved {t['scratch_resolved']}. Compression cap reached {t['compression_capped']}. Nonmonotone intervals {t['nonmonotonic']}.",
+            f"Development teacher meets target {t['development_pass']}. Wide development mean {t['reference_mean']:.6g} at {t['reference_width']}. Target {t['target']:.6g}. Constant TRAIN score {t['constant']:.5g}. Qualification {t['qualified']}. Local scratch crossing resolved {t['scratch_resolved']}. Compression cap reached {t['compression_capped']}. Nonmonotone intervals {t['nonmonotonic']}.",
             "",
             "| Cohort | Hidden widths | Neurons | Params | MACs | Natural mean ± SD | Pass / 5 | Quartet mean ± SD |",
             "|---|---|---:|---:|---:|---:|---:|---:|",
@@ -301,7 +372,12 @@ def report(raw, bundle):
             )
 
         row("Wide", t["wide"]["models"])
-        row("Scratch boundary candidate", t["confirmations"][str(t["scratch_width"])]["models"])
+        if t["smallest_observed_scratch"] is not None:
+            row(
+                "Smallest observed reliable scratch",
+                t["confirmations"][str(t["smallest_observed_scratch"])]["models"],
+            )
+        row("Compression starting point", t["confirmations"][str(t["scratch_width"])]["models"])
         row("Retained " + t["route"], a["models"])
         if p:
             row("Scratch predecessor", p["models"])

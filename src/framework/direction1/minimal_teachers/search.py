@@ -1,5 +1,6 @@
 """Prespecified development, independent confirmation and deletion paths."""
 
+from fractions import Fraction
 from statistics import mean, stdev
 from .artifacts_local import compact
 from ..artifacts import save_json
@@ -9,15 +10,19 @@ def score(rows, role="width"):
     return mean(r["measurements"][role]["score"] for r in rows)
 
 
+def meets(value, target, reg):
+    # Classification rates have integer numerators. One example is at least
+    # 1/25000 here. Round away sub-picopoint arithmetic noise only.
+    return value <= target if reg else round(value - target, 12) >= 0
+
+
+def cutoff(reference, floor, gap, rows, replicas):
+    total = rows * replicas
+    return float(max(Fraction(str(floor)), Fraction(round(reference * total), total) - Fraction(str(gap))))
+
+
 def passes(rows, target, reg):
-    return sum(
-        (
-            r["measurements"]["width"]["score"] <= target
-            if reg
-            else r["measurements"]["width"]["score"] >= target
-        )
-        for r in rows
-    )
+    return sum(meets(r["measurements"]["width"]["score"], target, reg) for r in rows)
 
 
 def refine(widths, success):
@@ -59,15 +64,17 @@ def search(st):
     lr = max(st.rates, key=lambda a: (sign * mean(score(g, "tune") for g in wide[a]), -a))
     ref = max(cfg["wide"], key=lambda w: (sign * score(screen(w, lr)), -w))
     wide_score = score(screen(ref, lr))
-    threshold = lambda gap: st.floor if reg else max(st.floor, wide_score - gap)
+    threshold = lambda gap: (
+        st.floor if reg else cutoff(wide_score, st.floor, gap, len(st.width[0]), len(seeds["screen"]))
+    )
     target = threshold(cfg["gap"])
-    feasible = sign * (wide_score - st.floor) >= 0
+    feasible = meets(wide_score, st.floor, reg)
     dev = {}
 
     def ok(w):
         if w not in dev:
             dev[w] = screen(w, lr)
-        return sign * (score(dev[w]) - target) >= 0
+        return meets(score(dev[w]), target, reg)
 
     start = refine(cfg["widths"], ok)
     trend = sorted(dev)

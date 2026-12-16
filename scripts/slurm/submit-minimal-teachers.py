@@ -23,7 +23,7 @@ def check(ok, msg):
         raise ValueError(msg)
 
 
-def register():
+def register(parent=None):
     from src.framework.direction1.minimal_teachers.worker import main
 
     sha = run("git", "rev-parse", "HEAD")
@@ -82,10 +82,36 @@ def register():
         checkpoint_paths=[],
         jobs=[],
     )
+    if parent is not None:
+        src = read_json(parent / "manifest.json")
+        prior = read_json(Path(src["bundle"]) / "metadata.json")
+        ptr = read_json(BASE / "selected.json")
+        check(
+            parent == BASE / ptr["run_id"]
+            and prior["status"] == "completed"
+            and src["config_sha256"] == digest(PLAN)
+            and digest(parent / "teacher_manifest.json")
+            == ptr["sha256"]
+            == digest(Path(src["bundle"]) / "teacher_manifest.json"),
+            "Not the verified training source",
+        )
+        check("source_run" not in src, "Require original training run")
+        meta.update(
+            source_run=parent.name,
+            source_sha256=ptr["sha256"],
+            training_commit=src["git_commit"],
+            jobs=prior["jobs"],
+            slurm_job_ids=prior["slurm_job_ids"],
+            gpu_type=prior["gpu_type"],
+            checkpoint_paths=prior["checkpoint_paths"],
+            report_allocation=os.environ["SLURM_JOB_ID"],
+            report_partition=run("squeue", "-h", "-j", os.environ["SLURM_JOB_ID"], "-o", "%P"),
+        )
     for path in [raw / "manifest.json", bundle / "metadata.json"]:
         save_json(path, meta)
     index(bundle, "running", HEADING)
-    main(raw, "prepare", 0)
+    if parent is None:
+        main(raw, "prepare", 0)
     return raw
 
 
@@ -168,6 +194,9 @@ def advance(raw, action):
     if action == "status":
         print(raw, states, m["status"])
         return
+    if "source_run" in reg:
+        check(action in ("report", "publish"), "Report-only bundle")
+        check(run("git", "rev-parse", "HEAD") == reg["git_commit"], "Incorrect reporting revision")
     if action in ["launch", "resume", "expand"]:
         if m["status"] == "completed" and (raw / "published.json").exists():
             return
@@ -204,11 +233,20 @@ def advance(raw, action):
 
         report(raw, bundle)
         review(bundle, raw)
-        m.update(
-            status="incomplete",
-            gpu_type=sorted({read_json(p)["gpu"] for p in raw.glob("train-*.json")}),
-            checkpoint_paths=[str(p) for p in sorted(raw.glob("*/*.pt"))],
-        )
+        if "source_run" in reg:
+            src = Path(read_json(BASE / reg["source_run"] / "manifest.json")["bundle"])
+            for name in ["metrics.csv", "decoders.csv", "curves.csv"]:
+                check(digest(src / name) == digest(bundle / name), "Numerical drift")
+            (bundle / "logs/recount.log").write_text(
+                f"Replayed unchanged measurements from {src.name} in allocation {reg['report_allocation']}\n"
+            )
+            m.update(status="incomplete", rendered_at_utc=datetime.now(timezone.utc).isoformat())
+        else:
+            m.update(
+                status="incomplete",
+                gpu_type=sorted({read_json(p)["gpu"] for p in raw.glob("train-*.json")}),
+                checkpoint_paths=[str(p) for p in sorted(raw.glob("*/*.pt"))],
+            )
         save_json(file, m)
         index(bundle, "incomplete", HEADING)
     if action == "publish":
@@ -243,12 +281,17 @@ def advance(raw, action):
 
 if __name__ == "__main__":
     action = sys.argv[1]
-    check(action in ["launch", "status", "resume", "report", "publish", "expand"], "unknown command")
+    check(
+        action in ["launch", "status", "resume", "report", "publish", "expand", "recount"], "unknown command"
+    )
     BASE.mkdir(parents=True, exist_ok=True)
     with (BASE / ".lock").open("a") as stream:
         if action != "status":
             fcntl.flock(stream, fcntl.LOCK_EX)
-        if action == "launch":
+        if action == "recount":
+            root = register(Path(sys.argv[2]))
+            action = "report"
+        elif action == "launch":
             check(not any(BASE.glob("*/manifest.json")), "Existing run, resume by path")
             root = register()
         else:

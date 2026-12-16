@@ -5,6 +5,7 @@ import torch
 import yaml
 from .data import ROOT, split, require
 from .learn import restore
+from .search import meets
 from ..training import predictions, save_torch
 from ..dictionary.optimization import fit
 from ..dictionary.batch_quality import settings
@@ -93,8 +94,7 @@ def audit(st, lock):
                     mse=mse,
                     nmse=mse / float((fy if probability else y).var(0, unbiased=False).mean()),
                     activity=float((zv != 0).float().sum(1).mean()),
-                    linear_solved=name != "reconstruction + teacher"
-                    and (score <= lock["target"] if st.reg else score >= lock["target"]),
+                    linear_solved=name != "reconstruction + teacher" and meets(score, lock["target"], st.reg),
                 )
             )
     save_json(

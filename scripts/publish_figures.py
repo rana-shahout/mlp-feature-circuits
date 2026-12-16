@@ -72,7 +72,7 @@ MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majo
 STUDIES = {
     MINIMAL: Study("minimal-teachers-v1","main","Minimal teachers","Two signed formulas, MNIST, majority T2/T4 and absolute value",
         "direction1/minimal_teachers/report.py",
-        "Width validation uses two screen seeds and five fresh paired confirmations. Points show measured widths. Bars show confirmation sample SD. The dotted line marks the retained width, including exploratory references if the floor fails. Zero denotes affine. Decoder results use one separate development seed at x on SELECT. Reconstruction retains the teacher. N/A indicates an unavailable route.",
+        "Width validation uses two screen seeds and five fresh paired confirmations. Points show measured widths. Bars show confirmation sample SD. The dotted line marks the retained width. A seed passes on or above the accuracy cutoff, or on or below 0.001 NMSE. Qualification requires four passes and a passing wide reference. Both exactly-one cohorts missed the floor. The T4 SD extends above 100%. The width-128 absolute-value SD extends below zero and is truncated on the log axis. Zero denotes affine. Decoder results use one separate development seed at x on SELECT. Reconstruction retains the teacher. N/A indicates an unavailable route.",
         {f"{task}-{kind}": task+" · "+kind for task in MIN_TASKS for kind in ("width","decoder")}),
     TREES: Study("tree-readouts-v1", "tree-readouts-v1", "Tree readouts", "DNF, MNIST, absolute value and majority T2/T4",
         "direction1/tree_readouts/presentation.py",
@@ -538,6 +538,13 @@ def verify_minimal(bundle,finalize):
     require(frozen==(raw/'config.yaml').read_bytes()==(bundle/'config.yaml').read_bytes() and sha(frozen)==meta['config_sha256'],'Wrong plan')
     plan=yaml.safe_load(frozen)
     require(tuple(plan['tasks'])==MIN_TASKS and meta['seeds']==plan['seeds'] and len(set(plan['seeds']['paired']))==5,'Missing scope')
+    if 'source_run' in registration:
+        source=registration['source_run']
+        created(source)
+        old=read(bundle.parent/source/'metadata.json')
+        require(old['status']=='completed' and old['git_commit']==registration['training_commit']
+                and registration['source_sha256']==sha((bundle.parent/source/'teacher_manifest.json').read_bytes())
+                and old['jobs']==meta['jobs'] and (bundle/'logs/recount.log').is_file(),'Recount lineage')
     records={r.split('|')[0]:r.split('|') for r in meta['slurm_records']}
     stages={j['stage']:j for j in meta['jobs']}
     for stage,count in [('pilot',1),('train',8),('audit',8),('report',1)]:
@@ -558,7 +565,7 @@ def verify_minimal(bundle,finalize):
         for name in ('metrics.csv','curves.csv','decoders.csv','SUMMARY.md','teacher_manifest.json','decisions.json'):
             require((dest/name).read_bytes()==(bundle/name).read_bytes(),'Replay discrepancy '+name)
         images=check_images(bundle,dest,study)
-    return meta,meta.get('completed_at_utc') or end,images
+    return meta,meta.get('completed_at_utc') or meta.get('rendered_at_utc') or end,images
 
 
 def main():
