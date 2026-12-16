@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-16 18:17 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Phase 2 and all later phases remain on hold.
+**Checked 2026-12-16 20:09 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
@@ -22,7 +22,7 @@ Task 1.5 run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` uses five p
 
 The source archive, protocol and configuration match the registration. Independent scientific review passed on 0d2cb29 and testing confirmed the existing verdict on that tree. GPU pilots took 31 s for OR and 21 s for absolute value. Neither provides a paired CART comparison.
 
-Slurm lists both CPU indices as pending on priority, with no reliable start time. The [publisher](scripts/publish_figures.py) requires successful `mit_normal` accounting for CART. Keep the existing array and its accounting dependency. After both finish, verify tree coverage and hashes, elapsed time, peak memory and storage before releasing indices 1–24 and 26–39.
+Both CPU pilots completed on `mit_normal` in 16m50s and 21m01s. Peak RSS stayed below 3 GiB. The two pilots saved 0.35 and 1.63 GB. We budgeted 60 GB, 0.4–0.8 GPU hours and 30–55 allocated CPU hours for the study. The [publisher](scripts/publish_figures.py) requires successful CPU accounting for all CART indices.
 
 Fidelity, paired uncertainty, complexity and deployment costs remain unknown. Keep TEST and held-out challenges sealed. After verified publication, return the [scientific review](docs/CODEX_PROMPT_DIRECTION1.md#scientific-review-and-stop) and stop for Rana’s decision.
 
