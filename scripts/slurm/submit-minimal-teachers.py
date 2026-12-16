@@ -77,8 +77,8 @@ def register():
         slurm_job_ids=[],
         preparation_job=os.getenv("SLURM_JOB_ID"),
         smoke_job="33164764",
-        acceleration_test="33269801",
-        failed_test_launch="33165952",
+        acceleration_test="33270421",
+        failed_test_jobs=["33165952", "33269801"],
         checkpoint_paths=[],
         jobs=[],
     )

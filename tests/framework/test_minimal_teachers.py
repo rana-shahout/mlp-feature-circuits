@@ -104,7 +104,6 @@ def test_graph_training(tmp_path, task, shape):
     cfg.update(minimum_epochs=3)
     obj = l.Study.__new__(l.Study)
     obj.root = obj.raw = tmp_path
-    cfg["tasks"] = {"or": cfg["tasks"]["or"]}
     (tmp_path / "config.yaml").write_text("test")
     obj.task = task
     obj.device = "cuda"
