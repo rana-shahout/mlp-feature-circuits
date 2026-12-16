@@ -9,13 +9,19 @@
 - Submit from the repo root or use `sbatch --chdir="$HOME/mlp-feature-circuits"`. Create the ignored `logs/` directory before submission. Batch logs default to `logs/%x-%j.log`; pass `--output="$MLP_LOGS/%x-%j.log"` for pool logs. Retain job IDs, commands, logs, and `sacct` state and exit codes. Sandbox network restrictions may require scoped approval for Slurm commands.
 - Review the current spec for scientific rules. The provided training, evaluation, and sweep wrappers call the existing Stage 1 entry points. The sweep runs one existing tuning plan in one job, preserving its validation and selection sequence. Its plan must reference the verified baseline run. Avoid concurrent writers to one run.
 
+## Research management
+
+Use [TEAM.md](TEAM.md) and [DASHBOARD.md](DASHBOARD.md) on main. For research management delegate implementation, independent scientific review, independent testing and reporting in parallel as capacity allows. The manager alone coordinates integration, submissions and publication. Block full campaigns until independent review and tests pass on the identical frozen revision. Record both verdicts before submission.
+
+Open `research-workspace/INDEX.md` first on ORCD. Wrap new registration, status, publication and approval commands with `python scripts/workspace_views.py --after COMMAND ...` as described in TEAM.md. Keep the workspace and approvals out of Git.
+
 ## Git workflow
 
 At the end of every completed implementation task:
 
 1. Review all code, configuration, and documentation changes. Run the relevant tests and validate the implementation.
 2. Commit only validated changes related to the current task with a descriptive commit message.
-3. Automatically push the commit to the current intended GitHub branch using the existing SSH remote, without waiting for additional confirmation.
+3. Automatically push the commit to the main branch using the existing SSH remote, without waiting for additional confirmation.
 4. Verify that GitHub has the commit on the intended branch. Report the commit hash, push status, and final Git status in the final summary.
 
 - Never commit credentials, datasets, checkpoints, weights, arrays, serialized models, logs, caches, virtual environments or full results. The sole generated-output exception is the managed GitHub gallery described below.
@@ -50,11 +56,11 @@ At the end of every completed implementation task:
 - Set `results/latest` to a relative symlink to the validated completed run with the newest recorded completion time. Use the run ID to break an exact timestamp tie. Leave the link absent until a run qualifies. To switch it, create a temporary symlink in `results/` with the new relative target, then use `mv -Tf` to replace the previous symlink atomically. Check that the destination is a symlink or absent before replacement and verify that `results/latest/SUMMARY.md` and its embedded figures resolve.
 - Keep generated bundles, the ORCD index and storage links out of Git. The ignored `results` symlink stays in place.
 
-### Automatic GitHub figure publication (all research branches)
+### Automatic GitHub figure publication
 
 - Completion includes automatic verification and publication to [Latest figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures). Commit only managed regular PNG files and their README pages under `figures/` as generated output. Keep all PDFs, metrics and historical runs on ORCD.
-- Use the shared publisher in `~/mlp-feature-circuits/scripts/publish_figures.py` from the final collector, including on experiment branches. Register each new protocol with an explicit study key, expected scope, filenames and locked replay checks. Wire the collector before launching. Run in a CPU allocation with `source setup.sh`. On recovery run `python ~/mlp-feature-circuits/scripts/publish_figures.py STUDY_KEY BUNDLE --finalize` after successful upstream accounting. Omit `--finalize` for a verified completed bundle.
-- Keep the actual code commit and branch in registration. The shared publisher serializes writers and uses an isolated index based on remote main. Research code stays on its source branch. Verify the remote SHA and gallery link. Report any failure and retry safely. Never hand-stage result directories or publish intermediate checkpoints.
+- Use the shared publisher in `~/mlp-feature-circuits/scripts/publish_figures.py` from the final collector, on main. Register each new protocol with an explicit study key, expected scope, filenames and locked replay checks. Wire the collector before launching. Run in a CPU allocation with `source setup.sh`. On recovery run `python ~/mlp-feature-circuits/scripts/publish_figures.py STUDY_KEY BUNDLE --finalize` after successful upstream accounting. Omit `--finalize` for a verified completed bundle.
+- Keep the actual code commit and branch in registration. The shared publisher serializes writers and uses an isolated index based on remote main. New work uses main. Preserve old branch identities for historical replay. Verify the remote SHA and gallery link. Report any failure and retry safely. Never hand-stage result directories or publish intermediate checkpoints.
 - Keep one current set per study by registration time. Optimize PNGs, reuse identical blobs and publish once per verified report. Normal Git history retains prior revisions. Stable filenames limit directory clutter but do not cap Git storage. Never rewrite history to reclaim space.
 
 ## Environment and validation

@@ -34,3 +34,5 @@ native_matrix_runs/
 *.pickle
 *.log
 wandb/
+
+/research-workspace

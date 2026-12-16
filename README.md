@@ -1,8 +1,12 @@
 # MLP feature circuits
 
-**[Latest figures](figures/README.md)** · Verified research plots, metrics and source commits
+**[Research dashboard](DASHBOARD.md) · [Latest figures](figures/README.md) · [Team and recovery](TEAM.md)**
 
-The canonical Direction 1 dictionary workflow is **Dictionary Learning v3**.
+Use main for all new work. On Engaging open `research-workspace/INDEX.md` in VS Code for live registrations, reviewed studies, paper figures and the historical audit.
+
+## Historical dictionary workflow
+
+The original Direction 1 dictionary workflow was **Dictionary Learning v3**.
 It studies dictionary quality on frozen DNF and Digits8x8 teachers using FIT
 and SELECT. No sparse setting met all three-seed readiness criteria.
 
