@@ -38,8 +38,8 @@ Use the study names below when assigning work. Roadmap phases describe the scien
 | 3 · `budgeted-encoders` | Can learned features help under a fixed extraction budget? | Compare SAE, TC, JOINT and JOINT_logits with matched random features. Freeze the encoders. Check the native output head where available and a freshly fitted affine readout. Record supervision, reconstruction and achieved activity. |
 | 4 · `paired-readouts` | Which representations simplify both CART and MLP distillation? | Use identical frozen feature artifacts, teachers and samples. Compare RAW, affine, CART and one-hidden-layer MLPs. Report the smallest tested qualifying programs. This is the core of dashboard Task 3. |
 | 5 · `full-cost` | Did we move computation into the encoder or gain capacity through extra depth? | Compare the full pipeline against the teacher, direct RAW programs and an end-to-end network with the same architecture and budget. Verify actual runtime on matched hardware. |
-| 6 · `benchmark-transfer` | Do the findings hold beyond recursive majority? | Apply the locked comparison to overlapping DNF OR and MNIST. Disclose prior MNIST test exposure. Report failures alongside successful comparisons. |
-| 7 · `transformer-mlp-trees-v1` | At which layers can a small program predict the next token? | Dashboard Task 2. Select one small competitive base model under a declared quality criterion. Compare affine, CART and small MLP readouts on raw activations and features at every MLP input. |
+| 6 · `transformer-mlp-trees-v1` | At which layers can a small program predict the next token? | Dashboard Task 2. Select one small competitive base model under a declared quality criterion. Compare affine, CART and small MLP readouts on raw activations and features at every MLP input. |
+| 7 · `benchmark-transfer` | Do the findings hold beyond recursive majority? | Apply the locked comparison to overlapping DNF OR and MNIST. Disclose prior MNIST test exposure. Report failures alongside successful comparisons. |
 
 ### Scientific controls for later specifications
 
