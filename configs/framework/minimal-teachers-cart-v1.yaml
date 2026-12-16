@@ -1,0 +1,7 @@
+protocol: minimal-teachers-cart-v1
+handoff: 20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97
+manifest_sha256: 712dd10c1d0509c1e03d4ce70b621c6d0bf280f599f1e51a044f75a48fc8a16a
+tasks: [or, overlap-or, mnist, majority-t2, majority-t4, absolute, exactly-one, overlap-exactly-one]
+dictionary_seeds: [86311,86312,86313,86314,86315]
+depth: [1,2,3,4,5,6,8,10,12,16,20,24,null]
+leaves: [2,4,8,16,32,64,128,256,512,1024,2048,4096,null]

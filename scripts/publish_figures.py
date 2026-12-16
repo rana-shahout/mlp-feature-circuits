@@ -67,9 +67,20 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    MIN_CART: Study("minimal-teachers-cart-v1", "main", "CART on minimal teachers",
+        "Signed and higher-overlap DNF, MNIST, majority T2/T4 and absolute value",
+        "direction1/minimal_cart/report.py",
+        "STUDENT_VAL only. Both exactly-one cohorts are exploratory. Each curve point groups five "
+        "paired replicas at the same requested cap. Depth and leaf limits were swept independently. "
+        "CART predicts full teacher outputs. Reconstruction retains the original teacher. "
+        "Tree size alone excludes encoder computation. UNMET means no tested budget passed.",
+        {f"{task}-{kind}": task + " · " + kind for task in MIN_TASKS
+         for kind in (("ground", "nmse") if task == "absolute" else ("accuracy", "agreement"))
+         + ("rmse", "smallest", "routes", "storage", "cost")}),
     MINIMAL: Study("minimal-teachers-v1","main","Minimal teachers","Two signed formulas, MNIST, majority T2/T4 and absolute value",
         "direction1/minimal_teachers/report.py",
         "Width validation uses two screen seeds and five fresh paired confirmations. Points show measured widths. Bars show confirmation sample SD. The dotted line marks the retained width. A seed passes on or above the accuracy cutoff, or on or below 0.001 NMSE. Qualification requires four passes and a passing wide reference. Both exactly-one cohorts missed the floor. The T4 SD extends above 100%. The width-128 absolute-value SD extends below zero and is truncated on the log axis. Zero denotes affine. Decoder results use one separate development seed at x on SELECT. Reconstruction retains the teacher. N/A indicates an unavailable route.",
@@ -350,6 +361,8 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
+    if key == MIN_CART:
+        lines[8] = "TEST remains sealed for this study."
     if key == MINIMAL:
         lines[4] = f"**{study.datasets}** · Completed {info['date']} UTC"
         lines[8] = "TEST and held-out challenges remain sealed. The official MNIST test set has prior exposure."
@@ -521,6 +534,61 @@ def finish(bundle, meta, completed):
 
 
 
+def verify_minimal_cart(bundle, finalize):
+    study = STUDIES[MIN_CART]
+    meta = read(bundle / "metadata.json")
+    created(bundle.name)
+    rel = Path("direction1") / study.protocol / bundle.name
+    raw = Path(os.environ["MLP_RUNS"]) / rel
+    require(bundle == (Path(os.environ["MLP_POOL_ROOT"]) / "results" / rel).resolve(), "Wrong location")
+    registration = read(raw / "manifest.json")
+    require(all(meta[k] == v for k, v in registration.items()) and meta["run_id"] == bundle.name
+            and meta["source_branch"] == "main" and meta["protocol"] == study.protocol
+            and Path(meta["raw"]) == raw and Path(meta["bundle"]) == bundle, "Incorrect registration")
+    require(meta["status"] == "completed" or (finalize and meta["status"] == "incomplete"), "Incomplete")
+    code = meta["git_commit"]
+    git(ROOT, "merge-base", "--is-ancestor", code, "origin/main")
+    config = git(ROOT, "show", code + ":configs/framework/" + study.protocol + ".yaml")
+    require(config == (raw / "config.yaml").read_bytes() == (bundle / "config.yaml").read_bytes()
+            and sha(config) == meta["config_sha256"], "Config changed")
+    require(meta["seeds"] == [86029, 86037, 86041, 86057, 86069], "Wrong paired teachers")
+    records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
+    for stage, expected in (("train", range(40)), ("cart", range(40)), ("report", [0])):
+        covered = set()
+        for job in meta["jobs"]:
+            if job["stage"] != stage:
+                continue
+            require(job["id"] in meta["slurm_job_ids"], "Unknown job")
+            for i in job["indices"]:
+                name = job["id"] + ("" if stage == "report" else f"_{i}")
+                partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
+                if records[name][1:4] == [partition, "COMPLETED", "0:0"]:
+                    covered.add(i)
+        require(covered == set(expected), "Missing successful " + stage)
+    archive = git(ROOT, "archive", code, "src", "configs", "scripts", ".agents/skills/research-figures")
+    require(sha(archive) == meta["snapshot"] == sha((raw / "code.tar").read_bytes()), "Changed code")
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp)
+        subprocess.run(["tar", "xf", "-", "-C", tmp], input=archive, check=True)
+        replay = """
+from pathlib import Path
+import sys
+from src.framework.direction1.minimal_cart.worker import collect
+from src.framework.direction1.minimal_cart.report import report
+collect(Path(sys.argv[1]), Path.cwd())
+report(Path.cwd(), Path.cwd() / 'replay')
+"""
+        (dest / "replay").mkdir()
+        subprocess.run([sys.executable, "-c", replay, raw], cwd=tmp, check=True,
+                       env=dict(os.environ, PYTHONPATH=tmp, MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp))
+        for name in ("feature_manifest.json", "validation_locks.json", "metrics.csv"):
+            require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
+        for name in ("SUMMARY.md", "metrics.csv"):
+            require((dest / "replay" / name).read_bytes() == (bundle / name).read_bytes(), "Changed " + name)
+        images = check_images(bundle, dest / "replay", study)
+    return meta, meta.get("completed_at_utc") or meta["rendered_at_utc"], images
+
+
 def verify_minimal(bundle,finalize):
     study=STUDIES[MINIMAL]
     meta=read(bundle/'metadata.json')
@@ -579,7 +647,9 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key == MINIMAL:
+    if key == MIN_CART:
+        meta, completed, images = verify_minimal_cart(bundle, args.finalize)
+    elif key == MINIMAL:
         meta, completed, images = verify_minimal(bundle, args.finalize)
     elif key in (MLP, TREES):
         # Existing collectors provide the training bundle. Retain the original
