@@ -1,0 +1,19 @@
+protocol: majority-controls
+task: majority-t2
+handoff: 20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97
+manifest_sha256: 712dd10c1d0509c1e03d4ce70b621c6d0bf280f599f1e51a044f75a48fc8a16a
+source_run: 20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d
+seeds: [86029,86037,86041,86057,86069]
+experiments: [A, B]
+representations: [raw, l1, l2, p0, p1, p2, p3, p4]
+permutation_seeds: [47001,47002,47003,47004,47005]
+grid: [1,2,3,4,5,6,7,8,10,12,16,24,32,43,48,64]
+refine_every_integer: true
+depth: [1,2,3,4,5,6,7,8,9,10,11,12,16,20,24,0]
+leaves: [2,4,8,16,32,64,128,256,512,1024,2048,4096,0]
+rf: [8,16,32,64,128,256,512,1024,2048,4096]
+rf_estimators: 4
+regularization: [0.0001,0.01,1,100,10000]
+adam: {restarts: 2, batch: 512, steps: 800, learning_rates: [0.03,0.003], decay_after: 600, check_every: 100}
+diagnostic: {experiment: A, rep: l1, width: 6, restarts: 8, steps: 2400}
+thresholds: {paired: 4, accuracy: 0.99, agreement: 0.99, drop: 0.005, nmse: 0.01}

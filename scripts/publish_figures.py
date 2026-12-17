@@ -67,11 +67,22 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+MAJORITY = "direction1/majority-controls"
 ENSEMBLES = "direction1/minimal-teachers-ensembles"
 MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    MAJORITY: Study("majority-controls", "main", "Controlled feature quality",
+        "Recursive Majority T2", "direction1/majority_controls/report.py",
+        "A predicts ground truth. B reproduces frozen teacher logits. STUDENT_VAL is reused. "
+        "Misaligned curves average five fixed groupings within replica. Tables retain each grouping. "
+        "Oracle L1 uses nine majority gates and L2 uses twelve. Full latency includes extraction. "
+        "Minima require four of five passes at a common setting. Exact oracle results require exhaustive accuracy.",
+        {kind: kind.replace("-", " ").title() for kind in (
+            "mlp-accuracy","mlp-agreement","mlp-nmse","cart-accuracy","cart-agreement",
+            "forest-accuracy","forest-agreement","cost-accuracy","cost-agreement","minimum-a",
+            "minimum-b","readouts-a","readouts-b","ceilings","floor","deep-accuracy","deep-agreement")}),
     ENSEMBLES: Study("minimal-teachers-ensembles-v1", "main", "Ensembles on minimal teachers",
         "DNF, MNIST, recursive majority and absolute value",
         "direction1/minimal_ensembles/report.py",
@@ -371,7 +382,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key in (MIN_CART, ENSEMBLES):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY):
         lines[8] = "TEST remains sealed for this study."
     if key == MINIMAL:
         lines[4] = f"**{study.datasets}** · Completed {info['date']} UTC"
@@ -546,7 +557,7 @@ def finish(bundle, meta, completed):
 
 def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     study = STUDIES[key]
-    ensembles = key == ENSEMBLES
+    ensembles = key in (ENSEMBLES, MAJORITY)
     meta = read(bundle / "metadata.json")
     created(bundle.name)
     rel = Path("direction1") / study.protocol / bundle.name
@@ -566,7 +577,7 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
     stages = (("train", range(40)), ("cart", range(40)), ("report", [0]))
     if ensembles:
-        stages = (("verify", [0]), ("fit", range(40)), ("report", [0]))
+        stages = (("verify", [0]), ("fit", range(80 if key == MAJORITY else 40)), ("report", [0]))
         gate = meta["full_gate"]
         require(gate["sha"] == code and all(gate[k] == "PASS" for k in ("science", "testing", "pilots")),
                 "Launch gate missing")
@@ -608,11 +619,22 @@ verify(Path(sys.argv[1]))
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
+        if key == MAJORITY:
+            replay = """
+from pathlib import Path
+import sys
+from src.framework.direction1.majority_controls.worker import collect
+from src.framework.direction1.majority_controls.report import report
+collect(Path(sys.argv[1]), Path.cwd())
+report(Path.cwd(), Path.cwd() / 'replay')
+"""
         (dest / "replay").mkdir()
         subprocess.run([sys.executable, "-c", replay, raw], cwd=tmp, check=True,
                        env=dict(os.environ, PYTHONPATH=tmp, MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp))
         evidence = ("infeasible.json", "metrics.csv") if ensembles else (
             "feature_manifest.json", "validation_locks.json", "metrics.csv")
+        if key == MAJORITY:
+            evidence = ("controls.json", "metrics.csv")
         for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
         for name in ("SUMMARY.md", "metrics.csv"):
@@ -679,7 +701,7 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MIN_CART, ENSEMBLES):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
     elif key == MINIMAL:
         meta, completed, images = verify_minimal(bundle, args.finalize)
