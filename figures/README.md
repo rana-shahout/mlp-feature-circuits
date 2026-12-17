@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [CART on minimal teachers](direction1/minimal-teachers-cart/) | Signed and higher-overlap DNF, MNIST, majority T2/T4 and absolute value | 2026-12-16 | Completed |
 | [Minimal teachers](direction1/minimal-teachers/) | Two signed formulas, MNIST, majority T2/T4 and absolute value | 2026-12-16 | Completed |
 | [Tree readouts](direction1/tree-readouts/) | DNF, MNIST, absolute value and majority T2/T4 | 2026-12-15 | Completed |
 | [Frozen features and small MLPs](direction1/feature-mlp-distillation/) | DNF, MNIST and recursive majority (T4) | 2026-12-15 | Completed |
