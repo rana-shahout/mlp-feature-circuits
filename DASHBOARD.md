@@ -2,33 +2,31 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-16 22:47 UTC** · Task 1 is complete. Task 1.5 is authorized through publication. Phase 2 and all later phases remain on hold.
+**Checked 2026-12-17 00:37 UTC** · Tasks 1 and 1.5 are complete. Task 1.5 is awaiting Rana’s scientific review. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
 | Task | Owner | Dependency and status | Source | Slurm | Review and tests | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
-| 1.5 · [minimal-teachers-cart-v1](docs/minimal-teachers-cart-v1.md) | Research manager with independent review, testing and figures | All 40 dictionary workers and 39 of 40 CART workers complete. Only higher-overlap exactly-one replica 1 running. TEST sealed | [0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) | CUDA smoke 33284856 completed on L40S. GPU 33284868 and CPU 33284884 completed. Accounting 33284993 and full GPU 33305955 completed. CPU 33305997_36 running. Report 33306001 and figure audit 33328512 pending | Independent pilot review passed. All 40 teacher hashes and open-split parity checks passed. 130 CPU tests passed on the same revision. Three CUDA checks passed | Independent review and tests passed for scaling. Monitor paired jobs and verify report before publication |
+| 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
-Task 1.5 run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` uses five paired teachers per cohort. Six cohorts qualified and both exactly-one cohorts remain exploratory. The pilot covers replica zero at indices 0 and 25. Continue with the existing registration. All 364 pilot tree hashes passed. Four of five signed OR learned dictionaries missed their SELECT activity band. Preserve these selections. The remaining arrays exclude both pilot indices.
+## Task 1.5 scientific handoff
 
-## Task 1.5 validation checkpoint
+**Learned features improved fidelity without producing a reliable CART replacement.** Run `20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3` evaluated five paired teachers per cohort. All 40 GPU and 40 CPU workers completed. The [gallery](figures/direction1/minimal-teachers-cart/) covers 7,670 trees and 565 diagnostic rows on STUDENT_VAL. The independent audit checked every plot against the numerical records. Audit 33328512 replaced 33321743 before execution to correct a rounding discrepancy in the checker.
 
-The source archive, protocol and configuration match the registration. Independent scientific review passed on 0d2cb29 and testing confirmed the existing verdict on that tree. GPU pilots took 31 s for OR and 21 s for absolute value. Neither provides a paired CART comparison.
+- Neither RAW nor any learned or random representation passed a complete criterion on four of five replicas at one budget. Both exploratory exactly-one cohorts also missed every criterion. No strict classification or regression lock passed.
+- Only the privileged clause oracle reached behavioral reliability on the two OR cohorts. Both needed a leaf cap of 64 (127 realized nodes) or a separate depth cap of 12. Signed OR reached 5/5 at 128 leaves or depth 12. Oracle ridge already passed on 5/5 signed and 4/5 higher-overlap replicas.
+- TC reduced mean teacher NMSE versus RAW at all 26 settings on every qualified classification task. The two unrestricted settings repeat a fit. On absolute value, continuous JOINT ridge reached 0.00125 ± 0.00037 teacher NMSE versus 0.917 ± 0.00285 for unrestricted CART. Only two ridge replicas also met the ground-truth tolerance.
+- On MNIST, unrestricted TC took 0.48 µs per example with cached features, 35.1 µs including dense encoding and 25.6 µs lazily, versus 1.71 µs for the teacher. Full storage averaged 60.2 times teacher storage. These batch-256 implementation timings establish no reliable cost savings.
+- Of 195 learned dictionaries, 165 used the activity fallback. Historical wide-teacher studies also had activity misses and readout-dependent results. The data, search and evaluation policies differ, so width alone cannot explain differences. Keep TEST and held-out challenges sealed.
 
-Both CPU pilots completed on `mit_normal` in 16m50s and 21m01s. Peak RSS stayed below 3 GiB. The two pilots saved 0.35 and 1.63 GB. We budgeted 60 GB, 0.4–0.8 GPU hours and 30–55 allocated CPU hours for the study. The [publisher](scripts/publish_figures.py) requires successful CPU accounting for all CART indices.
-
-All 295 feature records, 235 encoder hashes and 195 learned dictionary hashes were checked. Of the 195 fits, 165 used the activity fallback. Avoid matched-sparsity claims. The independent prepublication audit checked 6,005 rows across the six qualified cohorts. The pending audit replaces 33321743, cancelled before execution to correct the audit’s rounding of a half-way value.
-
-Preliminary STUDENT_VAL results await locked replay and figure verification. No learned CART met the full 4/5 rule on a qualified cohort. Only the privileged DNF clause oracle reached behavioral reliability, at a 64-leaf cap on both OR tasks. TC lowered mean teacher NMSE versus RAW at all 26 tested settings on the five qualified classification tasks. The two unrestricted settings repeat the same fit. On absolute value, continuous JOINT ridge had mean teacher NMSE 0.00125 but only two replicas met the joint task and fidelity criterion. These data establish no end-to-end savings at the prescribed reliability.
-
-Continue from the existing jobs and the full recovery note in the bundle logs. Verify both exploratory cohorts, selection locks, report, independent figure audit and gallery before final scientific handoff. Keep TEST and held-out challenges sealed. After verified publication, return the [scientific review](docs/CODEX_PROMPT_DIRECTION1.md#scientific-review-and-stop) and stop for Rana’s decision.
+**Recommended decision for Rana.** Retain the fidelity criteria and treat the result as evidence that readout choice matters. Review the absolute-value affine gap before deciding whether to authorize any further study. Local approval covers validation evidence only. No successor is scheduled.
 
 ## Resume management
 
