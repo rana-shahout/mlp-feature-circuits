@@ -175,7 +175,7 @@ def plot(data,exp,kind,y):
         ax.set_xlabel(xlabel+(' (log)' if kind!='mlp' else ''))
     fig.suptitle(title(exp))
     fig.legend(*axes[0].get_legend_handles_labels(),loc='lower center',ncol=5)
-    fig.subplots_adjust(top=.80,bottom=.25,wspace=.10)
+    fig.subplots_adjust(top=.80,bottom=.25,wspace=.26 if kind == 'cost' else .10)
     return fig
 
 

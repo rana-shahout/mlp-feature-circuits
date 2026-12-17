@@ -384,6 +384,10 @@ def page(key, info, body=None):
     ]
     if key in (MIN_CART, ENSEMBLES, MAJORITY):
         lines[8] = "TEST remains sealed for this study."
+    if key == MAJORITY and "plot_commit" in info:
+        plot = info["plot_commit"]
+        lines[12] = lines[12].replace(f"{base}/src/", f"{URL}/blob/{plot}/src/")
+        lines.insert(13, f"- [Latency panel spacing revision]({URL}/commit/{plot}) `{plot}`")
     if key == MINIMAL:
         lines[4] = f"**{study.datasets}** · Completed {info['date']} UTC"
         lines[8] = "TEST and held-out challenges remain sealed. The official MNIST test set has prior exposure."
@@ -462,7 +466,10 @@ def changes(repo, base, key, run, code, completed, images, presentation=None):
     body = None
     if presentation:
         source, train, body = presentation
-        pages[key].update(source_run=source, training_commit=train)
+        if key == MAJORITY:
+            pages[key].update(plot_commit=train)
+        else:
+            pages[key].update(source_run=source, training_commit=train)
     for path, blob in [(folder + "README.md", page(key, pages[key], body)), (TOP, home(pages))]:
         if file_at(repo, base, path) != blob:
             delta[path] = blob
@@ -620,6 +627,17 @@ collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
         if key == MAJORITY:
+            if "plot_commit" in meta:
+                revision = meta["plot_commit"]
+                require(re.fullmatch("[a-f0-9]{40}", revision), "Invalid plot revision")
+                git(ROOT, "merge-base", "--is-ancestor", revision, "origin/main")
+                path = "src/framework/" + study.code
+                original = (dest / path).read_bytes()
+                updated = git(ROOT, "show", revision + ":" + path)
+                require(original.count(b"bottom=.25,wspace=.10)") == 1 and updated == original.replace(
+                    b"bottom=.25,wspace=.10)", b"bottom=.25,wspace=.26 if kind == 'cost' else .10)"),
+                    "Unexpected change outside panel spacing")
+                (dest / path).write_bytes(updated)
             replay = """
 from pathlib import Path
 import sys
@@ -703,6 +721,8 @@ def main():
     presentation = None
     if key in (MIN_CART, ENSEMBLES, MAJORITY):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
+        if key == MAJORITY and "plot_commit" in meta:
+            presentation = bundle.name, meta["plot_commit"], None
     elif key == MINIMAL:
         meta, completed, images = verify_minimal(bundle, args.finalize)
     elif key in (MLP, TREES):
