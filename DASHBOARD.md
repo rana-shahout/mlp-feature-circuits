@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 01:41 UTC** · Tasks 1 and 1.5 are complete. Rana authorized only Phase 1.6 through publication. Phase 2 and all later phases remain on hold.
+**Checked 2026-12-17 01:55 UTC** · Tasks 1 and 1.5 are complete. Rana authorized only Phase 1.6 through publication. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
 | 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
-| 1.6 · [Ensembles on minimal teachers](docs/minimal-teachers-ensembles-v1.md) | Research manager, implementation, independent science and tests, reporting | Authorized. Reuse Phase 1.5 at matched total leaf budgets | [Plan](configs/framework/minimal-teachers-ensembles-v1.yaml) | Frozen at 2114723. Source verification 33347121 passed. OR pilot 33348271 submitted | Independent scientific review and 61 CPU tests passed on 2114723 | Audit pilot and estimate resources before scaling |
+| 1.6 · [Ensembles on minimal teachers](docs/minimal-teachers-ensembles-v1.md) | Research manager, implementation, independent science and tests, reporting | Authorized. Reuse Phase 1.5 at matched total leaf budgets | [Plan](configs/framework/minimal-teachers-ensembles-v1.yaml) | Frozen at 2114723. Source verification 33347121 passed. OR pilot 33348271 passed. CPU array 33349475 and dependent report 33349519 submitted | Independent scientific review and 61 CPU tests passed on 2114723 | Monitor indices 1–39 and verify the report before publishing |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
@@ -19,7 +19,7 @@ Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed a
 
 ## Phase 1.6
 
-Run `20261217t012959z-286eced2-6d68-40ab-8a45-a83184f76791` compares four-tree forests and separate output trees against the verified CART and linear references. Five common leaf caps span 4 to 1,024. The parent replay matched the ordered feature manifest, validation locks and metrics. Keep TEST and challenges sealed. No later phase is authorized.
+Run `20261217t012959z-286eced2-6d68-40ab-8a45-a83184f76791` compares four-tree forests and separate output trees against the verified CART and linear references. Five common leaf caps span 4 to 1,024. The OR pilot verified 104 models and 16 infeasible cells in 8m53s with under 2 GiB peak memory. The remaining array excludes index 0. The parent replay matched the ordered feature manifest, validation locks and metrics. Keep TEST and challenges sealed. No later phase is authorized.
 
 ## Task 1.5 scientific handoff
 
