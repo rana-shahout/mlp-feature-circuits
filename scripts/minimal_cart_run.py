@@ -48,7 +48,9 @@ def save(meta):
         if label in text:
             text = "\n".join(row if line.startswith(label) else line for line in text.splitlines()) + "\n"
         else:
-            title = "## Direction 1 — CART on minimal teachers"
+            title = ("## Direction 1 — Ensembles on minimal teachers"
+                     if meta["protocol"] == "minimal-teachers-ensembles-v1"
+                     else "## Direction 1 — CART on minimal teachers")
             if title not in text:
                 text += f"\n{title}\n\n| Run | Status | Report |\n| --- | --- | --- |\n"
             start = text.index("\n", text.index("| ---", text.index(title)))

@@ -2,14 +2,15 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 00:37 UTC** · Tasks 1 and 1.5 are complete. Task 1.5 is awaiting Rana’s scientific review. Phase 2 and all later phases remain on hold.
+**Checked 2026-12-17 01:29 UTC** · Tasks 1 and 1.5 are complete. Rana authorized only Phase 1.6 through publication. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
 | Task | Owner | Dependency and status | Source | Slurm | Review and tests | Next action |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
-| 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Awaiting Rana’s scientific review |
+| 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
+| 1.6 · [Ensembles on minimal teachers](docs/minimal-teachers-ensembles-v1.md) | Research manager, implementation, independent science and tests, reporting | Authorized. Reuse Phase 1.5 at matched total leaf budgets | [Plan](configs/framework/minimal-teachers-ensembles-v1.yaml) | Pending | Candidate review underway | Verify source and CPU pilots before scaling |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |

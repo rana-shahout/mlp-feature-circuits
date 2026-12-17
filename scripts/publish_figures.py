@@ -67,10 +67,20 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+ENSEMBLES = "direction1/minimal-teachers-ensembles"
 MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    ENSEMBLES: Study("minimal-teachers-ensembles-v1", "main", "Ensembles on minimal teachers",
+        "DNF, MNIST, recursive majority and absolute value",
+        "direction1/minimal_ensembles/report.py",
+        "STUDENT_VAL only. Both exactly-one tasks are exploratory. Total leaf budgets apply across "
+        "all trees. Compare at the same cap. Full latency includes dense extraction and aggregation. "
+        "CART and linear references reuse Phase 1.5. A fixed ridge miss cannot rule out linear solutions.",
+        {f"{task}-{kind}": task + " · " + kind for task in MIN_TASKS
+         for kind in ("task","agreement","error","task-cost","error-cost","smallest","readouts")
+         if task != "absolute" or kind != "agreement"}),
     MIN_CART: Study("minimal-teachers-cart-v1", "main", "CART on minimal teachers",
         "Signed and higher-overlap DNF, MNIST, majority T2/T4 and absolute value",
         "direction1/minimal_cart/report.py",
@@ -361,7 +371,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key == MIN_CART:
+    if key in (MIN_CART, ENSEMBLES):
         lines[8] = "TEST remains sealed for this study."
     if key == MINIMAL:
         lines[4] = f"**{study.datasets}** · Completed {info['date']} UTC"
@@ -534,8 +544,9 @@ def finish(bundle, meta, completed):
 
 
 
-def verify_minimal_cart(bundle, finalize):
-    study = STUDIES[MIN_CART]
+def verify_minimal_cart(bundle, finalize, key=MIN_CART):
+    study = STUDIES[key]
+    ensembles = key == ENSEMBLES
     meta = read(bundle / "metadata.json")
     created(bundle.name)
     rel = Path("direction1") / study.protocol / bundle.name
@@ -553,16 +564,25 @@ def verify_minimal_cart(bundle, finalize):
             and sha(config) == meta["config_sha256"], "Config changed")
     require(meta["seeds"] == [86029, 86037, 86041, 86057, 86069], "Wrong paired teachers")
     records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
-    for stage, expected in (("train", range(40)), ("cart", range(40)), ("report", [0])):
+    stages = (("train", range(40)), ("cart", range(40)), ("report", [0]))
+    if ensembles:
+        stages = (("verify", [0]), ("fit", range(40)), ("report", [0]))
+        gate = meta["full_gate"]
+        require(gate["sha"] == code and all(gate[k] == "PASS" for k in ("science", "testing", "pilots")),
+                "Launch gate missing")
+    for stage, expected in stages:
         covered = set()
         for job in meta["jobs"]:
             if job["stage"] != stage:
                 continue
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
-                name = job["id"] + ("" if stage == "report" else f"_{i}")
+                name = job["id"] + ("" if stage in ("verify","report") else f"_{i}")
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
-                if records[name][1:4] == [partition, "COMPLETED", "0:0"]:
+                if ensembles:
+                    partition = job["partition"]
+                    require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")
+                if records.get(name, [])[1:4] == [partition, "COMPLETED", "0:0"]:
                     covered.add(i)
         require(covered == set(expected), "Missing successful " + stage)
     archive = git(ROOT, "archive", code, "src", "configs", "scripts", ".agents/skills/research-figures")
@@ -578,10 +598,22 @@ from src.framework.direction1.minimal_cart.report import report
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
+        if ensembles:
+            replay = """
+from pathlib import Path
+import sys
+from src.framework.direction1.minimal_ensembles.collect import verify, collect
+from src.framework.direction1.minimal_ensembles.report import report
+verify(Path(sys.argv[1]))
+collect(Path(sys.argv[1]), Path.cwd())
+report(Path.cwd(), Path.cwd() / 'replay')
+"""
         (dest / "replay").mkdir()
         subprocess.run([sys.executable, "-c", replay, raw], cwd=tmp, check=True,
                        env=dict(os.environ, PYTHONPATH=tmp, MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp))
-        for name in ("feature_manifest.json", "validation_locks.json", "metrics.csv"):
+        evidence = ("infeasible.json", "metrics.csv") if ensembles else (
+            "feature_manifest.json", "validation_locks.json", "metrics.csv")
+        for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
         for name in ("SUMMARY.md", "metrics.csv"):
             require((dest / "replay" / name).read_bytes() == (bundle / name).read_bytes(), "Changed " + name)
@@ -647,8 +679,8 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key == MIN_CART:
-        meta, completed, images = verify_minimal_cart(bundle, args.finalize)
+    if key in (MIN_CART, ENSEMBLES):
+        meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
     elif key == MINIMAL:
         meta, completed, images = verify_minimal(bundle, args.finalize)
     elif key in (MLP, TREES):

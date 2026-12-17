@@ -1,0 +1,17 @@
+protocol: minimal-teachers-ensembles-v1
+handoff: 20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97
+manifest_sha256: 712dd10c1d0509c1e03d4ce70b621c6d0bf280f599f1e51a044f75a48fc8a16a
+tasks: [or, overlap-or, mnist, majority-t2, majority-t4, absolute, exactly-one, overlap-exactly-one]
+dictionary_seeds: [86311,86312,86313,86314,86315]
+parent: 20261216t173350z-8241384f-546a-4ab5-bfde-6725b93a4aa3
+parent_sha: 0d2cb29dfd31cff827a039a81aa8b13c35eafe80
+hashes:
+  code.tar: 1d2360b8ff12ecbf2271d5d7c82f53338239e30da44b354c41378ef2e4e519d4
+  feature_manifest.json: e5d6716b3b644a7ae14772376dddf8459a09f05ff026045117b7c298edafc6c5
+  metrics.csv: 01fa63d9cde1b90f07beeca3c775cb74b9038fadc1f3256f7bc542da2b7e4530
+seeds: [86029,86037,86041,86057,86069]
+caps: [4,16,64,256,1024]
+forest: {n_estimators: 4, max_features: sqrt, rf_bootstrap: true, extra_bootstrap: false}
+separate: {max_features: 1.0, bootstrap: false}
+allocation: floor_equal
+success: {paired: 4, agreement: 0.99, drop: 0.005, nmse: 0.01, delta: 0.001}
