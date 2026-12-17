@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 13:50 UTC** · Rana reviewed Phase 1.6 and authorized only Phase 2, majority-controls. All later phases remain on hold.
+**Checked 2026-12-17 14:02 UTC** · Rana reviewed Phase 1.6 and authorized only Phase 2, majority-controls. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -11,7 +11,7 @@
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
 | 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
 | 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Reviewed by Rana |
-| Phase 2 · majority-controls | Research manager, implementation, independent testing, science and figures | Authorized for Recursive Majority T2 only | [Protocol](docs/majority-controls.md) · 631d44f | Verification 33418695 completed. L1 pilots 33419299 submitted | Science and 91 CPU tests passed on the frozen revision | Check pilot outputs and resource estimates |
+| Phase 2 · majority-controls | Research manager, implementation, independent testing, science and figures | Authorized for Recursive Majority T2 only | [Protocol](docs/majority-controls.md) · 631d44f | Verification 33418695 completed. L1 pilots 33419299 passed. Array 33420431 and report 33420436 submitted | Science and 91 CPU tests passed on the frozen revision | Monitor 78 remaining jobs and audit results |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
@@ -20,7 +20,7 @@ Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed a
 
 ## Phase 2 scope
 
-Run `20261217t134517z-093cf864-2054-46b6-941b-27b970c57bad` verified all five teacher checkpoints. The constructive six-unit network passed 512 of 512 inputs. Equal-midpoint witnesses bound L1 affine accuracy at 95.725% on STUDENT_VAL.
+Run `20261217t134517z-093cf864-2054-46b6-941b-27b970c57bad` verified all five teacher checkpoints. The constructive six-unit network passed 512 of 512 inputs. Equal-midpoint witnesses bound L1 affine accuracy at 95.725% on STUDENT_VAL. The pilots verified 237 readouts. Peak memory stayed below 1.1 GiB and elapsed times were 5m41s and 2m24s. The array excludes both pilots.
 
 Compare RAW, nine correct first-level majority outputs, five fixed shuffled groupings and three second-level outputs. Separate ground-truth computation from teacher-logit distillation. Measure information loss, linear sufficiency, program complexity and full cost independently. No learned dictionaries or teacher retraining. TEST and challenges remain sealed. Stop at the Phase 2 review.
 
