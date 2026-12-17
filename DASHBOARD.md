@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 01:55 UTC** · Tasks 1 and 1.5 are complete. Rana authorized only Phase 1.6 through publication. Phase 2 and all later phases remain on hold.
+**Checked 2026-12-17 03:10 UTC** · Phase 1.6 is complete and awaiting Rana’s scientific review. Phase 2 and all later phases remain on hold.
 
 ## Current submission experiments
 
@@ -10,16 +10,31 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
 | 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
-| 1.6 · [Ensembles on minimal teachers](docs/minimal-teachers-ensembles-v1.md) | Research manager, implementation, independent science and tests, reporting | Authorized. Reuse Phase 1.5 at matched total leaf budgets | [Plan](configs/framework/minimal-teachers-ensembles-v1.yaml) | Frozen at 2114723. Source verification 33347121 passed. OR pilot 33348271 passed. CPU array 33349475 and dependent report 33349519 submitted | Independent scientific review and 61 CPU tests passed on 2114723 | Monitor indices 1–39 and verify the report before publishing |
+| 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
-## Phase 1.6
+## Phase 1.6 scientific handoff
 
-Run `20261217t012959z-286eced2-6d68-40ab-8a45-a83184f76791` compares four-tree forests and separate output trees against the verified CART and linear references. Five common leaf caps span 4 to 1,024. The OR pilot verified 104 models and 16 infeasible cells in 8m53s with under 2 GiB peak memory. The remaining array excludes index 0. The parent replay matched the ordered feature manifest, validation locks and metrics. Keep TEST and challenges sealed. No later phase is authorized.
+**No ensemble on RAW, random or learned features met a complete replacement criterion.** Only the privileged OR clause features met the behavioral rule. Ridge already succeeded there. No strict classification or regression setting passed, including the exploratory exactly-one cohorts.
+
+Run `20261217t012959z-286eced2-6d68-40ab-8a45-a83184f76791` reused all five Phase 1.5 pairs in each of eight cohorts. The pilot supplied index 0. The remaining 39 replicas completed with no missing runs. The [five total leaf caps](configs/framework/minimal-teachers-ensembles-v1.yaml) yielded 3,675 fitted models and 750 infeasible cells. The 5,560 rows include verified CART, ridge and applicable native outputs. The audit checked 5,020 plotted points.
+
+| Comparison | Evidence on STUDENT_VAL | Interpretation |
+| --- | --- | --- |
+| [Signed OR](figures/direction1/minimal-teachers-ensembles/or-smallest.png) and [higher overlap](figures/direction1/minimal-teachers-ensembles/overlap-or-smallest.png) | Clause ridge passed 5/5 and 4/5. CART needed 64 leaves (127 nodes), forest 256 (508), separate trees 256 (510). Extra Trees needed 1,024 and 256 respectively. | Linear sufficiency. No smaller qualifying ensemble. |
+| [Absolute value](figures/direction1/minimal-teachers-ensembles/absolute-readouts.png) | RAW separate trees at 1,024 leaves reduced teacher NMSE from 0.73643 to 0.00537 versus CART, paired change −0.73107 ± 0.00032. Ground-truth NMSE rose 0.00520 ± 0.00015 over teacher, above 0.001. JOINT ridge passed jointly on 2/5. | Output separation helped most, but every RAW pair missed the task tolerance. Learned features lost to RAW in all eight matched separate-tree comparisons. |
+| [Majority T2](figures/direction1/minimal-teachers-ensembles/majority-t2-error.png) | At 1,024 leaves, TC reduced random forest NMSE versus RAW by 0.2874 ± 0.0330. On TC the forest increased NMSE versus CART by 0.0559 ± 0.0375. | Better features helped the forest without beating the same-feature single tree. |
+| [MNIST](figures/direction1/minimal-teachers-ensembles/mnist-task.png) | RAW forest accuracy reached 85.95% versus 85.64% for CART at 1,024 leaves. Forest agreement was 85.84%. | A small accuracy gain leaves a large fidelity gap. |
+
+At 1,024 leaves, [RAW separate trees on absolute value](figures/direction1/minimal-teachers-ensembles/absolute-error-cost.png) used 1,984 nodes versus 2,047 for CART, but averaged 371 comparisons versus 38. They queried 64 distinct coordinates and took 19.92 µs per example versus 0.385 µs for the paired teacher, with 158,077 versus 66,304 bytes. [TC forest on T2](figures/direction1/minimal-teachers-ensembles/majority-t2-error-cost.png) averaged 70 comparisons and 51 distinct rows, with 1.40 µs cached and 3.00 µs including dense encoding versus 0.116 µs for the teacher. No reliable full-cost advantage.
+
+Uncertainty is sample SD across five paired differences. Validation was reused. Four-tree forests and five caps leave other allocations unmeasured. Activity fell back for 165 of 195 learned dictionaries. A fixed ridge penalty cannot exclude better linear fits. Timings reflect batch-256 implementations and hosts vary across families. MNIST has historical test exposure.
+
+**Decision for Rana.** Retain the joint fidelity rule and classify the absolute-value improvement as evidence for output-specific readouts only. The task loss excludes it as a replacement. Local approval covers validation evidence only. No successor is scheduled.
 
 ## Task 1.5 scientific handoff
 
@@ -31,7 +46,7 @@ Run `20261217t012959z-286eced2-6d68-40ab-8a45-a83184f76791` compares four-tree f
 - On MNIST, unrestricted TC took 0.48 µs per example with cached features, 35.1 µs including dense encoding and 25.6 µs lazily, versus 1.71 µs for the teacher. Full storage averaged 60.2 times teacher storage. These batch-256 implementation timings establish no reliable cost savings.
 - Of 195 learned dictionaries, 165 used the activity fallback. Historical wide-teacher studies also had activity misses and readout-dependent results. The data, search and evaluation policies differ, so width alone cannot explain differences. Keep TEST and held-out challenges sealed.
 
-**Recommended decision for Rana.** Retain the fidelity criteria and treat the result as evidence that readout choice matters. Review the absolute-value affine gap before deciding whether to authorize any further study. Local approval covers validation evidence only. No successor is scheduled.
+**Review outcome.** Rana retained the fidelity criteria and authorized Phase 1.6 to test the readout explanation.
 
 ## Resume management
 
