@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 14:02 UTC** · Rana reviewed Phase 1.6 and authorized only Phase 2, majority-controls. All later phases remain on hold.
+**Checked 2026-12-17 14:30 UTC** · Phase 2 is complete and awaiting Rana’s scientific review. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -11,18 +11,37 @@
 | 1 · [minimal-teachers-v1](figures/direction1/minimal-teachers/) | Experiment owner | Complete, validation only | Training 662f006, recount dc2246b, gallery f0a30e9 | Pilot 33271180, train 33271469, audit 33271471, report 33271474, publish 33271477 all completed | Independent recount and testing passed. 43 CPU tests, 16 smoke tests, 3 CUDA controls and 21 recount checks passed | Use the corrected handoff. Keep TEST sealed |
 | 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
 | 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Reviewed by Rana |
-| Phase 2 · majority-controls | Research manager, implementation, independent testing, science and figures | Authorized for Recursive Majority T2 only | [Protocol](docs/majority-controls.md) · 631d44f | Verification 33418695 completed. L1 pilots 33419299 passed. Array 33420431 and report 33420436 submitted | Science and 91 CPU tests passed on the frozen revision | Monitor 78 remaining jobs and audit results |
+| Phase 2 · [Controlled feature quality](figures/direction1/majority-controls/) | Research manager with independent science, testing and reporting | Recursive Majority T2, published validation evidence only | [Protocol](docs/majority-controls.md) · Fit 631d44f · Plot spacing cd9ccf5 · Gallery e0f14cd | Verification 33418695, L1 pilots 33419299, array 33420431 and report 33420436 completed. Review and publication allocation 33415045 | Science and 91 CPU tests passed on the frozen revision. Independent evidence review, spacing regression, all 17 figure pairs and remote hashes passed | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
-## Phase 2 scope
+## Phase 2 scientific handoff
 
-Run `20261217t134517z-093cf864-2054-46b6-941b-27b970c57bad` verified all five teacher checkpoints. The constructive six-unit network passed 512 of 512 inputs. Equal-midpoint witnesses bound L1 affine accuracy at 95.725% on STUDENT_VAL. The pilots verified 237 readouts. Peak memory stayed below 1.1 GiB and elapsed times were 5m41s and 2m24s. The array excludes both pilots.
+**Nine correct majority bits leave a simpler nonlinear task under the tested training budget.** They preserve labels exactly and discard teacher-specific logit information. Full prediction showed no reliable speedup. Run `20261217t134517z-093cf864-2054-46b6-941b-27b970c57bad` completed all 80 jobs, including both pilots. All 9,435 readout records replayed. TEST and challenges remain sealed.
 
-Compare RAW, nine correct first-level majority outputs, five fixed shuffled groupings and three second-level outputs. Separate ground-truth computation from teacher-logit distillation. Measure information loss, linear sufficiency, program complexity and full cost independently. No learned dictionaries or teacher retraining. TEST and challenges remain sealed. Stop at the Phase 2 review.
+### Minimum qualifying programs
+
+Require four of five at one setting. A predicts ground truth at ≥99% accuracy. B requires ≥99% teacher agreement with ≤0.5 percentage points accuracy loss. Each listed A minimum for L1 and L2 also passed the separate exact criterion on validation and the entire reduced domain. B strict additionally requires teacher NMSE ≤0.01 and was unmet everywhere. Linear entries show ridge and logistic performance. Widths count one hidden layer. Tree sizes are mean total nodes. Latency includes extraction for the qualifying MLP.
+
+| Input | Bits | Gates, adds, thresholds | A linear accuracy | A width / CART | B linear agreement | B width / CART | A / B full µs |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| RAW | 27 | 0, 0, 0 | 80.770 / 80.770% | Unmet | 80.848 / 80.857% | Unmet | — |
+| Oracle L1 | 9 | 9, 18, 9 | 89.875 / 89.875% | 13 / 231 | 89.740 / 89.740% | 22 / 511 | 0.217 / 0.168 |
+| Five shuffles | 9 | 9, 18, 9 | All unmet | Unmet | All unmet | Unmet | — |
+| Oracle L2 | 3 | 12, 24, 12 | 100 / 100% | 1 / 11 | 99.585 / 99.585% | 2 / 15 | 0.126 / 0.141 |
+
+- [Width](figures/direction1/majority-controls/mlp-accuracy.png) and [tree complexity](figures/direction1/majority-controls/cart-accuracy.png). L1 width 13 averaged 99.79% with four exact fits. Its paired advantage over RAW at the same width was 18.19 ± 0.76 percentage points. L1 CART was exact on all five, averaging 6.16 comparisons. RAW missed through width 64 and unrestricted CART. The [forest](figures/direction1/majority-controls/forest-accuracy.png) needed 1,020 nodes for 99% on L1. Two hidden layers of 11 qualified in A and two of 14 in B, using more MACs than the qualifying shallow programs.
+- [Linear controls](figures/direction1/majority-controls/readouts-a.png). The 26 disjoint midpoint witnesses force affine accuracy ≤94.922% uniformly over L1 and ≤95.725% on validation. L2 has an exact affine solution. The six-ReLU construction solved 512/512 L1 vectors. No primary width-six fit solved all 512. One of five extended fits did, with one unit inactive throughout and minimum signed margin 4.53. This gives a five-active-unit example without establishing minimality.
+- [Information](figures/direction1/majority-controls/ceilings.png). Shuffled triples retained one to three correct pairs out of 27 and no whole correct triples. Their observed accuracy ceilings were 75.565–76.185%. RAW and both oracles permit 100% on the sample. RAW is injective. The L1 advantage over RAW cannot be attributed to preserving more labels. Only 14/320 shallow RAW fits in A reached the plateau or perfect-accuracy flag. The original width-43 teacher averaged 99.585% with a different training recipe. A RAW minimum remains unresolved.
+- [Distillation](figures/direction1/majority-controls/minimum-b.png). L1 width 22 matched the mean empirical decision ceiling of 99.585%, passing on four replicas. Its paired advantage over RAW was 17.45 ± 0.89 points. The [logit NMSE floor](figures/direction1/majority-controls/floor.png) averaged 0.05454 on L1 and 0.09607 on L2. Every oracle replica exceeded 0.01. The floor is sample-specific.
+- [Full cost](figures/direction1/majority-controls/cost-agreement.png). A and B shallow L1 programs use 143 and 242 MACs, 158 and 266 parameters, and 13 and 22 ReLUs, plus nine majority gates. The teacher uses 1,247 MACs, 1,292 parameters and 43 ReLUs. Paired latency differences versus teacher were +0.0268 ± 0.0509 and +0.0177 ± 0.0432 µs per example at batch 256. No qualifying RAW fit supplied a matched speed comparison. These implementations and Boolean versus floating-point counts do not establish a deployment saving.
+
+Differences report mean ± sample SD over five pairs. The same STUDENT_VAL examples drove tuning and reporting. Deterministic fits can repeat. Local approval covers validation only.
+
+**Decision for Rana.** Accept the finding as evidence that correct intermediate features simplify learning a nonlinear decision rule under fixed optimization budgets. Leave architectural minimality, strict teacher reproduction and end-to-end savings unclaimed. No successor is scheduled.
 
 ## Phase 1.6 scientific handoff
 
