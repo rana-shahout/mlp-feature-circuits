@@ -67,12 +67,20 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+VALIDATION = "direction1/majority-training-validation"
 MAJORITY = "direction1/majority-controls"
 ENSEMBLES = "direction1/minimal-teachers-ensembles"
 MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    VALIDATION: Study("majority-training-validation", "main", "Training and width validation",
+        "Recursive Majority T2", "direction1/majority_validation/report.py",
+        "Ground truth only. Matched RAW and Oracle L1 fits require four of five fresh seeds. "
+        "RAW perfection is validation only. L1 perfection includes all 512 inputs. "
+        "The historical width 43 came from seven deletions and refits. Phase 2 used shorter scratch training.",
+        {kind: kind.replace("-", " ").title() for kind in (
+            "accuracy-width","convergence","minimum-width","exact-controls","raw-discrepancy")}),
     MAJORITY: Study("majority-controls", "main", "Controlled feature quality",
         "Recursive Majority T2", "direction1/majority_controls/report.py",
         "A predicts ground truth. B reproduces frozen teacher logits. STUDENT_VAL is reused. "
@@ -382,7 +390,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key in (MIN_CART, ENSEMBLES, MAJORITY):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION):
         lines[8] = "TEST remains sealed for this study."
     if key == MAJORITY and "plot_commit" in info:
         plot = info["plot_commit"]
@@ -564,7 +572,7 @@ def finish(bundle, meta, completed):
 
 def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     study = STUDIES[key]
-    ensembles = key in (ENSEMBLES, MAJORITY)
+    ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION)
     meta = read(bundle / "metadata.json")
     created(bundle.name)
     rel = Path("direction1") / study.protocol / bundle.name
@@ -580,11 +588,15 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     config = git(ROOT, "show", code + ":configs/framework/" + study.protocol + ".yaml")
     require(config == (raw / "config.yaml").read_bytes() == (bundle / "config.yaml").read_bytes()
             and sha(config) == meta["config_sha256"], "Config changed")
-    require(meta["seeds"] == [86029, 86037, 86041, 86057, 86069], "Wrong paired teachers")
+    require(meta["seeds"] == ([89501,89503,89507,89509,89513] if key == VALIDATION
+                              else [86029, 86037, 86041, 86057, 86069]), "Wrong paired seeds")
     records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
     stages = (("train", range(40)), ("cart", range(40)), ("report", [0]))
     if ensembles:
         stages = (("verify", [0]), ("fit", range(80 if key == MAJORITY else 40)), ("report", [0]))
+        if key == VALIDATION:
+            stages = (("pilot",[0]), ("screen",[0]), ("confirm",range(5)), ("report",[0]))
+            require(meta["full_gate"]["tree"] == meta["tree"], "Gate tree")
         gate = meta["full_gate"]
         require(gate["sha"] == code and all(gate[k] == "PASS" for k in ("science", "testing", "pilots")),
                 "Launch gate missing")
@@ -595,11 +607,14 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
                 continue
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
-                name = job["id"] + ("" if stage in ("verify","report") else f"_{i}")
+                name = job["id"] + ("" if stage in ("verify","report","pilot","screen") else f"_{i}")
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
                 if ensembles:
                     partition = job["partition"]
-                    require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")
+                    if key == VALIDATION and stage != "report":
+                        require(partition == "mit_normal_gpu", "GPU partition")
+                    else:
+                        require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")
                 if records.get(name, [])[1:4] == [partition, "COMPLETED", "0:0"]:
                     covered.add(i)
         require(covered == set(expected), "Missing successful " + stage)
@@ -626,7 +641,7 @@ verify(Path(sys.argv[1]))
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
-        if key == MAJORITY:
+        if key in (MAJORITY, VALIDATION):
             if "plot_commit" in meta:
                 revision = meta["plot_commit"]
                 require(re.fullmatch("[a-f0-9]{40}", revision), "Invalid plot revision")
@@ -646,6 +661,8 @@ from src.framework.direction1.majority_controls.report import report
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
+        if key == VALIDATION:
+            replay = replay.replace("majority_controls", "majority_validation")
         (dest / "replay").mkdir()
         subprocess.run([sys.executable, "-c", replay, raw], cwd=tmp, check=True,
                        env=dict(os.environ, PYTHONPATH=tmp, MPLCONFIGDIR=tmp, XDG_CACHE_HOME=tmp))
@@ -653,6 +670,8 @@ report(Path.cwd(), Path.cwd() / 'replay')
             "feature_manifest.json", "validation_locks.json", "metrics.csv")
         if key == MAJORITY:
             evidence = ("controls.json", "metrics.csv")
+        if key == VALIDATION:
+            evidence = ("controls.json", "decisions.json", "metrics.csv")
         for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
         for name in ("SUMMARY.md", "metrics.csv"):
@@ -719,7 +738,7 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MIN_CART, ENSEMBLES, MAJORITY):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
         if key == MAJORITY and "plot_commit" in meta:
             presentation = bundle.name, meta["plot_commit"], None

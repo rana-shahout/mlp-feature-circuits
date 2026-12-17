@@ -1,0 +1,13 @@
+protocol: majority-training-validation
+task: majority-t2
+handoff: 20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97
+manifest_sha256: 712dd10c1d0509c1e03d4ce70b621c6d0bf280f599f1e51a044f75a48fc8a16a
+source_run: 20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d
+positive_seeds: [86029,86037,86041,86057,86069]
+seeds: [89501,89503,89507,89509,89513]
+dev: [89401,89403]
+diagnostic: [89601,89603,89607]
+grid:
+  raw: [8,16,24,32,40,43,48,64]
+  l1: [1,2,3,4,5,6,7,8,9,10,11,12,13,16]
+training: configs/framework/minimal-teachers-v1.yaml

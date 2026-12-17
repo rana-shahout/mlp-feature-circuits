@@ -48,7 +48,8 @@ def save(meta):
         if label in text:
             text = "\n".join(row if line.startswith(label) else line for line in text.splitlines()) + "\n"
         else:
-            title = ("## Direction 1 — Majority controls" if meta["protocol"] == "majority-controls"
+            title = ("## Direction 1 — Training validation" if meta["protocol"] == "majority-training-validation"
+                     else "## Direction 1 — Majority controls" if meta["protocol"] == "majority-controls"
                      else "## Direction 1 — Ensembles on minimal teachers"
                      if meta["protocol"] == "minimal-teachers-ensembles-v1"
                      else "## Direction 1 — CART on minimal teachers")
