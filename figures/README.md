@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Training and width validation](direction1/majority-training-validation/) | Recursive Majority T2 | 2026-12-18 | Completed |
 | [Controlled feature quality](direction1/majority-controls/) | Recursive Majority T2 | 2026-12-17 | Completed |
 | [Ensembles on minimal teachers](direction1/minimal-teachers-ensembles/) | DNF, MNIST, recursive majority and absolute value | 2026-12-17 | Completed |
 | [CART on minimal teachers](direction1/minimal-teachers-cart/) | Signed and higher-overlap DNF, MNIST, majority T2/T4 and absolute value | 2026-12-16 | Completed |
