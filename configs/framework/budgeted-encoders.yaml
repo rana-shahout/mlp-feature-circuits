@@ -1,0 +1,13 @@
+protocol: budgeted-encoders
+task: majority-t2
+handoff: 20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97
+manifest_sha256: 712dd10c1d0509c1e03d4ce70b621c6d0bf280f599f1e51a044f75a48fc8a16a
+positive_seeds: [86029,86037,86041,86057,86069]
+seeds: [91201,91207,91213,91219,91229]
+dev: [91101,91103]
+methods: [SAE, TC, JOINT, Random]
+widths: [9,11,23,34,512]
+rates: [0.003,0.006]
+pilot_epochs: 30
+epochs: [60,90]
+splits: [TRAIN, SELECT, FIT, TUNE, WIDTH]
