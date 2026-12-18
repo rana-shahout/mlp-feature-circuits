@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-18 00:37 UTC** · Rana reviewed Phase 2.1 and authorized Phase 3 only. Ground truth exclusively. All later phases remain on hold.
+**Checked 2026-12-18 00:48 UTC** · Rana reviewed Phase 2.1 and authorized Phase 3 only. Ground truth exclusively. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -13,7 +13,7 @@
 | 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Reviewed by Rana |
 | Phase 2 · [Controlled feature quality](figures/direction1/majority-controls/) | Research manager with independent science, testing and reporting | Recursive Majority T2, published validation evidence only | [Protocol](docs/majority-controls.md) · Fit 631d44f · Plot spacing cd9ccf5 · Gallery e0f14cd | Verification 33418695, L1 pilots 33419299, array 33420431 and report 33420436 completed. Review and publication allocation 33415045 | Science and 91 CPU tests passed on the frozen revision. Independent evidence review, spacing regression, all 17 figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 2.1 · [Training validation](figures/direction1/majority-training-validation/) | Research manager | Published T2 validation only | [Protocol](docs/majority-training-validation.md) · Code 767d580 · Gallery 883b15e | Pilot 33491292, screen 33491838, confirmations 33491851 and report 33491860 completed. Publication allocation 33472314 | Independent science, eight tests, sealed review, five figure pairs and remote hashes passed | Reviewed by Rana |
-| Phase 3 · [Budgeted encoders](docs/budgeted-encoders.md) | Research manager | T2 ground truth only | Phase 2.1 data | Pending | Pilot and independent gates pending | Verify calibration and optimization |
+| Phase 3 · [Budgeted encoders](docs/budgeted-encoders.md) | Research manager | T2 ground truth only | Phase 2.1 data, code 31655b5 | Pilot 33499900 completed. Training 33500941, assessment 33500945 and report 33500949 submitted | Science, 10 tests, grid checks and pilot passed on frozen revision | Validate outputs, activity, linear routes and oracle recovery | |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
