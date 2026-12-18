@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-18 00:48 UTC** · Rana reviewed Phase 2.1 and authorized Phase 3 only. Ground truth exclusively. All later phases remain on hold.
+**Checked 2026-12-18 02:31 UTC** · Phase 3 completed and awaiting Rana’s scientific review. Ground truth exclusively. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -13,12 +13,22 @@
 | 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Reviewed by Rana |
 | Phase 2 · [Controlled feature quality](figures/direction1/majority-controls/) | Research manager with independent science, testing and reporting | Recursive Majority T2, published validation evidence only | [Protocol](docs/majority-controls.md) · Fit 631d44f · Plot spacing cd9ccf5 · Gallery e0f14cd | Verification 33418695, L1 pilots 33419299, array 33420431 and report 33420436 completed. Review and publication allocation 33415045 | Science and 91 CPU tests passed on the frozen revision. Independent evidence review, spacing regression, all 17 figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 2.1 · [Training validation](figures/direction1/majority-training-validation/) | Research manager | Published T2 validation only | [Protocol](docs/majority-training-validation.md) · Code 767d580 · Gallery 883b15e | Pilot 33491292, screen 33491838, confirmations 33491851 and report 33491860 completed. Publication allocation 33472314 | Independent science, eight tests, sealed review, five figure pairs and remote hashes passed | Reviewed by Rana |
-| Phase 3 · [Budgeted encoders](docs/budgeted-encoders.md) | Research manager | T2 ground truth only | Phase 2.1 data, code 31655b5 | Pilot 33499900 completed. Training 33500941, assessment 33500945 and report 33500949 submitted | Science, 10 tests, grid checks and pilot passed on frozen revision | Validate outputs, activity, linear routes and oracle recovery | |
+| Phase 3 · [Budgeted encoders](figures/direction1/budgeted-encoders/) | Research manager | Published T2 validation only | [Protocol](docs/budgeted-encoders.md) 31655b5 · [Matched controls](docs/budgeted-matched.md) 13335a8 · [Replay](docs/budgeted-replay.md) f042e30 · Gallery bd222c2 | Pilot 33499900, training 33500941, assessment 33500945 with recovery 33507617, matched 33502277 and final report 33511760 completed | Independent science, 10 tests, sealed audit, 1,545 matrices, ten figure pairs and remote hashes passed | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 3 scientific handoff
+
+The strongest constrained L1 recovery with the final linear criterion unmet came from supervised TC at width 23, K=17 (621 dense extraction MACs plus gate). Mean one-to-one L1 accuracy was 97.34% ± 2.55 pp over five seeds. The paired advantage over random was 33.38 ± 3.11 pp. Fresh linear task accuracy was 98.45% ± 1.58 pp. Only two seeds passed per route. JOINT 34 K=26 reached 89.47% matched L1 and 97.11% fresh task accuracy. Only one seed per setting met the encoder convergence heuristic. TC 11 K=8 was stable across all five with 82.14% matched L1 and 87.24% fresh task accuracy.
+
+Only TC 34 with ReLU, K=17 or K=26 met the reliable linear target among constrained encoders. All diagnostic width-512 TC and JOINT settings also passed. SAE preserved distributed information at larger budgets but no constrained SAE matched a single L1 bit at 90%. No learned activity fallbacks. Dense random controls include paired bias calibration. All five seeds and all budgets retained. No TEST, challenges or downstream validation used.
+
+Two CPU timeouts canceled report 33500949. Resume completed missing assessments only. Report 33507634 rejected cross-CPU feature drift. Allocation 33472314 preserved originals and reassessed 232 affected records with identical checkpoints. A single native prediction changed, with no changed decision. Canonical replay, independent review and publication succeeded. Sixty of 300 learned fits missed the loss stability heuristic. All selected logistic fits converged, though 21 grids had incomplete convergence. No claim of nonlinear simplification or full cost savings.
+
+Recommended decision for Rana is whether to prioritize TC 23 K=17 alongside stable TC 11 K=8 and JOINT 34 K=26 in a separately authorized comparison. Keep linear successes separate. No later phase authorized.
 
 ## Phase 2.1 scientific handoff
 
