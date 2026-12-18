@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-18 14:38 UTC** · Rana reviewed Phase 3 and authorized only Phase 4. Ground truth exclusively. All later phases remain on hold.
+**Checked 2026-12-18 16:38 UTC** · Phase 4 complete and awaiting Rana’s scientific review. Ground truth exclusively. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -14,12 +14,20 @@
 | Phase 2 · [Controlled feature quality](figures/direction1/majority-controls/) | Research manager with independent science, testing and reporting | Recursive Majority T2, published validation evidence only | [Protocol](docs/majority-controls.md) · Fit 631d44f · Plot spacing cd9ccf5 · Gallery e0f14cd | Verification 33418695, L1 pilots 33419299, array 33420431 and report 33420436 completed. Review and publication allocation 33415045 | Science and 91 CPU tests passed on the frozen revision. Independent evidence review, spacing regression, all 17 figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 2.1 · [Training validation](figures/direction1/majority-training-validation/) | Research manager | Published T2 validation only | [Protocol](docs/majority-training-validation.md) · Code 767d580 · Gallery 883b15e | Pilot 33491292, screen 33491838, confirmations 33491851 and report 33491860 completed. Publication allocation 33472314 | Independent science, eight tests, sealed review, five figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 3 · [Budgeted encoders](figures/direction1/budgeted-encoders/) | Research manager | Published T2 validation only | [Protocol](docs/budgeted-encoders.md) 31655b5 · [Matched controls](docs/budgeted-matched.md) 13335a8 · [Replay](docs/budgeted-replay.md) f042e30 · Gallery bd222c2 | Pilot 33499900, training 33500941, assessment 33500945 with recovery 33507617, matched 33502277 and final report 33511760 completed | Independent science, 10 tests, sealed audit, 1,545 matrices, ten figure pairs and remote hashes passed | Reviewed by Rana |
-| Phase 4 · [Paired readouts](docs/paired-readouts.md) | Research manager | T2 ground truth only | Frozen Phase 3 exports · Source 5421b05 | GPU pilot 33578900 and CPU recovery 33582661 passed after 33578904 timed out. GPU 33583050, CPU 33583056 and report 33583058 submitted | Science, 15 regression tests and shard checks passed | Monitor paired fits and verify publication |
+| Phase 4 · [Paired readouts](figures/direction1/paired-readouts/) | Research manager | Published T2 validation only | [Protocol](docs/paired-readouts.md) · Frozen 5421b05 · Gallery 75c0bcc | GPU pilot 33578900, CPU recovery 33582661 after startup timeout 33578904, GPU 33583050, CPU 33583056, report 33583058 completed. Audit and publication 33575172 | Independent science, 15 tests, all 21,145 rows, checkpoint samples, 12 figure pairs and remote hashes passed | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 4 scientific handoff
+
+On reused STUDENT_VAL the smallest tested scratch widths at 99% in four of five pairs were RAW 28 and Oracle L1 6. The corresponding 100% widths were 47 and 6, with exhaustive oracle verification. Five constrained settings reduced width and missed the linear criterion. TC 23 K17 reached width 3, including two successes on three all-linear misses. Dense TC 23 and TC 34 K9 reached width 8, JOINT 34 K26 reached 10, all three succeeding on all five linear misses. Dense JOINT 34 reached 24 on four of five. Stable TC 11 K8 remained unmet. No learned or RAW CART qualified. L1 needed 231 nodes and depth cap 9. L2 was linearly solvable.
+
+Among 48 constrained learned settings, matched random comparisons favored learned features on 47 at MLP width 8 and all 48 at 64 CART leaves. Among 13 MLP qualifiers, L1 recovery correlated with smaller width (Spearman −0.70), weakening to −0.22 after controlling for logistic accuracy and width × gate. No independent causal effect established. Linear TC successes at width 34 and all diagnostic TC and JOINT settings at 512 are separate. Repeated validation, untested widths, paired optimization variability and incomplete encoder convergence limit interpretation. TEST and challenges stayed sealed.
+
+Recommended decision for Rana is whether to prioritize dense TC 23 and TC 23 K17 alongside JOINT 34 K26 for a separately authorized full-cost comparison. No end-to-end savings established and no successor launched or prepared.
 
 ## Phase 3 scientific handoff
 
