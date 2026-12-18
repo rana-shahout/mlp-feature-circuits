@@ -1,0 +1,4 @@
+parent: 31655b524c58ba0d4060df0d16b0bf54f97dca70
+methods: [SAE, TC, JOINT]
+calibration: 8192
+tolerance_fraction_of_width: 0.1

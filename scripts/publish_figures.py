@@ -608,7 +608,7 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             stages = (("pilot",[0]), ("screen",[0]), ("confirm",range(5)), ("report",[0]))
             require(meta["full_gate"]["tree"] == meta["tree"], "Gate tree")
         if key == BUDGETED:
-            stages = (("pilot",[0]), ("train",range(2)), ("assess",range(25)), ("report",[0]))
+            stages = (("pilot",[0]), ("train",range(2)), ("assess",range(25)), ("report",[0]), ("matched",range(5)))
             require(meta["full_gate"]["tree"] == meta["tree"], "Gate tree")
         gate = meta["full_gate"]
         require(gate["sha"] == code and all(gate[k] == "PASS" for k in ("science", "testing", "pilots")),
@@ -676,6 +676,24 @@ report(Path.cwd(), Path.cwd() / 'replay')
 """
         if key == BUDGETED:
             replay = 'import os; os.environ["MKL_CBWR"]="AVX2"\n' + replay.replace("majority_controls", "budgeted")
+            extra = meta["matched_gate"]
+            revision = extra["sha"]
+            git(ROOT,"merge-base","--is-ancestor",revision,"origin/main")
+            supplement = git(ROOT,"archive",revision,"src","configs","scripts",".agents/skills/research-figures")
+            cfg = git(ROOT,"show",revision+":configs/framework/budgeted-matched.yaml")
+            require(sha(supplement) == sha((raw/"matched-code.tar").read_bytes())
+                    and cfg == (bundle/"matched-config.yaml").read_bytes()
+                    and read(raw/"matched-plan.json") == dict(sha=revision,gate=extra,config=sha(cfg),
+                                                             snapshot=sha(supplement))
+                    and all(extra[k]=="PASS" for k in ("science","testing","pilot")), "Supplement provenance")
+            for path in ("configs/framework/budgeted-matched.yaml",
+                         "src/framework/direction1/budgeted/matched.py",
+                         "src/framework/direction1/budgeted/matched_report.py"):
+                (dest/path).write_bytes(git(ROOT,"show",revision+":"+path))
+            replay += """
+from src.framework.direction1.budgeted.matched import finalize
+finalize(Path(sys.argv[1]),Path.cwd(),Path.cwd()/'replay')
+"""
         if key == VALIDATION:
             replay = replay.replace("majority_controls", "majority_validation")
         (dest / "replay").mkdir()
@@ -688,7 +706,7 @@ report(Path.cwd(), Path.cwd() / 'replay')
         if key == VALIDATION:
             evidence = ("controls.json", "decisions.json", "metrics.csv")
         if key == BUDGETED:
-            evidence = ("records.json", "exports.json")
+            evidence = ("records.json", "exports.json", "matched.json", "matched-exports.json")
         for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
         for name in ("SUMMARY.md", "metrics.csv"):
