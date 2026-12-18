@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-18 23:47 UTC** · Rana reviewed Phase 4 and authorized only Phase 5. Ground truth exclusively. All subsequent phases remain on hold.
+**Checked 2026-12-18 23:49 UTC** · Rana reviewed Phase 4 and authorized only Phase 5. Ground truth exclusively. All subsequent phases remain on hold.
 
 ## Current submission experiments
 
@@ -15,7 +15,7 @@
 | Phase 2.1 · [Training validation](figures/direction1/majority-training-validation/) | Research manager | Published T2 validation only | [Protocol](docs/majority-training-validation.md) · Code 767d580 · Gallery 883b15e | Pilot 33491292, screen 33491838, confirmations 33491851 and report 33491860 completed. Publication allocation 33472314 | Independent science, eight tests, sealed review, five figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 3 · [Budgeted encoders](figures/direction1/budgeted-encoders/) | Research manager | Published T2 validation only | [Protocol](docs/budgeted-encoders.md) 31655b5 · [Matched controls](docs/budgeted-matched.md) 13335a8 · [Replay](docs/budgeted-replay.md) f042e30 · Gallery bd222c2 | Pilot 33499900, training 33500941, assessment 33500945 with recovery 33507617, matched 33502277 and final report 33511760 completed | Independent science, 10 tests, sealed audit, 1,545 matrices, ten figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 4 · [Paired readouts](figures/direction1/paired-readouts/) | Research manager | Published T2 validation only | [Protocol](docs/paired-readouts.md) · Frozen 5421b05 · Gallery 75c0bcc | GPU pilot 33578900, CPU recovery 33582661 after startup timeout 33578904, GPU 33583050, CPU 33583056, report 33583058 completed. Audit and publication 33575172 | Independent science, 15 tests, all 21,145 rows, checkpoint samples, 12 figure pairs and remote hashes passed | Reviewed by Rana |
-| Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 submitted | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Check GPU pilot before training |
+| Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 passed. Training 33640481, CPU 33640493, GPU 33640496 and report 33640507 submitted | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Monitor training, then audit timing and paired outcomes |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
