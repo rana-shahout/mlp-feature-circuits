@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-17 23:31 UTC** · Rana reviewed Phase 2 and authorized only Phase 2.1. Ground truth is primary. Teacher-logit distillation is discontinued unless explicitly requested. All later phases remain on hold.
+**Checked 2026-12-18 00:07 UTC** · Phase 2.1 complete and awaiting Rana’s scientific review. Ground truth remains primary. No teacher-logit distillation unless explicitly requested. Later phases remain on hold.
 
 ## Current submission experiments
 
@@ -12,12 +12,20 @@
 | 1.5 · [CART on minimal teachers](figures/direction1/minimal-teachers-cart/) | Research manager with independent scientific, testing and figure review | Published, validation only. TEST sealed | [Source 0d2cb29](https://github.com/rana-shahout/mlp-feature-circuits/commit/0d2cb29dfd31cff827a039a81aa8b13c35eafe80) · Gallery 2365869 | Smoke 33284856, pilots 33284868 and 33284884, accounting 33284993, arrays 33305955 and 33305997, report 33306001 and audit 33328512 completed | 130 CPU and 3 CUDA tests passed. Independent review, 448 locks, 56 figure pairs and remote replay verified | Reviewed by Rana. Preserve frozen inputs |
 | 1.6 · [Ensembles on minimal teachers](figures/direction1/minimal-teachers-ensembles/) | Research manager with independent review, testing and reporting | Published, validation only. TEST and challenges sealed | [Protocol](docs/minimal-teachers-ensembles-v1.md) · Source 2114723 · Gallery 5f6eb1b | Verification 33347121, pilot 33348271, array 33349475, report 33349519 and audit 33349620 completed | Independent scientific review and 61 tests passed. All 40 shards, 55 figure pairs, locked replay and remote hashes verified. Publication allocation 33346246 | Reviewed by Rana |
 | Phase 2 · [Controlled feature quality](figures/direction1/majority-controls/) | Research manager with independent science, testing and reporting | Recursive Majority T2, published validation evidence only | [Protocol](docs/majority-controls.md) · Fit 631d44f · Plot spacing cd9ccf5 · Gallery e0f14cd | Verification 33418695, L1 pilots 33419299, array 33420431 and report 33420436 completed. Review and publication allocation 33415045 | Science and 91 CPU tests passed on the frozen revision. Independent evidence review, spacing regression, all 17 figure pairs and remote hashes passed | Reviewed by Rana |
-| Phase 2.1 · [Training validation](docs/majority-training-validation.md) | Research manager | T2 RAW and Oracle L1 only | Phase 1 strong recipe at 767d580 | Pilot 33491292 completed. Screen 33491838, confirmations 33491851 and report 33491860 submitted | Science and eight tests passed on the same revision | Validate paired results and publish |
+| Phase 2.1 · [Training validation](figures/direction1/majority-training-validation/) | Research manager | Published T2 validation only | [Protocol](docs/majority-training-validation.md) · Code 767d580 · Gallery 883b15e | Pilot 33491292, screen 33491838, confirmations 33491851 and report 33491860 completed. Publication allocation 33472314 | Independent science, eight tests, sealed review, five figure pairs and remote hashes passed | Awaiting Rana’s scientific review |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · transformer-mlp-trees-v1 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock site, token alignment, masks and tree complexity |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 2.1 scientific handoff
+
+Across five fresh seeds the smallest tested scratch widths passing 99% on reused STUDENT_VAL at least four times were RAW 48 and Oracle L1 10. Seven deletion and refit steps yielded qualifying widths 46 and 11 respectively. The historical RAW 50→43 route reproduced 99.585% on original seeds but passed only twice on fresh seeds. Direct original-seed training at 43 averaged 98.402% versus 84.693% under the shorter Phase 2 recipe. Changes in data, optimizer, duration and selection are confounded.
+
+Oracle L1 admits an exact analytical width-four solution. Removing the inactive Phase 2 neuron preserved all 512 margins. An independent width-five scratch fit also solved all 512 cases once in three extra attempts. Reliable scratch perfection first appeared at 14. No reliable RAW perfection. Unconfirmed scratch gaps include RAW 44–47 and L1 7–9. These results support a simpler remaining program at the threshold. They establish neither necessity nor total cost savings. TEST and challenges stayed sealed.
+
+Recommended decision for Rana is whether to adopt the matched ground-truth recipe and fresh-seed criterion for future comparisons. No successor authorized.
 
 ## Phase 2 scientific handoff
 
