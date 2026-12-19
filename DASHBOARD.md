@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-19 00:41 UTC** · Rana reviewed Phase 5 and authorized only Phase 6, Dashboard Task 2. All subsequent phases remain on hold.
+**Checked 2026-12-19 00:42 UTC** · Rana reviewed Phase 5 and authorized only Phase 6, Dashboard Task 2. All subsequent phases remain on hold.
 
 ## Current submission experiments
 
@@ -17,7 +17,7 @@
 | Phase 4 · [Paired readouts](figures/direction1/paired-readouts/) | Research manager | Published T2 validation only | [Protocol](docs/paired-readouts.md) · Frozen 5421b05 · Gallery 75c0bcc | GPU pilot 33578900, CPU recovery 33582661 after startup timeout 33578904, GPU 33583050, CPU 33583056, report 33583058 completed. Audit and publication 33575172 | Independent science, 15 tests, all 21,145 rows, checkpoint samples, 12 figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 passed. Training 33640481, CPU 33640493, GPU 33640496 and report 33640507 all completed 0:0 | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Gallery 7e53c06 verified. Reviewed by Rana |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
-| 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, model selection reviewed | Pilot 95d6135 | 33645181 passed | 10 CPU tests passed, all 30 layer checks and pilot completed | Review frozen comparison and test, then screen |
+| 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, model selection reviewed | Pilot 95d6135, frozen 45c50b7 | 33645181 passed, screen 33645849 and lock 33645864 submitted | Scientific review, 32 CPU tests and 120 CART snapshots passed | Check SCREEN convergence before confirmation |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
