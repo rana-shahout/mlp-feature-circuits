@@ -1,0 +1,26 @@
+protocol: transformer-data-scaling
+prior: 20261219t003604z-8add04b1-99ef-492a-8437-cfc75e98d8cc
+model: smollm2-135m-93efa2f
+revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
+corpus: tinystories-f54c09f/full-train.txt
+layers: 30
+vocab: 49152
+seeds: [61101,61111,61121,61129,61141]
+dev: 61091
+pilot: 61081
+sizes: [8192,100000,500000,1000000]
+anchor: 100000
+rates: [0.001,0.004]
+batch: 2048
+epochs: [32,8,5,5]
+equal: 489
+bootstrap: 2000
+assets:
+  config.json: 1d556eab73b69c7f11f64c557a2f9c6f440bd4c6b89bb2584a6b498c92603843
+  generation_config.json: 2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059
+  merges.txt: 0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510
+  model.safetensors: 80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1
+  special_tokens_map.json: e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3
+  tokenizer.json: 9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c
+  tokenizer_config.json: 4bb9af56a342753d39374f4016a16574cab299fe088e896f425ce3c433f61424
+  vocab.json: 82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79

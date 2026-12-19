@@ -48,7 +48,8 @@ def save(meta):
         if label in text:
             text = "\n".join(row if line.startswith(label) else line for line in text.splitlines()) + "\n"
         else:
-            title = ("## Direction 1 — Transformer exits" if meta["protocol"]=="transformer-mlp-trees-v1"
+            title = ("## Direction 1 — Transformer data scaling" if meta["protocol"]=="transformer-data-scaling"
+                     else "## Direction 1 — Transformer exits" if meta["protocol"]=="transformer-mlp-trees-v1"
                      else "## Direction 1 — Paired readouts" if meta["protocol"]=="paired-readouts"
                      else "## Direction 1 — Budgeted encoders" if meta["protocol"] == "budgeted-encoders"
                      else "## Direction 1 — Training validation" if meta["protocol"] == "majority-training-validation"
