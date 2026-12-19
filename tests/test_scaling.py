@@ -216,3 +216,52 @@ def test_activation_alignment_and_provenance(tiny_stories,condition):
     path.write_bytes(path.read_bytes()+b'corrupt')
     with pytest.raises(ValueError):
         capture.load(root,condition,'TRAIN',0)
+
+
+def test_campaign_grid_and_lock(tmp_path):
+    import yaml
+    from src.framework.direction1.scaling import campaign
+    cfg=yaml.safe_load(campaign.PLAN.read_text())
+    (tmp_path/'lock.json').write_text('{}')
+    settings=list(campaign._settings(cfg,False))
+    assert len(set(settings))==len(settings)==60
+    paths=set()
+    for layer in range(30):
+        rates={str(layer):dict.fromkeys(campaign.ALL,.001)}
+        for setting in settings:
+            path,key=campaign._spec(tmp_path,cfg,'revision',layer,setting,dict(rates=rates))
+            paths.add(path)
+            c,n,f,s,_=setting
+            assert s!=cfg['dev'] and key['evaluation']=='VAL'
+            if f:
+                assert c=='random' and list(key['rates'])==['RAW']
+            elif n==100000 and c in ('opening','random'):
+                assert set(key['other'])=={'opening','random'}-{c}
+            else:
+                assert key['other']==[]
+        for setting in campaign._settings(cfg,True):
+            _,key=campaign._spec(tmp_path,cfg,'revision',layer,setting,None)
+            assert key['evaluation']=='SCREEN' and not key['other']
+    assert len(paths)==1800
+
+
+def test_paired_document_deltas():
+    from src.framework.direction1.scaling.aggregate import paired
+    rows=[]
+    for seed in range(5):
+        for family,prefix in [('mlp','00'),('affine','ff')]:
+            rows.append(dict(layer=0,condition='random',eval_condition='random',
+                             n=8192,fixed=False,method='RAW',family=family,seed=seed,
+                             correct=prefix*4+'00'*12496,
+                             accuracy=32/100000 if family=='affine' else 0.))
+    draws=np.zeros((2,3125))
+    draws[0,0]=draws[1,1]=3125
+    paired(rows,draws)
+    assert rows[1]['gap_low']==pytest.approx(2.5)
+    assert rows[1]['gap_high']==pytest.approx(97.5)
+    assert rows[0]['vs_affine_low']==pytest.approx(-97.5)
+    with pytest.raises(ValueError):
+        paired(rows[:-1],draws)
+    rows[0]['accuracy']=1.
+    with pytest.raises(ValueError):
+        paired(rows,draws)

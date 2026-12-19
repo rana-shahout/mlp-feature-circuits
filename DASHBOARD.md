@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-19 13:25 UTC** · Rana reviewed Phase 6 and authorized Phase 6.1A only. All later phases remain on hold.
+**Checked 2026-12-19 20:32 UTC** · Rana reviewed Phase 6 and authorized Phase 6.1A only. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -18,7 +18,7 @@
 | Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 passed. Training 33640481, CPU 33640493, GPU 33640496 and report 33640507 all completed 0:0 | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Gallery 7e53c06 verified. Reviewed by Rana |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Reviewed by Rana |
-| 6.1A · transformer-data-scaling | Research manager | Phase 6 reviewed. Pinned weights, tokenizer and corpus | Protocol and implementation underway | No submissions | Corpus SHA and prior prefix verified | Check length coverage and pilot before scaling |
+| 6.1A · transformer-data-scaling | Research manager | Phase 6 reviewed. Pinned weights, tokenizer and corpus | [Pilot d7a1a3a](docs/transformer-data-scaling.md) | 33737754 completed 0:0 on L40S in 3m29s | Corpus SHA and prefix verified. Ten preliminary tests passed | Independent review and testing on frozen candidate before scaling |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.

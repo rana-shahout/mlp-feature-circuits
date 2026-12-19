@@ -59,12 +59,12 @@ def freeze(meta):
     if (plan["pilot_commit"] != meta["git_commit"] or len(meta["jobs"])!=1 or
             not meta["slurm_records"][0].split("|")[2:4]==["COMPLETED","0:0"]):
         raise ValueError("Require successful pilot")
+    gate = json.loads((raw/"gate.json").read_text())
     for name in ("samples","pilot"):
-        if digest((raw/(name+".json")).read_bytes()) != plan[name+"_hash"]:
+        if digest((raw/(name+".json")).read_bytes()) != (plan if name=="samples" else gate)[name+"_hash"]:
             raise ValueError("Missing pilot evidence")
     archive = subprocess.check_output(["git","archive",code,"src","configs","scripts",
                                        ".agents/skills/research-figures"])
-    gate = json.loads((raw/"gate.json").read_text())
     if gate["sha"]!=code or gate["tree"]!=command("git","rev-parse","HEAD^{tree}"):
         raise ValueError("Gate mismatch")
     for base,name in ((raw,"code.tar"),(raw,"config.yaml"),(raw,"manifest.json"),
