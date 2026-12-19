@@ -665,6 +665,12 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
                 name = job["id"] + ("" if (key==EXIT and stage in ("lock","timing")) or stage in ("verify","report","pilot","screen","cpu","gpu") else f"_{i}")
+                if key == EXIT and job.get("pack"):
+                    require(stage=="confirm" and job["indices"]==list(range(30)) and
+                            job["command"][-4:]==["scripts/slurm/exit6-pack.sbatch",str(raw),stage,meta["snapshot"]],
+                            "Invalid confirmation mapping")
+                    name = job["id"]+f"_{i%8}"
+                    require(read(raw/f"confirm-{i}.device.json")["gpu"],"Missing confirmation hardware")
                 if key == EXIT and stage=="screen":
                     name = job["id"]+f"_{i}"
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"

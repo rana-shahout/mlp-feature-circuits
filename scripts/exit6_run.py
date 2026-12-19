@@ -95,6 +95,9 @@ def submit(meta, args):
         if gate.get("sha") != meta["git_commit"] or gate.get("tree") != meta["tree"] or not all(
                 gate.get(k) == "PASS" for k in ("science","testing","pilots")):
             raise ValueError("Missing launch verdicts")
+    pack = args.pack
+    if pack and (stage!="confirm" or indices!=list(range(30))):
+        raise ValueError("Packing requires the complete confirmation array")
     if stage in ("screen","confirm"):
         if len(set(indices)) != len(indices) or not set(indices) <= set(range(10 if stage=="screen" else 30)):
             raise ValueError("Invalid shard")
@@ -103,22 +106,27 @@ def submit(meta, args):
     for job in meta["jobs"]:
         if job["stage"] == stage and set(indices).intersection(job["indices"]):
             live = command("squeue","-rh","-u",os.environ["USER"],"-o","%i").splitlines()
-            if any(job["id"] + (f"_{i}" if stage in ("screen","confirm") else "") in live for i in indices):
+            if any(job["id"] + (f"_{i%8 if job.get('pack') else i}" if stage in ("screen","confirm") else "") in live for i in indices):
                 raise ValueError("Active writer")
     cmd = ["sbatch","--parsable","-p",args.partition,"-c","1","--mem=16G",f"--time={args.minutes}",
            "--job-name=exit6-"+stage, "--output="+str(bundle/"logs/%x-%A_%a.log")]
     if stage in ("screen","confirm"):
-        cmd += ["--array="+",".join(map(str,indices))+"%2"]
+        cmd += ["--array="+",".join(map(str,range(8) if pack else indices))+"%2"]
     if stage in ("pilot","screen","confirm","timing"):
         if args.partition != "mit_normal_gpu":
             raise ValueError("Expected GPU partition")
         cmd += ["--gres=gpu:1"]
     if args.dependency:
         cmd += ["--dependency=afterok:"+args.dependency, "--kill-on-invalid-dep=yes"]
-    cmd += [SCRIPT,str(raw),stage,meta["snapshot"]]
+    wrapper = "scripts/slurm/exit6-pack.sbatch" if pack else SCRIPT
+    owner = command("git","rev-parse","HEAD")
+    if pack and (command("git","ls-remote","origin","refs/heads/main").split()[0]!=owner or
+                 Path(wrapper).read_bytes()!=subprocess.check_output(["git","show",owner+":"+wrapper])):
+        raise ValueError("Unpinned grouping wrapper")
+    cmd += [wrapper,str(raw),stage,meta["snapshot"]]
     subprocess.run(["sbatch","--test-only",*cmd[1:]],check=True)
     job = command(*cmd).split(";")[0]
-    meta["jobs"].append(dict(id=job,stage=stage,indices=indices,command=cmd,partition=args.partition))
+    meta["jobs"].append(dict(id=job,stage=stage,indices=indices,pack=pack,manager=owner,command=cmd,partition=args.partition))
     meta["slurm_job_ids"].append(job)
     meta["status"] = "running"
     save(meta)
@@ -131,6 +139,7 @@ def main():
     parser.add_argument("bundle", nargs="?", type=Path)
     parser.add_argument("--indices", nargs="+", type=int, default=[0])
     parser.add_argument("--minutes", type=int, default=30)
+    parser.add_argument("--pack",action="store_true")
     parser.add_argument("--dependency")
     parser.add_argument("--partition", choices=["mit_normal","mit_normal_gpu","mit_preemptable"], default="mit_normal")
     args = parser.parse_args()
