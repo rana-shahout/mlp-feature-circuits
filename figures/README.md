@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Full inference cost and joint training](direction1/full-cost/) | Recursive Majority T2 | 2026-12-19 | Completed |
 | [Feature quality and downstream program size](direction1/paired-readouts/) | Recursive Majority T2 | 2026-12-18 | Completed |
 | [Budgeted feature extraction](direction1/budgeted-encoders/) | Recursive Majority T2 | 2026-12-18 | Completed |
 | [Training and width validation](direction1/majority-training-validation/) | Recursive Majority T2 | 2026-12-18 | Completed |
