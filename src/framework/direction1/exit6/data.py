@@ -62,6 +62,7 @@ def tokens(raw):
         ids = torch.tensor([row["ids"] for row in rows], dtype=torch.long)
         require(ids.shape==(len(rows),LEN+1) and 0<=ids.min() and ids.max()<VOCAB, "IDs")
         out[role] = ids
+    require(len({tuple(r["ids"][:LEN]) for role in SIZES for r in roles[role]})==sum(SIZES.values())//LEN,"Repeated input")
     for k in ("index","sha256","ids"):
         values = [str(r[k]) for role in SIZES for r in roles[role]]
         require(len(values)==len(set(values)), "Repeated document or window")

@@ -28,10 +28,9 @@ def verify():
 def cells(cfg):
     yield "RAW",0,0
     yield "COMPUTE",0,0
-    for d in cfg["dims"]:
-        for k in (0,d//4,3*d//4):
-            for method in FEATURES:
-                yield method,d,k
+    for d,k in cfg["budgets"]:
+        for method in FEATURES:
+            yield method,d,k
 
 
 def grid(cfg):
@@ -45,8 +44,6 @@ def fit(root,layer,stage,seed,cfg):
     role = "VAL" if stage=="confirm" else "SCREEN"
     rows = []
     for method,d,k in cells(cfg):
-        if stage=="pilot" and d and (d,k) not in [(32,0),(32,8),(64,48)]:
-            continue
         directory = root/stage/str(layer)/str(seed)/f"{method}-{d}-{k}"
         path = directory/"metrics.json"
         if not path.exists():
@@ -62,24 +59,19 @@ def main(root,stage,index):
     torch.set_num_threads(1)
     torch.backends.cuda.matmul.allow_tf32 = False
     verify()
+    for key in ("documents","reference"):
+        require(digest(root/(key+".json"))==CFG[key],key)
     if stage=="report":
         from .audit import collect
         return collect(root,root,Path(read_json(root/"manifest.json")["bundle"]))
+    if stage=="lock":
+        from .audit import execute
+        return execute(root,stage,index)
     require(torch.cuda.is_available(),"GPU required")
     record = dict(gpu=torch.cuda.get_device_name(),job=os.environ["SLURM_JOB_ID"])
     start = time.monotonic()
-    if stage=="pilot":
-        data.prepare(root,MODEL,CORPUS)
-        if not (root/"reference.json").exists():
-            model.extract(root,MODEL)
-        cfg = dict(CFG,widths=[32],epochs=2,affine_epochs=3,save=True)
-        rows = [r for layer in [0,15,29] for r in fit(root,layer,stage,CFG["pilot"],cfg)]
-        from .timing import run
-        save_json(root/"smoke.json",run(root,MODEL,[r for r in rows if r["method"]=="TC" and r["k"]==8 and r["family"]=="mlp"],"SCREEN"))
-        save_json(root/"pilot.json",rows)
-    else:
-        from .audit import execute
-        execute(root,stage,index)
+    from .audit import execute
+    execute(root,stage,index)
     record.update(seconds=time.monotonic()-start,peak=torch.cuda.max_memory_allocated())
     save_json(root/f"{stage}-{index}.device.json",record)
 

@@ -48,6 +48,43 @@ def register():
     print(bundle)
 
 
+def freeze(meta):
+    """Archive the completed pilot and pin the reviewed full-campaign revision."""
+    code = command("git","rev-parse","HEAD")
+    if command("git","ls-remote","origin","refs/heads/main").split()[0] != code:
+        raise ValueError("Unpublished source")
+    raw, bundle = Path(meta["raw"]), Path(meta["bundle"])
+    config = subprocess.check_output(["git","show",code+":"+str(PLAN)])
+    plan = yaml.safe_load(config)
+    if (plan["pilot_commit"] != meta["git_commit"] or len(meta["jobs"])!=1 or
+            not meta["slurm_records"][0].split("|")[2:4]==["COMPLETED","0:0"]):
+        raise ValueError("Require successful pilot")
+    for name in ("reference","documents"):
+        if digest((raw/(name+".json")).read_bytes()) != plan[name]:
+            raise ValueError("Missing pilot evidence")
+    archive = subprocess.check_output(["git","archive",code,"src","configs","scripts",
+                                       ".agents/skills/research-figures"])
+    gate = json.loads((raw/"gate.json").read_text())
+    if gate["sha"]!=code or gate["tree"]!=command("git","rev-parse","HEAD^{tree}"):
+        raise ValueError("Gate mismatch")
+    for base,name in ((raw,"code.tar"),(raw,"config.yaml"),(raw,"manifest.json"),
+                      (bundle,"config.yaml"),(bundle,"metadata.json")):
+        if (base/("pilot-"+name)).exists():
+            raise ValueError("Already frozen")
+        (base/("pilot-"+name)).write_bytes((base/name).read_bytes())
+    (raw/"code.tar").write_bytes(archive)
+    for base in (raw,bundle):
+        (base/"config.yaml").write_bytes(config)
+    reg = json.loads((raw/"pilot-manifest.json").read_text())
+    reg.update(pilot_commit=meta["git_commit"],pilot_snapshot=meta["snapshot"],
+               snapshot=digest(archive),tree=gate["tree"],git_commit=code,
+               full_gate=gate,config_sha256=digest(config),
+               spec_sha256=digest(subprocess.check_output(["git","show",code+":docs/"+PROTOCOL+".md"])))
+    (raw/"manifest.json").write_text(json.dumps(reg,indent=2))
+    meta.update(reg)
+    save(meta)
+
+
 def submit(meta, args):
     stage, indices = args.action, args.indices
     raw, bundle = Path(meta["raw"]), Path(meta["bundle"])
@@ -59,7 +96,7 @@ def submit(meta, args):
                 gate.get(k) == "PASS" for k in ("science","testing","pilots")):
             raise ValueError("Missing launch verdicts")
     if stage in ("screen","confirm"):
-        if len(set(indices)) != len(indices) or not set(indices) <= set(range(30 if stage=="screen" else 150)):
+        if len(set(indices)) != len(indices) or not set(indices) <= set(range(10 if stage=="screen" else 30)):
             raise ValueError("Invalid shard")
     elif indices != [0]:
         raise ValueError("Expected singleton")
@@ -90,7 +127,7 @@ def submit(meta, args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["register","screen","pilot","confirm","timing","report","status","publish"])
+    parser.add_argument("action", choices=["register","freeze","screen","pilot","confirm","lock","timing","report","status","publish"])
     parser.add_argument("bundle", nargs="?", type=Path)
     parser.add_argument("--indices", nargs="+", type=int, default=[0])
     parser.add_argument("--minutes", type=int, default=30)
@@ -105,6 +142,8 @@ def main():
         meta = json.loads((bundle / "metadata.json").read_text())
         if meta["protocol"] != PROTOCOL or meta["status"] == "completed":
             raise ValueError("Wrong or sealed registration")
+        if args.action=="freeze":
+            return freeze(meta)
         if args.action not in ("status", "publish"):
             return submit(meta, args)
         records = command("sacct", "-nXP", "-j", ",".join(meta["slurm_job_ids"]), "-o",

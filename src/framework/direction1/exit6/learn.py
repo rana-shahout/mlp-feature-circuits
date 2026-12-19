@@ -15,6 +15,7 @@ from torch import nn
 from torch.nn import functional as F
 
 from ..dictionary.gates import batch_topk
+from .cart import trees
 
 
 def _best(x, y):
@@ -48,7 +49,7 @@ def _best(x, y):
     return best
 
 
-def trees(x, y, caps, mode):
+def reference_trees(x, y, caps, mode):
     """Best-first growth. All equal-depth cuts taken before expanding that level."""
     caps = sorted(caps)
     if not caps:
@@ -170,6 +171,11 @@ def _opt(net, data, fit, select, cfg, seed, penalty=0., affine=False):
     epochs = cfg["affine_epochs"] if affine else cfg["epochs"]
     batch = cfg["batch"]
     rng = torch.Generator(device=x.device).manual_seed(seed)
+    if net.output is not None and not hasattr(net,"started"):
+        with torch.no_grad():
+            prior = torch.bincount(y,minlength=net.output.out_features).float().add_(.01).log_()
+            net.output.bias.copy_(prior)
+        net.started = True
     opt = torch.optim.AdamW(net.parameters(),lr=cfg["lr"],weight_decay=penalty,fused=x.is_cuda)
     history = []
     best = None
@@ -195,8 +201,8 @@ def _opt(net, data, fit, select, cfg, seed, penalty=0., affine=False):
             break
     net.load_state_dict(weights)
     net.threshold = best["threshold"]
-    best.update(history=history,converged=len(history)>=2 and (
-        best["epoch"] < len(history) or history[-1] >= .99*history[-2]))
+    best.update(history=history,cap_hit=len(history)==epochs,converged=len(history)>=4 and (
+        best["epoch"] <= len(history)-3 or history[-1] >= .99*history[-4]))
     return best
 
 

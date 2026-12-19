@@ -10,14 +10,18 @@ seeds: [96001,96013,96017,96043,96053]
 dev: 95999
 pilot: 95989
 dims: [32,64]
+budgets: [[32,0],[32,8],[32,24],[64,0]]
+documents: 7c1333fcaea33fe3cdaa860acc2f53e4849a02ab0f7522151f53cf51f95b0a34
+reference: 063a58bfe375899babb924ea22d3033ea426908eaccb3fef41a57626d22c022d
+pilot_commit: 95d6135fe700dda612b1b7a0b4c25fe16e69f110
 widths: [8,32,64]
 depths: [3,6,9]
 leaves: [16,64,256]
-epochs: 8
-affine_epochs: 16
+epochs: 12
+affine_epochs: 24
 lr: 0.004
 batch: 512
-penalties: [0.0,0.1]
+penalties: [0.0,1.0]
 assets:
   config.json: 1d556eab73b69c7f11f64c557a2f9c6f440bd4c6b89bb2584a6b498c92603843
   generation_config.json: 2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059

@@ -67,6 +67,7 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+EXIT = "direction1/transformer-mlp-trees-v1"
 FULL = "direction1/full-cost"
 PAIRED = "direction1/paired-readouts"
 BUDGETED = "direction1/budgeted-encoders"
@@ -77,6 +78,17 @@ MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    EXIT: Study("transformer-mlp-trees-v1","main","True next-token exits across 30 layers",
+        "SmolLM2-135M on TinyStories","direction1/exit6/report.py",
+        "The actual normalized MLP input predicts the next observed token among 49,152 classes. "
+        "One common setting must reach full accuracy minus 1, 2 or 5 points on four seeds. "
+        "Fixed panels use dense width 32, hidden width 32 and 64-leaf CART unless varied. "
+        "Latency is a batch-one microbenchmark on a single sequence. TEST stayed sealed.",
+        dict(zip(("layer-accuracy","feature-mlp","tree-size","mlp-width","matched-architecture",
+                  "total-cost","linear-nonlinear","coverage","latency","breakdown"),
+                 ("Next-token accuracy","Paired difference from direct MLP","CART size",
+                  "Hidden width","Paired difference from joint fit","Complete cost",
+                  "Affine versus nonlinear","Vocabulary coverage","Complete latency","Cost components")))),
     FULL: Study("full-cost","main","Full inference cost and joint training",
         "Recursive Majority T2","direction1/fullcost/report.py",
         "Ground truth on reused STUDENT_VAL. Four of five at 99% qualifies. "
@@ -419,7 +431,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT):
         lines[8] = "TEST remains sealed for this study."
     if key == MAJORITY and "plot_commit" in info:
         plot = info["plot_commit"]
@@ -601,7 +613,7 @@ def finish(bundle, meta, completed):
 
 def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     study = STUDIES[key]
-    ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL)
+    ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT)
     meta = read(bundle / "metadata.json")
     created(bundle.name)
     rel = Path("direction1") / study.protocol / bundle.name
@@ -617,7 +629,7 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     config = git(ROOT, "show", code + ":configs/framework/" + study.protocol + ".yaml")
     require(config == (raw / "config.yaml").read_bytes() == (bundle / "config.yaml").read_bytes()
             and sha(config) == meta["config_sha256"], "Config changed")
-    require(meta["seeds"] == ([91201,91207,91213,91219,91229] if key in (BUDGETED,PAIRED,FULL) else [89501,89503,89507,89509,89513] if key == VALIDATION
+    require(meta["seeds"] == ([96001,96013,96017,96043,96053] if key == EXIT else [91201,91207,91213,91219,91229] if key in (BUDGETED,PAIRED,FULL) else [89501,89503,89507,89509,89513] if key == VALIDATION
                               else [86029, 86037, 86041, 86057, 86069]), "Wrong paired seeds")
     records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
     stages = (("train", range(40)), ("cart", range(40)), ("report", [0]))
@@ -634,6 +646,14 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             require(meta["full_gate"]["tree"]==meta["tree"],"Gate tree")
         if key == FULL:
             stages = (("pilot",[0]),("train",range(5)),("cpu",[0]),("gpu",[0]),("report",[0]))
+        if key == EXIT:
+            stages = (("pilot",[0]),("screen",range(10)),("lock",[0]),("confirm",range(30)),
+                      ("timing",[0]),("report",[0]))
+            require(meta["full_gate"]["tree"]==meta["tree"],"Gate tree")
+            first = meta["pilot_commit"]
+            initial = git(ROOT,"archive",first,"src","configs","scripts",".agents/skills/research-figures")
+            require(sha(initial)==meta["pilot_snapshot"]==sha((raw/"pilot-code.tar").read_bytes()),
+                    "Pilot source drift")
         gate = meta["full_gate"]
         require(gate["sha"] == code and all(gate[k] == "PASS" for k in ("science", "testing", "pilots")),
                 "Launch gate missing")
@@ -644,11 +664,13 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
                 continue
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
-                name = job["id"] + ("" if stage in ("verify","report","pilot","screen","cpu","gpu") else f"_{i}")
+                name = job["id"] + ("" if (key==EXIT and stage in ("lock","timing")) or stage in ("verify","report","pilot","screen","cpu","gpu") else f"_{i}")
+                if key == EXIT and stage=="screen":
+                    name = job["id"]+f"_{i}"
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
                 if ensembles:
                     partition = job["partition"]
-                    if (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
+                    if (key == EXIT and stage in ("pilot","screen","confirm","timing")) or (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
                         require(partition == "mit_normal_gpu", "GPU partition")
                     else:
                         require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")
@@ -678,7 +700,7 @@ verify(Path(sys.argv[1]))
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
-        if key in (MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL):
+        if key in (MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT):
             if "plot_commit" in meta:
                 revision = meta["plot_commit"]
                 require(re.fullmatch("[a-f0-9]{40}", revision), "Invalid plot revision")
@@ -703,6 +725,13 @@ report(Path.cwd(), Path.cwd() / 'replay')
 import sys
 from pathlib import Path
 from src.framework.direction1.fullcost.worker import collect
+collect(Path(sys.argv[1]), Path.cwd(), Path.cwd() / "replay")
+"""
+        if key == EXIT:
+            replay = """
+import sys
+from pathlib import Path
+from src.framework.direction1.exit6.audit import collect
 collect(Path(sys.argv[1]), Path.cwd(), Path.cwd() / "replay")
 """
         if key == PAIRED:
@@ -744,6 +773,8 @@ finalize(Path(sys.argv[1]),Path.cwd(),Path.cwd()/'replay')
             evidence = ("records.json","ledger.json")
         if key == FULL:
             evidence = ("ledger.json","supplemental.json")
+        if key == EXIT:
+            evidence = ("ledger.json",)
         for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
         for name in ("SUMMARY.md", "metrics.csv"):
@@ -810,7 +841,7 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
         if key == MAJORITY and "plot_commit" in meta:
             presentation = bundle.name, meta["plot_commit"], None
