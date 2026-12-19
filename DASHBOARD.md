@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-19 01:12 UTC** · Rana reviewed Phase 5 and authorized only Phase 6, Dashboard Task 2. All subsequent phases remain on hold.
+**Checked 2026-12-19 03:46 UTC** · Phase 5 reviewed by Rana. Phase 6 complete and awaiting Rana’s scientific review. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -17,10 +17,51 @@
 | Phase 4 · [Paired readouts](figures/direction1/paired-readouts/) | Research manager | Published T2 validation only | [Protocol](docs/paired-readouts.md) · Frozen 5421b05 · Gallery 75c0bcc | GPU pilot 33578900, CPU recovery 33582661 after startup timeout 33578904, GPU 33583050, CPU 33583056, report 33583058 completed. Audit and publication 33575172 | Independent science, 15 tests, all 21,145 rows, checkpoint samples, 12 figure pairs and remote hashes passed | Reviewed by Rana |
 | Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 passed. Training 33640481, CPU 33640493, GPU 33640496 and report 33640507 all completed 0:0 | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Gallery 7e53c06 verified. Reviewed by Rana |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
-| 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 submitted | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Check accounting, figures and remote publication before final review |
+| 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Awaiting Rana’s review |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 6 scientific handoff
+
+[Verified gallery](figures/direction1/transformer-mlp-trees-v1/) · Full SmolLM2-135M reached 48.657% and unigram 7.446% on 4,096 next tokens from 128 TinyStories validation documents. Target levels were 47.657%, 46.657% and 43.657% with four of five seeds at one setting. Layer numbers start at zero. TEST stayed sealed.
+
+The table averages the same 30 layers within each seed, then gives mean ± sample SD in percent. Fixed panels use dense 32-dimensional features, width 32 and 64 leaves. Intervals of layers list reliable primary successes.
+
+| Input | Fresh affine | CART | MLP | MLP layers | CART layers |
+|---|---:|---:|---:|---|---|
+| RAW | 47.876 ± 0.210 | 36.911 ± 0.000 | 44.602 ± 0.271 | 25–29 | UNMET |
+| SAE | 41.939 ± 0.143 | 36.540 ± 0.192 | 40.172 ± 0.170 | UNMET | UNMET |
+| TC | 45.313 ± 0.120 | 38.114 ± 0.160 | 43.091 ± 0.096 | UNMET | UNMET |
+| JOINT | 45.042 ± 0.085 | 37.487 ± 0.122 | 42.497 ± 0.081 | UNMET | UNMET |
+| RANDOM | 37.306 ± 0.237 | 29.821 ± 0.283 | 36.180 ± 0.168 | UNMET | UNMET |
+
+Direct affine qualified at layers 16–29. The next table gives paired differences in percentage points. Joint fit matches depth and gate. Budget match trains a direct MLP with the same label access.
+
+| Method | MLP vs direct | CART vs direct | MLP vs joint fit | MLP vs budget match |
+|---|---:|---:|---:|---:|
+| SAE | -4.430 ± 0.135 | -0.371 ± 0.192 | -5.342 ± 0.221 | -6.285 ± 0.172 |
+| TC | -1.511 ± 0.245 | 1.203 ± 0.160 | -2.423 ± 0.176 | -3.366 ± 0.246 |
+| JOINT | -2.104 ± 0.295 | 0.577 ± 0.122 | -3.016 ± 0.155 | -3.960 ± 0.268 |
+| RANDOM | -8.421 ± 0.344 | -7.089 ± 0.283 | -9.333 ± 0.089 | -10.277 ± 0.188 |
+
+Descriptive widths below use all prespecified gates and budgets. Counts do not identify independent winning layers.
+
+- RAW reached the primary goal at layers 23–29. Smaller than qualifying RAW at 0 layers, including 0 with converged linear failure.
+- SAE reached the primary goal at layers UNMET. Smaller than qualifying RAW at 0 layers, including 0 with converged linear failure.
+- TC reached the primary goal at layers 25–29. Smaller than qualifying RAW at 0 layers, including 0 with converged linear failure.
+- JOINT reached the primary goal at layers 25–29. Smaller than qualifying RAW at 0 layers, including 0 with converged linear failure.
+- RANDOM reached the primary goal at layers UNMET. Smaller than qualifying RAW at 0 layers, including 0 with converged linear failure.
+
+At context 32, full decode costs 135,585,792 MACs. Full median prefill and decode took 11324.4 and 8934.5 µs. Of 6 timed settings meeting primary reliability, 6 used fewer decode MACs and were faster in both modes on the timed seed. The dense 32 → 32 pipeline charges 18,432 encoder MACs, 1,024 hidden MACs and 1,572,864 vocabulary MACs, plus the prefix, scaling, gates and selection.
+
+- RAW met those cost and timing checks at layers 29.
+- TC met those cost and timing checks at layers 29.
+- JOINT met those cost and timing checks at layers 29.
+- DIRECT met those cost and timing checks at layers 29.
+- COMPUTE met those cost and timing checks at layers 29.
+
+One timing sequence and one replica cannot establish generation speedups. Short story openings can favor frequent templates. SAE and narrow MLP optimization remained unresolved in development. Apparent differences cannot isolate dictionary learning without paired gains over equally supervised controls. Review those controls and optimization sensitivity before deciding whether the evidence warrants a dictionary-specific claim. Awaiting Rana’s scientific review. All later work remains on hold.
 
 ## Phase 5 scientific handoff
 
