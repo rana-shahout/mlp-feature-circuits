@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-19 20:35 UTC** · Rana reviewed Phase 6 and authorized Phase 6.1A only. All later phases remain on hold.
+**Checked 2026-12-20 05:56 UTC** · Phase 6 reviewed by Rana. Phase 6.1A complete and awaiting Rana’s scientific review. All later phases remain on hold.
 
 ## Current submission experiments
 
@@ -18,10 +18,71 @@
 | Phase 5 · [Full cost](docs/full-cost.md) | Research manager | Frozen T2 controls, Rana authorized Phase 5 only | c13336a | GPU pilot 33640148 passed. Training 33640481, CPU 33640493, GPU 33640496 and report 33640507 all completed 0:0 | Independent science and 22 CPU tests passed on the committed tree. All 40 historical predictions replayed on CPU | Gallery 7e53c06 verified. Reviewed by Rana |
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Reviewed by Rana |
-| 6.1A · [transformer-data-scaling](docs/transformer-data-scaling.md) | Research manager | Phase 6 reviewed by Rana. All 30 layers submitted | Frozen 62e7308 | Pilot 33737754 completed 0:0. Capture 33738622, screen 33738640, lock 33738645, confirmation 33738648 and report 33738651 submitted | Independent scientific review and 41 tests passed on the same revision. CPU and pilot samples match | Verify accounting, sealed results, gallery and handoff. TEST stays sealed |
+| 6.1A · [transformer-data-scaling](figures/direction1/transformer-data-scaling/) | Research manager | Validation only | 62e7308 | 33737754,33738622,33738640,33738645,33738648,33738651,33738677 completed | Independent audits and gallery 4321c67 verified | Awaiting Rana’s review |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 6.1A scientific handoff
+
+Awaiting Rana’s scientific review. [Overview and individual profiles](figures/direction1/transformer-data-scaling/). Validation only. TEST stayed sealed. Values below average 30 layers within each seed and show mean ± sample SD across five seeds. Layers share documents. The local summary reports paired 95% document intervals by layer.
+
+**Direct affine**
+
+Selected checkpoints at 8,192, 100k, 500k and 1M targets per stage gave 30.62 ± 0.04%, 37.14 ± 0.06%, 39.24 ± 0.05%, 39.84 ± 0.04%. The last increment was 0.60 ± 0.06 pp.
+
+Equal updates at 8,192, 100k, 500k and 1M targets per stage gave 28.68 ± 0.01%, 37.08 ± 0.04%, 38.75 ± 0.05%, 38.86 ± 0.04%. The last increment was 0.11 ± 0.08 pp.
+
+Opening minus random training on opening validation gave 7.26 ± 0.05 pp and on random validation gave -7.06 ± 0.15 pp. Opening validation minus random validation after opening training gave 26.25 ± 0.13 pp.
+
+With matched targets at 32, 128 and 512 tokens, accuracy was 45.82 ± 0.07%, 47.91 ± 0.06%, 49.08 ± 0.06%.
+
+**Direct mlp**
+
+Selected checkpoints at 8,192, 100k, 500k and 1M targets per stage gave 28.36 ± 0.09%, 33.60 ± 0.06%, 35.73 ± 0.05%, 36.46 ± 0.03%. The last increment was 0.72 ± 0.06 pp.
+
+Equal updates at 8,192, 100k, 500k and 1M targets per stage gave 26.29 ± 0.04%, 33.96 ± 0.03%, 34.48 ± 0.06%, 34.47 ± 0.05%. The last increment was -0.01 ± 0.02 pp.
+
+Opening minus random training on opening validation gave 8.46 ± 0.13 pp and on random validation gave -6.28 ± 0.11 pp. Opening validation minus random validation after opening training gave 25.82 ± 0.13 pp.
+
+With matched targets at 32, 128 and 512 tokens, accuracy was 41.58 ± 0.07%, 43.03 ± 0.08%, 43.90 ± 0.08%.
+
+At 1M the affine minus MLP difference was 3.38 ± 0.07 pp. Persists on 30 layers.
+
+| Layer | Affine advantage | TC MLP minus direct MLP (pp) | TC MLP minus direct affine (pp) |
+|---:|---|---:|---:|
+| 0 | Persists | -0.47 ± 0.15 | -0.73 ± 0.16 |
+| 1 | Persists | -0.72 ± 0.13 | -2.16 ± 0.18 |
+| 2 | Persists | -0.94 ± 0.12 | -2.95 ± 0.13 |
+| 3 | Persists | -0.93 ± 0.09 | -3.20 ± 0.15 |
+| 4 | Persists | -0.96 ± 0.15 | -3.57 ± 0.17 |
+| 5 | Persists | -0.93 ± 0.16 | -3.70 ± 0.12 |
+| 6 | Persists | -0.93 ± 0.09 | -3.78 ± 0.17 |
+| 7 | Persists | -0.80 ± 0.10 | -3.53 ± 0.09 |
+| 8 | Persists | -0.90 ± 0.15 | -3.62 ± 0.10 |
+| 9 | Persists | -0.80 ± 0.19 | -3.59 ± 0.19 |
+| 10 | Persists | -1.06 ± 0.06 | -4.14 ± 0.15 |
+| 11 | Persists | -1.05 ± 0.15 | -4.21 ± 0.17 |
+| 12 | Persists | -1.19 ± 0.17 | -4.43 ± 0.17 |
+| 13 | Persists | -1.21 ± 0.17 | -4.65 ± 0.07 |
+| 14 | Persists | -1.27 ± 0.11 | -5.02 ± 0.07 |
+| 15 | Persists | -1.25 ± 0.13 | -5.19 ± 0.10 |
+| 16 | Persists | -1.28 ± 0.20 | -5.17 ± 0.22 |
+| 17 | Persists | -1.24 ± 0.18 | -5.23 ± 0.21 |
+| 18 | Persists | -1.20 ± 0.11 | -5.22 ± 0.14 |
+| 19 | Persists | -1.21 ± 0.20 | -5.26 ± 0.18 |
+| 20 | Persists | -1.28 ± 0.06 | -5.16 ± 0.08 |
+| 21 | Persists | -1.13 ± 0.25 | -5.25 ± 0.24 |
+| 22 | Persists | -1.17 ± 0.17 | -5.26 ± 0.21 |
+| 23 | Persists | -1.12 ± 0.18 | -5.41 ± 0.24 |
+| 24 | Persists | -1.11 ± 0.15 | -5.42 ± 0.22 |
+| 25 | Persists | -1.06 ± 0.15 | -5.42 ± 0.38 |
+| 26 | Persists | -1.02 ± 0.23 | -5.27 ± 0.26 |
+| 27 | Persists | -1.01 ± 0.19 | -5.18 ± 0.23 |
+| 28 | Persists | -0.98 ± 0.29 | -5.33 ± 0.28 |
+| 29 | Persists | -1.06 ± 0.28 | -5.62 ± 0.27 |
+
+These are descriptive differences. Inspect paired intervals, convergence and jointly trained controls before attributing gains to feature learning. The long-history cohort is selective. Gains beyond 1M remain unknown. For the next scientific decision, favor random windows and matched TRAIN plus FIT exposure. Review the final scaling increment alongside the equal-update comparison before fixing a training budget.
 
 ## Phase 6 scientific handoff
 
