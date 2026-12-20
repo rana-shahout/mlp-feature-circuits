@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-20 14:58 UTC** · Rana reviewed Phase 6.1A and authorized Phase 6.1B only. All subsequent phases remain on hold.
+**Checked 2026-12-20 15:00 UTC** · Phase 6.1A reviewed by Rana. Phase 6.1B submitted. All subsequent phases remain on hold.
 
 ## Current submission experiments
 
@@ -19,7 +19,7 @@
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Reviewed by Rana |
 | 6.1A · [transformer-data-scaling](figures/direction1/transformer-data-scaling/) | Research manager | Validation only | 62e7308 | 33737754,33738622,33738640,33738645,33738648,33738651,33738677 completed | Independent audits and gallery 4321c67 verified | Reviewed by Rana |
-| 6.1B · [transformer-feature-scaling](docs/transformer-feature-scaling.md) | Research manager | Phase 6.1A reviewed by Rana | Pilot 10c8c23 | 33832078 completed 0:0 on L40S | 21 routes and fresh sample digest verified | Independent scientific review and frozen testing before screening |
+| 6.1B · [transformer-feature-scaling](docs/transformer-feature-scaling.md) | Research manager | All 30 layers submitted | Frozen b95ca90 | Pilot 33832078 completed 0:0. Screen 33832438, lock 33832453, confirmation 33832482 and report 33832532 submitted | Independent scientific review and 52 tests passed on the same revision | Verify accounting, sealed results, gallery and handoff. TEST stays sealed |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
