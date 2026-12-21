@@ -130,7 +130,7 @@ def observe(net,x):
     return seen
 
 
-@torch.inference_mode()
+@torch.no_grad()
 def capture(root,role,n=None):
     root = Path(root)
     n = SIZES[role] if n is None else n
@@ -207,7 +207,7 @@ def inject(net,x,predictor):
         layer.mlp=original
 
 
-@torch.inference_mode()
+@torch.no_grad()
 def evaluate(root,role,n,predictors,train_n=500000,example=31):
     require(role in ("SCREEN","VAL") and 0<=example<n,"Evaluation role")
     packet=load(root,role,n)

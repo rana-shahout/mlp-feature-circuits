@@ -28,7 +28,8 @@ def register():
                                        ".agents/skills/research-figures"])
     run = now().strftime("%Y%m%dt%H%M%Sz-") + str(uuid.uuid4())
     folder = Path("direction1") / PROTOCOL
-    if any((ROOT / folder).glob("*/metadata.json")):
+    prior = [json.loads(p.read_text()) for p in (ROOT/folder).glob("*/metadata.json")]
+    if any(m["status"]!="failed" or m["run_id"]!=plan.get("recovery_of") for m in prior):
         raise ValueError("Reconcile existing registration")
     raw, bundle = RUNS / folder / run, ROOT / folder / run
     for path in (bundle, raw):
@@ -36,7 +37,7 @@ def register():
         (path / "config.yaml").write_bytes(config)
     (bundle / "logs").mkdir()
     (raw / "code.tar").write_bytes(archive)
-    record = dict(protocol=PROTOCOL, run_id=run, raw=str(raw), bundle=str(bundle),
+    record = dict(recovery_of=plan.get("recovery_of"),recovery_checkpoint=None,protocol=PROTOCOL, run_id=run, raw=str(raw), bundle=str(bundle),
                   git_commit=code, source_branch="main", snapshot=digest(archive),
                   tree=command("git", "rev-parse", "HEAD^{tree}"), config_sha256=digest(config),
                   spec_sha256=digest(subprocess.check_output(["git","show",code+":docs/"+PROTOCOL+".md"])),
