@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Replacing SmolLM2’s layer 13 MLP](direction1/transformer-local-mlp-l13/) | TinyStories · Zero-based layer 13 only | 2026-12-21 | Completed |
 | [Rank, feature width and transfer](direction1/transformer-feature-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
 | [Data scaling across 30 layers](direction1/transformer-data-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
 | [True next-token exits across 30 layers](direction1/transformer-mlp-trees-v1/) | SmolLM2-135M on TinyStories | 2026-12-19 | Completed |
