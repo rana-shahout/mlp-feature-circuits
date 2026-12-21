@@ -6,6 +6,8 @@ Act as my lead research manager for decision trees and MLP prediction. Use the e
 
 **Standing decision from Phase 2.1 onward.** Experiment A, ground-truth prediction, is primary. Discontinue Experiment B and all teacher-logit distillation unless Rana explicitly requests it. Preserve historical protocols and results unchanged. Historical instructions below never override this decision. Phase 6.2 is a local replacement experiment. Its regression target is the original MLP output vector. Its downstream evaluation uses the observed next token. No teacher logits are training targets.
 
+**Speculative decoding is a separate study.** SD1 uses hard greedy token IDs from the frozen target for agreement training. Retain observed-token prediction as a separate control. The SD roadmap below governs this scope, including direct baselines. No logits, soft targets or later hidden states enter training.
+
 ## Start or resume
 
 1. Follow the [recovery checklist](../TEAM.md#resume-on-engaging). Read the latest user instructions, dashboard and local records. Reconcile the actual jobs, artifacts, owners and pinned revisions before acting. Preserve running checkouts.
@@ -28,7 +30,7 @@ Write the replacement as `G(E(x))`, where `E` is the frozen feature extractor an
 
 ## Roadmap
 
-Use the study names below when assigning work. Dashboard task numbers retain their existing meanings. After 6.1B the next proposed study is **6.2A, layer 13 only**. The earlier 6.1C early-exit proposal is parked. Reading the roadmap grants no execution authority.
+Use the study names below when assigning work. Dashboard task numbers retain their existing meanings. After [6.2A](transformer-local-mlp-l13.md), the next proposed study is **[SD1 at layer 13 only](#speculative-decoding-roadmap)**. Keep 6.1C, layer 13 local replacement follow-ups, 6.2B and Phase 7 on hold. Reading the roadmap grants no execution authority.
 
 | Phase | Question and proposed comparison | Evidence for review |
 | --- | --- | --- |
@@ -47,6 +49,39 @@ Use the study names below when assigning work. Dashboard task numbers retain the
 | 6.2A · `transformer-local-mlp-l13` | What features characterize the MLP at zero-based layer 13? Can a tree or small MLP reproduce its write? | Analyze features, fit vector regressors and replace just this MLP inside the frozen transformer. Stop for review before layers 14–19. |
 | 6.2B · Layers 14–19 (on hold) | Would the reviewed layer-13 findings replicate? | Requires separate approval. Do not prepare or schedule it during 6.2A. |
 | 7 · `benchmark-transfer` | Do the findings hold beyond recursive majority? | Apply the locked comparison to overlapping DNF OR and MNIST. Disclose prior MNIST test exposure. Report failures alongside successful comparisons. |
+
+### Speculative decoding roadmap
+
+**Approach B is the goal.** Keep the dense target intact. Once per verification round retain the normalized MLP input at the last processed position in zero-based layer 13 and extract features once. Use that fixed information, the token already emitted by the target and the preceding draft tokens to propose a continuation. The dense target verifies the proposed tokens together. In SD3, test routing once to a decision-tree leaf that stores a small prefix tree of continuations. Follow the branch for the emitted token, then use conditional counts and shorter suffixes when a match runs out. The decision tree chooses a context. The prefix tree stores possible token sequences.
+
+| Phase | Question | Endpoint |
+| --- | --- | --- |
+| SD1 · `sd1-layer13-token-trees` | Can decision trees predict a single greedy target token from layer 13? Do learned features help beyond raw activations and token history? | Offline single-token classification, including the first unknown token of Approach B. Review and stop. |
+| SD2 · on hold | How long a prefix will the target accept if we refresh the layer-13 activation after each draft token? | Establish an autoregressive reference using the frozen lower blocks, greedy verification and exact sequence checks. |
+| SD3 · on hold | Can we reuse one captured state for the entire draft round? | Compare Approach B with SD2. Condition successive predictions on the emitted token and draft history without rerunning the transformer prefix. |
+| SD4 · on hold | Can a split objective based on expected accepted prefix length improve on ordinary classification? | Compare learned splits and leaf continuations against ordinary trees at matched sizes. |
+| SD5 · on hold | Does verified decoding improve end-to-end generation? | Check exactness, cache handling, throughput and latency against dense decoding. |
+
+Each phase requires a separate authorization. Only SD1 is proposed for the next run.
+
+#### SD1 — Layer 13 single-token drafting
+
+**Two one-token questions.** For a real prefix `P = (x_1, …, x_t)`, let `h` be the actual 576-dimensional input to `model.layers[13].mlp` at position `t`. Let `D(P)` denote the frozen model’s greedy token ID. Use deterministic evaluation and document tie handling. Freeze the full vocabulary of 49,152 tokens.
+
+1. **Direct next-token diagnostic.** Predict `b = D(P)` from `h` or `E(h)` alone. Never supply `b` as input here. Compare separate fits to observed next-token labels and hard target IDs on the same prefixes. Report agreement with `b` and accuracy against the true next token separately. A completed dense pass already gives us `b`, so this score earns no speculative credit.
+2. **Primary Approach B check.** Given `h` and the already emitted `b`, predict exactly one unknown ID `y = D(P + [b])`. Make the extra frozen-model call offline solely to obtain the label. Condition on the actual greedy `b` even when the story continues differently. Never substitute the next corpus position’s prediction on a divergent prefix. Skip and count terminal `b` cases under a fixed stopping rule. Include terminal `y` as a valid class. Neither post-`b` activations nor future text may enter the predictor. A match is one successful proposal. Never count the known token. No free-running generation or multi-token experiment belongs in SD1.
+
+**Data and isolation.** Use the [pinned SmolLM2-135M and TinyStories](transformer-mlp-trees-v1.md) and [random-window protocol](transformer-data-scaling.md). Keep the transformer frozen. Only layer 13 may be instrumented. Ordinary dense execution for labels and the fixed input embedding of a known token are allowed. No MLP replacement or residual-write regression. Use one random 33-token window per story with context reset and 32 shifts. Use document-disjoint TRAIN, SELECT, FIT, TUNE, SCREEN and fresh VAL. Select encoders on SELECT, tune heads on TUNE and rank configurations on SCREEN. Verify any reused training windows and activation hashes. Reserve at least 100,000 eligible validation positions from documents excluded from previous studies. Keep TEST sealed. Check alignment, causality, EOS and a deliberate `b != observed` case against independent prefix recomputation. Verify that changing the unseen suffix cannot change inputs or dense labels.
+
+**Predictors.** Train the encoder on TRAIN, freeze it and fit classifiers on FIT. Compare RAW, matched random, SAE, token TC and JOINT at widths 512, 1,024 and 2,048. SAE reconstructs `h`. Token TC predicts the relevant token label. JOINT does both with a shared encoder. Keep the encoder input limited to `h`. The primary arm concatenates a fixed embedding of `b` at the token head, including for RAW, random, affine and MLP controls. The direct diagnostic never sees this input. Keep the [local write TC](transformer-local-mlp-l13.md) distinct. Do not refit it. Use token-only frequency and suffix n-gram baselines, including `b` alone and recent tokens ending in `b` for the primary arm. Include a paired feature ablation that removes `b` at fixed head size. Match training exposure and tuning opportunities, including direct controls with access to TRAIN and FIT for comparisons against supervised encoders.
+
+**Trees first.** Use one development seed on nested 100,000-position samples each for TRAIN and FIT. Screen representations at a common 1,024-leaf CART cap. Advance each family’s development leader. Sweep CART leaf caps 64, 256, 1,024, 4,096 and 16,384. Compare Random Forest and Extra Trees with 8, 16, 32 and 64 trees under total leaf budgets of 4,096 and 16,384 across each ensemble. Match RAW at each budget. For the large vocabulary, use sparse class counts, deterministic tie breaking and normalized leaf distributions for ranking. Verify splits and forest aggregation against a small exact reference. Avoid dense node-by-vocabulary storage and any restriction of the prediction vocabulary. Report realized nodes, depth, distinct predictions and the empirical top-L frequency ceiling for single L-leaf top-1 trees only.
+
+**Confirmation and decision.** Pilot and lock a bounded screening and selection plan before the sweep. Select by development agreement, never by VAL or affine failure. Freeze one primary feature-tree finalist, matched RAW and random controls, the strongest token-only baseline and family comparisons before confirmation. Use 500,000 positions each for TRAIN and FIT and five fresh paired seeds. Include strong direct affine and small MLP controls. Check fresh affine heads on frozen features and any native linear heads with the same target. Report repeated deterministic fits honestly. The earlier full-model-minus-one-point accuracy rule applies only to early exits.
+
+Primary evidence is top-1 agreement with `y` on identical prefixes. Report paired differences against the matched RAW tree and best token-only control, seed variability and paired 95% document bootstrap intervals. Require positive differences on at least four of five seeds and positive lower interval bounds against both for a clear feature advantage. Report top-5 coverage separately. Keep the direct diagnostic, observed-token accuracy and greedy agreement distinct. Report if an affine or MLP control wins. Do not infer nonlinear necessity, accepted sequence length, distribution preservation or speedup from this study.
+
+**Handoff and stop.** Publish a concise gallery under `figures/direction1/sd1-layer13-token-trees/` with three main figures covering agreement versus realized tree size, matched feature and baseline comparisons, and top-1 versus top-5. Separate screening from confirmation. Include one worked prefix with `b`, the tree’s path, its single proposal and the dense label `y`. Update the dashboard and return one recommendation on SD2. Defer computational cost experiments. Stop for Rana’s review. No multi-token labels, rollouts, verification engine, cache implementation, other layers, future-phase preparation, registration or dependent jobs.
 
 ### Phase 6.1 — Prediction accuracy and feature quality
 
@@ -134,7 +169,7 @@ Keep the frozen Task 1.5 protocol unchanged. These requirements apply to future 
 
 - **Linear readout must fail for the main nonlinear claim.** On the same frozen features, a well-tuned linear readout with bias must fall short of the prespecified task criterion while a tree, an ensemble or a small nonlinear MLP meets it. Check both a freshly fitted affine head and any native linear output head trained for the task. If either solves the task, report the result separately as linearly solvable. A failed fit or inadequate tuning is inconclusive. Assess nonlinear success separately for each program family.
 - **Fix the comparison in advance.** Specify encoder budgets, targets, thresholds, validation splits and paired seeds before fitting. Report all budgets and every authorized layer, including linear successes. Do not pick budgets to induce linear failure. Verify total cost independently because linear failure alone cannot establish savings.
-- **Direct probing belongs only to Phase 6 and its 6.1 follow-ups.** At each transformer layer, train a probe directly on the frozen MLP input without a dictionary. Compare it with the same readout family on frozen extracted features using identical token positions, targets and splits. The original Phase 6 includes a raw MLP probe matched to the full feature pipeline's compute budget. Phase 6.1 defers this cost comparison. In the standalone experiments, retain RAW inputs as the baseline for trees and MLP prediction.
+- **Direct probes for early exits belong to Phase 6 and 6.1.** SD1 uses its own matched direct token controls at layer 13. In the all-layer early-exit studies, train a probe directly on each frozen MLP input without a dictionary. Compare it with the same readout family on frozen extracted features using identical token positions, targets and splits. The original Phase 6 includes a raw MLP probe matched to the full feature pipeline's compute budget. Phase 6.1 defers this cost comparison. In the standalone experiments, retain RAW inputs as the baseline for trees and MLP prediction.
 
 ### Proposed measurement details
 
@@ -143,7 +178,7 @@ Keep the frozen Task 1.5 protocol unchanged. These requirements apply to future 
 - **Cost.** For a dense teacher of shape `n → m → p`, count `m(n+p)` multiply-accumulates. With a dense encoder of width `d` and a student hidden width `k`, count `nd + k(d+p)` before gate costs. Test encoder budgets such as 25%, 50% and 75% of teacher operations. Charge all computed rows even when few features activate. Credit on-demand tree evaluation only after verifying parity and measuring which rows actually execute.
 - **Next-token early exits (6 and 6.1 only).** Freeze the model, tokenizer, corpus and document splits. At position `t` use only the actual MLP input at that layer to predict token `t+1`. Check masks, boundaries and alignment. This is a direct early exit with no later blocks. Evaluate true next-token accuracy. Charge the executed prefix, extraction, readout and vocabulary output. Compare with a same-layer affine exit and full inference. Report fidelity versus cost by layer. Prespecify transformer-specific target levels for the nonlinear claim.
 
-Local prediction of an MLP write is confined to the separately authorized scope of Phase 6.2. Keep superposition, sparse C, speculative decoding and improving an imperfect teacher outside the current roadmap. Each would need its own decision.
+Local prediction of an MLP write is confined to the separately authorized scope of Phase 6.2. Speculative decoding follows the separately authorized SD roadmap above. Keep superposition, sparse C and improving an imperfect teacher outside the current roadmap. Each would need its own decision.
 
 ## Scientific review and stop
 
