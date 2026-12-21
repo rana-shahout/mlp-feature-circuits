@@ -1,0 +1,27 @@
+# Phase 6.2A · Replacing the write of SmolLM2 layer 13
+
+Can learned features reproduce this MLP's output with a smaller downstream program while preserving transformer behavior? Use the [locked plan](../configs/framework/transformer-local-mlp-l13.yaml), [model and environment](transformer-mlp-trees-v1.md) and [prior windows](transformer-feature-scaling.md). Study only zero-based block 13. Historical next-token encoders are excluded.
+
+## Local pairs and holdout
+
+Use the first 500,000 positions separately from the verified nested TRAIN and FIT samples. Reuse SELECT for encoder checkpoints, TUNE for readouts and SCREEN for feature interpretation (8,192 positions each). Each story supplies one random 33-token window with reset context, no padding and 32 valid shifts. Exclude all previous documents by ID and normalized content. Freeze 3,125 fresh stories beyond previous samples using the parent draw rule and seed 6201. Lock all models and interpretations before validation forward passes. TEST stays sealed.
+
+Record the actual normalized 576-vector h at model.layers[13].mlp and its 576-vector output u. Verify the 1,536 intermediate gated activations and down projection. Use gated activations solely for analysis. Verify prefix invariance under changed future tokens and exact residual addition. No downstream state, logits or labels enter regressors.
+
+## Fitting
+
+Center h and u separately by their TRAIN vector means and scale by their respective global RMS deviations. Learn one 1,024-unit ReLU layer and affine decoders on TRAIN. SAE minimizes standardized input MSE. Local TC minimizes standardized write MSE. JOINT averages both via equal-length concatenation. Random keeps the paired initial encoder. Retain native TC and JOINT write heads. Freeze before fitting fresh heads. Report frequency, mean active count, dead fraction and applicable input error on validation.
+
+For RAW and each representation standardize fresh readout coordinates from FIT with SD floor 0.0001. Fit biased ridge with an unpenalized intercept in double precision, minimizing TUNE MSE over penalties per example from 1e-7 through 1e-1 by decades. Fit one hidden ReLU layer of width 8, 16, 32, 64, 128 or 256 with vector output and squared error. Direct RAW MLP and jointly trained 1,024 then 32 control see TRAIN followed by FIT with reset optimizer. Full RAW ridge pools both. Frozen readouts see FIT only. SAE and random have no supervised write training before FIT. AdamW at 0.003 with decay 0.01 and batches of 2,048, up to 12 epochs per stage. Select minimum held-out loss with earliest ties and stop after three stale epochs. Flag convergence after this stop or less than 1% improvement over three intervals. Treat underfit misses as inconclusive.
+
+Pilot on 8,192 TRAIN and FIT positions, two epochs, independent seed, with all caps and replacement checks on SCREEN. Exact multi-output CART uses the first 8,192 FIT positions (256 identical stories across methods) to bound exhaustive split search across 576 targets. Use best-first vector MSE splits with shared topology and vector means at 8, 32, 128 and 512 leaves. Repeat affine and MLP-32 controls on the same FIT subset. Trees do not get extra TRAIN labels on RAW. Report these restrictions and do not extrapolate to full FIT trees.
+
+## Interpretation
+
+Use seed 621301 and the eight-leaf TC tree regardless of performance. On SCREEN take its root split feature, the most frequently active remaining unit and three others in descending RMS decoded contribution, preferring lower IDs on ties. Select three original gated units by absolute Pearson correlation and a control by nearest firing frequency outside the five. Lock token, previous-token or first-position hypotheses from strong activations on SCREEN. Check enrichment on fresh stories. Show high and low examples, preserve unclear outcomes and compare held-out signed contribution cosines after the original down projection. Remove one decoded contribution at a time from the frozen native TC. This measures reliance by the replacement, not a causal effect in the original network. Trace the last input of the first validation window through the prespecified tree.
+
+## Intervention and decisions
+
+Replace only the MLP module at every position, leaving the block's addition, suffix and original vocabulary projection intact. Only replay may return the recorded true write. Check intact, replay, zero and TRAIN-mean outputs. Report accuracy on actual next tokens, accuracy loss in percentage points, cross-entropy change in nats and top-1 agreement. Divide summed squared write error by summed squared distance of validation writes from the TRAIN-mean vector. The mean baseline has NMSE 1.
+
+Require NMSE ≤ 0.10 and accuracy loss ≤ 1 point together on at least four of five paired seeds at one setting. Report smallest tested qualifying width or leaf cap separately, realized complexity and UNMET. Check fresh and applicable native affine routes on the same representation. A reliable linear success excludes a nonlinear necessity claim. Require adequate misses and paired nonlinear successes, then compare to RAW and the jointly trained control. Report seed means and sample SD separately from 95% paired percentile intervals resampling whole validation stories 2,000 times, conditional on the fitted models. The five seeds share stories. No speed or cross-layer inference. Publish four comparisons, a tree trace and a five-feature table. Stop for Rana’s review.

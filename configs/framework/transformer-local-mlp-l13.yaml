@@ -1,0 +1,34 @@
+protocol: transformer-local-mlp-l13
+model: smollm2-135m-93efa2f
+revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
+corpus: tinystories-f54c09f/full-train.txt
+layer: 13
+dimensions: [576, 1536, 576]
+vocab: 49152
+parent: 20261220t145500z-bfd497f3-c53d-48cc-bf3f-ff599b474710
+seeds: [621301,621311,621321,621329,621341]
+pilot: 621380
+dev: 621301
+splits: {TRAIN: 500000, FIT: 500000, SELECT: 8192, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+dictionary: 1024
+methods: [RAW, RANDOM, SAE, TC, JOINT]
+widths: [8,16,32,64,128,256]
+leaves: [8,32,128,512]
+cart_positions: 8192
+epochs: 12
+batch: 2048
+lr: 0.003
+decay: 0.01
+bootstrap: 2000
+nmse: 0.10
+loss_pp: 1.0
+required: 4
+assets:
+  config.json: 1d556eab73b69c7f11f64c557a2f9c6f440bd4c6b89bb2584a6b498c92603843
+  generation_config.json: 2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059
+  merges.txt: 0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510
+  model.safetensors: 80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1
+  special_tokens_map.json: e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3
+  tokenizer.json: 9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c
+  tokenizer_config.json: 4bb9af56a342753d39374f4016a16574cab299fe088e896f425ce3c433f61424
+  vocab.json: 82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79
