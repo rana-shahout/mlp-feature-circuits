@@ -1,0 +1,15 @@
+protocol: sd1-layer13-token-trees
+layer: 13
+vocab: 49152
+arms: [A, O, B]
+pilot: 71303
+dev: 71307
+seeds: [71311,71317,71321,71327,71333]
+widths: [512,1024,2048]
+methods: [RAW,RANDOM,SAE,TC,JOINT]
+caps: [64,256,1024,4096,16384]
+counts: [8,16,32,64]
+budgets: [4096,16384]
+stages: [1024,100000,500000]
+splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+bootstrap: 2000
