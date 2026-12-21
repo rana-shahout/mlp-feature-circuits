@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Rank, feature width and transfer](direction1/transformer-feature-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
 | [Data scaling across 30 layers](direction1/transformer-data-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
 | [True next-token exits across 30 layers](direction1/transformer-mlp-trees-v1/) | SmolLM2-135M on TinyStories | 2026-12-19 | Completed |
 | [Full inference cost and joint training](direction1/full-cost/) | Recursive Majority T2 | 2026-12-19 | Completed |
