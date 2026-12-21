@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-20 15:00 UTC** · Phase 6.1A reviewed by Rana. Phase 6.1B submitted. All subsequent phases remain on hold.
+**Checked 2026-12-21 15:28 UTC** · Rana reviewed Phase 6.1B. Phase 6.2A only, zero-based layer 13.
 
 ## Current submission experiments
 
@@ -19,10 +19,26 @@
 | Repository cleanup and historical audit | Audit owner | Complete | Reviewed 662f006 | No rerun | Six studies checked | Preserve evidence and storage |
 | 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Reviewed by Rana |
 | 6.1A · [transformer-data-scaling](figures/direction1/transformer-data-scaling/) | Research manager | Validation only | 62e7308 | 33737754,33738622,33738640,33738645,33738648,33738651,33738677 completed | Independent audits and gallery 4321c67 verified | Reviewed by Rana |
-| 6.1B · [transformer-feature-scaling](docs/transformer-feature-scaling.md) | Research manager | All 30 layers submitted | Frozen b95ca90 | Pilot 33832078 completed 0:0. Screen 33832438, lock 33832453, confirmation 33832482 and report 33832532 submitted | Independent scientific review and 52 tests passed on the same revision | Verify accounting, sealed results, gallery and handoff. TEST stays sealed |
+| 6.1B · [transformer-feature-scaling](figures/direction1/transformer-feature-scaling/) | Research manager | Complete | Frozen b95ca90 | 33832078, 33832438, 33832453, 33832482, 33832532 and publication 33832621 completed | 44 successful records and 31 images verified. Handoff 33832626 expected an obsolete audit message. Reconciled the actual passing verdict | Reviewed by Rana |
+| 6.2A · transformer-local-mlp-l13 | Research manager | Layer 13 only | Roadmap dd0fddc | None | Implementation and pilot pending | Verify actual write replacement and independent gates |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## Phase 6.1B scientific handoff
+
+Scientifically reviewed by Rana. [Overview and 30 layer profiles](figures/direction1/transformer-feature-scaling/). True next-token validation only. TEST stayed sealed. Differences are percentage points averaged over 30 layers within each seed, then mean ± sample SD across five paired seeds. Layer results share documents.
+
+1. **Rank and activation.** At widths 8, 32, 64, 128, 256 and 576, unrestricted minus factorized affine gave +6.989 ± 0.165, +0.904 ± 0.220, -0.101 ± 0.159, -0.048 ± 0.059, +0.599 ± 0.096, +1.996 ± 0.082. Factorized affine minus ReLU gave +0.633 ± 0.105, +0.672 ± 0.137, +0.307 ± 0.041, -0.524 ± 0.056, -1.379 ± 0.138, -2.565 ± 0.181. Full rank permits an equivalent map. A residual gap can reflect optimization.
+2. **Dictionary width.** Single-seed SCREEN estimates only for items 2–4, in SAE, TC and JOINT order. With a fresh width-32 MLP, dense 512 minus 32 gave +5.214, +1.681, +2.291.
+3. **Overcomplete features.** Dense 1024 minus 512 gave +0.332, +0.259, +0.335.
+4. **Sparsity.** Sparse minus dense gave at width 256 (-0.881, -0.154, -0.409) and at width 1024 (-0.205, -0.144, +0.026).
+5. **Readout width.** Width 256 minus 32 gave +2.356 ± 0.203 on RAW and +0.876 ± 0.253 on selected features. At 256, selected minus unrestricted RAW affine gave +0.163 ± 0.058.
+6. **Pretrained projection.** At width 32, aligned pretrained minus learned gave -0.687 ± 0.207 on RAW and -0.703 ± 0.127 on selected features. Alignment and normalization also change the predictor.
+7. **Transfer.** Nonlinear-decoder JOINT minus standard JOINT at dictionary width 256 gave -1.372 ± 0.371 for native predictions, -0.429 ± 0.038 for fresh affine, +0.197 ± 0.056 for fresh MLP 8 and +0.088 ± 0.031 for fresh MLP 32. A native-only improvement could reflect co-adaptation.
+8. **Matched controls.** Selected MLP 32 minus direct MLP 32 gave +0.863 ± 0.160 and minus the jointly trained twin gave -0.869 ± 0.110. Layers with positive lower bounds for both paired 95% document intervals were 0. Exploratory only, conditional on fits and without multiplicity correction.
+9. **Reliable widths.** Within one point on four seeds, selected features reached a smaller tested width on layers 13, 18, 19. Features qualified with RAW unmet on none. At the smallest qualifying feature width, adequate affine routes failed with four paired nonlinear-only successes on 13. Unmet endpoints and unresolved fits cannot establish mathematical necessity.
+10. **Decision.** The most frequent SCREEN choice was TC width 1024 dense (18/30 layers). Retain the per-layer SCREEN choices as comparison references alongside RAW. Review paired transfer and optimization before attributing an advantage to dictionary learning.
 
 ## Phase 6.1A scientific handoff
 
