@@ -67,6 +67,7 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+SD1 = "direction1/sd1-layer13-token-trees"
 LOCAL13 = "direction1/transformer-local-mlp-l13"
 FEATURES = "direction1/transformer-feature-scaling"
 SCALING = "direction1/transformer-data-scaling"
@@ -81,6 +82,13 @@ MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    SD1: Study("sd1-layer13-token-trees","main","Predicting one greedy token from layer 13",
+        "SmolLM2-135M · TinyStories · Offline classification","direction1/sd1/report.py",
+        "Direct prediction estimates the known greedy token. The primary task predicts the first unknown token "
+        "after that emission. Screening uses one seed. Confirmation shows sample SD across five paired fits "
+        "on common validation stories. Repeated frequency estimates are deterministic.",
+        {"tree-size":"Development agreement by realized tree size",
+         "comparisons":"Locked comparisons on fresh stories","coverage":"Top-one agreement and top-five coverage"}),
     LOCAL13: Study("transformer-local-mlp-l13","main","Replacing SmolLM2’s layer 13 MLP",
         "TinyStories · Zero-based layer 13 only","direction1/local13/report.py",
         "All predictors estimate the original 576-dimensional MLP output before residual addition. "
@@ -458,7 +466,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1):
         lines[8] = "TEST remains sealed for this study."
     if key == MAJORITY and "plot_commit" in info:
         plot = info["plot_commit"]
@@ -640,7 +648,7 @@ def finish(bundle, meta, completed):
 
 def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     study = STUDIES[key]
-    ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13)
+    ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1)
     meta = read(bundle / "metadata.json")
     created(bundle.name)
     rel = Path("direction1") / study.protocol / bundle.name
@@ -656,7 +664,7 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     config = git(ROOT, "show", code + ":configs/framework/" + study.protocol + ".yaml")
     require(config == (raw / "config.yaml").read_bytes() == (bundle / "config.yaml").read_bytes()
             and sha(config) == meta["config_sha256"], "Config changed")
-    require(meta["seeds"] == ([621301,621311,621321,621329,621341] if key == LOCAL13 else [62101,62111,62121,62129,62141] if key == FEATURES else [61101,61111,61121,61129,61141] if key == SCALING else [96001,96013,96017,96043,96053] if key == EXIT else [91201,91207,91213,91219,91229] if key in (BUDGETED,PAIRED,FULL) else [89501,89503,89507,89509,89513] if key == VALIDATION
+    require(meta["seeds"] == ([71311,71317,71321,71327,71333] if key == SD1 else [621301,621311,621321,621329,621341] if key == LOCAL13 else [62101,62111,62121,62129,62141] if key == FEATURES else [61101,61111,61121,61129,61141] if key == SCALING else [96001,96013,96017,96043,96053] if key == EXIT else [91201,91207,91213,91219,91229] if key in (BUDGETED,PAIRED,FULL) else [89501,89503,89507,89509,89513] if key == VALIDATION
                               else [86029, 86037, 86041, 86057, 86069]), "Wrong paired seeds")
     records = {r.split("|")[0]: r.split("|") for r in meta["slurm_records"]}
     stages = (("train", range(40)), ("cart", range(40)), ("report", [0]))
@@ -673,9 +681,13 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             require(meta["full_gate"]["tree"]==meta["tree"],"Gate tree")
         if key == FULL:
             stages = (("pilot",[0]),("train",range(5)),("cpu",[0]),("gpu",[0]),("report",[0]))
-        if key in (EXIT, SCALING, FEATURES, LOCAL13):
+        if key in (EXIT, SCALING, FEATURES, LOCAL13, SD1):
             stages = (("pilot",[0]),("screen",range(10)),("lock",[0]),("confirm",range(30)),
                       ("timing",[0]),("report",[0]))
+            if key == SD1:
+                stages = (("pilot",[0]),("ptree",[0]),("peval",[0]),("capture",[0]),
+                          ("screen",range(3)),("scale",range(15)),("lock",[0]),("validate",[0]),
+                          ("train",range(5)),("tree",range(15)),("report",[0]))
             if key == LOCAL13:
                 stages = (("pilot",[0]),("ptree",[0]),("peval",[0]),("capture",[0]),
                           ("train",range(5)),("tree",range(5)),("lock",[0]),
@@ -702,6 +714,8 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
                 name = job["id"] + ("" if (key in (EXIT,SCALING,FEATURES) and stage in ("lock","timing")) or stage in ("verify","report","pilot","screen","cpu","gpu") else f"_{i}")
+                if key == SD1 and stage not in ("screen","scale","train","tree"):
+                    name = job["id"]
                 if key == LOCAL13 and stage in ("ptree","peval","capture","lock"):
                     name = job["id"]
                 if key == EXIT and job.get("pack"):
@@ -715,7 +729,7 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
                 if ensembles:
                     partition = job["partition"]
-                    if (key == LOCAL13 and stage in ("pilot","peval","capture","train","lock","assess")) or (key == FEATURES and stage in ("pilot","screen","lock","confirm")) or (key == SCALING and stage in ("pilot","capture","screen","confirm")) or (key == EXIT and stage in ("pilot","screen","confirm","timing")) or (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
+                    if (key == SD1 and stage in ("pilot","capture","screen","validate","train")) or (key == LOCAL13 and stage in ("pilot","peval","capture","train","lock","assess")) or (key == FEATURES and stage in ("pilot","screen","lock","confirm")) or (key == SCALING and stage in ("pilot","capture","screen","confirm")) or (key == EXIT and stage in ("pilot","screen","confirm","timing")) or (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
                         require(partition == "mit_normal_gpu", "GPU partition")
                     else:
                         require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")
@@ -745,7 +759,7 @@ verify(Path(sys.argv[1]))
 collect(Path(sys.argv[1]), Path.cwd())
 report(Path.cwd(), Path.cwd() / 'replay')
 """
-        if key in (MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13):
+        if key in (MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1):
             if "plot_commit" in meta:
                 revision = meta["plot_commit"]
                 require(re.fullmatch("[a-f0-9]{40}", revision), "Invalid plot revision")
@@ -772,13 +786,16 @@ from pathlib import Path
 from src.framework.direction1.fullcost.worker import collect
 collect(Path(sys.argv[1]), Path.cwd(), Path.cwd() / "replay")
 """
-        if key in (EXIT, SCALING, FEATURES, LOCAL13):
+        if key in (EXIT, SCALING, FEATURES, LOCAL13, SD1):
             replay = """
 import sys
 from pathlib import Path
 from src.framework.direction1.exit6.audit import collect
 collect(Path(sys.argv[1]), Path.cwd(), Path.cwd() / "replay")
 """
+        if key == SD1:
+            replay = ("import sys, os\nsys.path.append(os.path.join(os.environ['MLP_POOL_ROOT'],"
+                      "'tools','exit6-deps'))\n" + replay.replace("exit6.audit","sd1.aggregate"))
         if key == LOCAL13:
             replay = replay.replace("exit6.audit","local13.aggregate")
         if key == FEATURES:
@@ -824,7 +841,7 @@ finalize(Path(sys.argv[1]),Path.cwd(),Path.cwd()/'replay')
             evidence = ("records.json","ledger.json")
         if key == FULL:
             evidence = ("ledger.json","supplemental.json")
-        if key in (EXIT, SCALING, FEATURES, LOCAL13):
+        if key in (EXIT, SCALING, FEATURES, LOCAL13, SD1):
             evidence = ("ledger.json",)
         for name in evidence:
             require((dest / name).read_bytes() == (raw / name).read_bytes(), "Changed " + name)
@@ -892,7 +909,7 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
         if key == MAJORITY and "plot_commit" in meta:
             presentation = bundle.name, meta["plot_commit"], None

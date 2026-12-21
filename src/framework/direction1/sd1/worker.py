@@ -74,8 +74,11 @@ def record(root,ids,score,arm,method,width,kind,seed,n,role,cap=0,count=0,model=
     base=root/"models"/stem
     base.parent.mkdir(exist_ok=True)
     pred=base.with_suffix(".npy")
-    row=dict(arm=arm,method=method,width=width,kind=kind,seed=seed,n=n,role=role,cap=cap,count=count,
+    row=dict(job=os.environ.get("SLURM_ARRAY_JOB_ID",os.environ.get("SLURM_JOB_ID")),task=os.environ.get("SLURM_ARRAY_TASK_ID"),arm=arm,method=method,width=width,kind=kind,seed=seed,n=n,role=role,cap=cap,count=count,
              id=stem,**metrics(ids,score,arm))
+    if method!="TOKEN":
+        path=neural.path_for(root,arm,method,width,seed,n,n==PILOT)
+        row.update(encoder=str(path.relative_to(root)),encoder_sha=digest(path))
     if model is not None:
         path=base.with_suffix(".pt")
         atomic(path,lambda tmp:torch.save(model,tmp))

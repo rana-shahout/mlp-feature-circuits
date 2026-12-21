@@ -165,3 +165,61 @@ def test_history_backoff():
     assert pred[0][:,0].tolist()==[9,9,9]
     assert pred[1][:,0].tolist()==[10,10,9]
     assert pred[4][:,0].tolist()==[9,10,9]
+
+
+def test_document_resampling():
+    from src.framework.direction1.sd1.aggregate import bootstrap
+    doc=np.array([3,3,3,7,9])
+    values=np.array([[0,1,1,-1,1],[1,0,1,0,1]])
+    rng=np.random.default_rng(71339)
+    ref=[]
+    for _ in range(205):
+        sample=rng.choice([3,7,9],3)
+        ref.append(np.concatenate([values[:,doc==s] for s in sample],axis=1).mean(1))
+    np.testing.assert_allclose(bootstrap(doc,values,205),np.percentile(ref,[2.5,97.5],axis=0))
+
+
+def test_sd1_plan(tmp_path):
+    import yaml
+    from src.framework.direction1.sd1 import worker as w, aggregate
+    cfg=yaml.safe_load(w.PLAN.read_text())
+    assert cfg['splits']==data.SIZES and cfg['splits']['VAL']>=100000
+    assert len(set(cfg['seeds']+[cfg['dev'],cfg['pilot']]))==7
+    expected=[('CART',l,1,'plain') for l in (64,256,1024,4096,16384)]
+    expected.extend((k,l,t,'plain') for k in ('RF','ET') for l in (4096,16384) for t in (8,16,32,64))
+    assert sorted(w.grid(cfg))==sorted(expected)
+    rows=[]
+    for a in ('A','O','B'):
+        for m in ('RAW','RANDOM','SAE','TC','JOINT','TOKEN'):
+            for width in ([0] if m in ('RAW','TOKEN') else [512,1024,2048]):
+                for kind,l,t,role in expected:
+                    score=1 if m=='RAW' else .9 if m=='RANDOM' else .7 if width==1024 else .1
+                    if width==1024 and kind=='ET' and m=='JOINT':
+                        score=.8
+                    rows.append(dict(method=m,arm=a,width=width,n=100000,seed=cfg['dev'],kind=kind,
+                                     cap=l,count=t,role=role,agreement=score,accuracy=1-score))
+    plan=w.selection(rows)
+    for a,c in plan.items():
+        assert (c['method'],c['width'],c['kind'],c['cap'],c['count'])==('JOINT',1024,'ET',4096,8)
+        assert c['widths']['RANDOM']==1024
+        assert ('ET',4096,8,'pooled') in w.requests(plan,a,'RAW')
+        assert (('ET',4096,8,'ablated') in w.requests(plan,a,'JOINT'))==(a=='B')
+    with pytest.raises(ValueError,match="grid"):
+        aggregate.validate_grid(rows,cfg,plan)
+    (tmp_path/'lock.json').write_text('{}')
+    (tmp_path/'lock.sha256').write_text('bad')
+    with pytest.raises(ValueError,match='drift'):
+        w.frozen(tmp_path)
+
+
+def test_sd1_publisher_and_window_integrity(tmp_path):
+    from scripts import publish_figures as p
+    spec=p.STUDIES["direction1/sd1-layer13-token-trees"]
+    assert spec.branch=='main' and set(spec.captions)=={'tree-size','comparisons','coverage'}
+    (tmp_path/'SUMMARY.md').write_text('![plot](figures/tree-size.png)')
+    with pytest.raises(Exception,match="Broken report link"):
+        p.check_images(tmp_path,tmp_path,spec)
+    (tmp_path/'samples.json').write_text('{"files":{"windows-FIT.pt":"bad"}}')
+    (tmp_path/'windows-FIT.pt').write_bytes(b'wrong-window')
+    with pytest.raises(Exception,match="Window hash"):
+        data._windows(tmp_path,'FIT')

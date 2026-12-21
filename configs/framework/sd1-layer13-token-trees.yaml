@@ -13,3 +13,5 @@ budgets: [4096,16384]
 stages: [1024,100000,500000]
 splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
 bootstrap: 2000
+pilot_commit: b650b1ff4563dfd9ff94e1403a24732554e7bc73
+samples_hash: ba812ae1134b9daf0cddef83e4874b22af81f1963dabc470d58273fb1603987f
