@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-21 17:39 UTC** · Phase 6.1B reviewed by Rana. Phase 6.2A published and awaiting Rana’s scientific review. All further work on hold.
+**Checked 2026-12-21 20:03 UTC** · Rana reviewed Phase 6.2A. SD1 alone is authorized at zero-based layer 13.
 
 ## Current submission experiments
 
@@ -20,21 +20,22 @@
 | 2 · [transformer-mlp-trees-v1](docs/transformer-mlp-trees-v1.md) | Research manager | Phase 6 only, 30 layers screened | Frozen 45c50b7 · scheduling a370f0e | Pilot 33645181 and screen 33645849 complete. Lock 33645864, confirmation 33648585, timing 33648591, report 33648597, audit and managed publication 33648612 completed 0:0 | Science and 32 tests passed. All 510 fresh affine screen fits converged. SAE and width-8 outcomes optimization-limited | Verified gallery e1b4236. Reviewed by Rana |
 | 6.1A · [transformer-data-scaling](figures/direction1/transformer-data-scaling/) | Research manager | Validation only | 62e7308 | 33737754,33738622,33738640,33738645,33738648,33738651,33738677 completed | Independent audits and gallery 4321c67 verified | Reviewed by Rana |
 | 6.1B · [transformer-feature-scaling](figures/direction1/transformer-feature-scaling/) | Research manager | Complete | Frozen b95ca90 | 33832078, 33832438, 33832453, 33832482, 33832532 and publication 33832621 completed | 44 successful records and 31 images verified. Handoff 33832626 expected an obsolete audit message. Reconciled the actual passing verdict | Reviewed by Rana |
-| 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Awaiting Rana’s scientific review |
+| 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
+| SD1 · sd1-layer13-token-trees | Research manager | Offline layer 13 single-token trees | Roadmap 767b7d8 | No submissions yet | Implementation in progress | Verify alignment, sparse trees and independent launch checks |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## Phase 6.2A scientific handoff
 
-**Awaiting Rana’s scientific review.** [Verified gallery](figures/direction1/transformer-local-mlp-l13) · [Protocol](docs/transformer-local-mlp-l13.md) · ORCD run `20261221t153824z-a2efbb77-ee35-4714-9b84-dbd888f6235d`. Source `98e9959`, gallery `aeee58c`. Initial pilot 33939583 failed before fitting. Recovery pilot 33940182, 33940184, 33940187, capture 33941678, train 33941684, CART 33941695, lock 33941700, assessment 33941702, report 33941705 and independent audit 33941721 passed. Publication 33949681 passed. The audit checked all 360 rows and six figure pairs.
+**Reviewed by Rana.** [Verified gallery](figures/direction1/transformer-local-mlp-l13) · [Protocol](docs/transformer-local-mlp-l13.md) · ORCD run `20261221t153824z-a2efbb77-ee35-4714-9b84-dbd888f6235d`. Source `98e9959`, gallery `aeee58c`. Initial pilot 33939583 failed before fitting. Recovery pilot 33940182, 33940184, 33940187, capture 33941678, train 33941684, CART 33941695, lock 33941700, assessment 33941702, report 33941705 and independent audit 33941721 passed. Publication 33949681 passed. The audit checked all 360 rows and six figure pairs.
 
 - On 100,000 fresh TinyStories positions, intact and replay scored 37.971%. Zeroing the write lost 1.188 pp. Even the constant mean lost only 0.849 pp. Preserving aggregate accuracy alone is a weak fidelity test.
 - The local TC with fresh ridge achieved the lowest write NMSE, 0.1760 ± 0.0006 across five seeds, versus 0.3358 RAW. Accuracy was 37.9392 ± 0.0257%, paired document 95% interval for loss −0.048 to +0.113 pp. Agreement was 93.891%. No replacement reached NMSE 0.10 on any seed.
 - At 512 leaves RAW and TC scored 0.7810 and 0.7914 NMSE on trees fit to 8,192 positions. Width-256 TC improved on direct MLP (0.2372 vs 0.3193), yet fresh TC ridge did better. All minimum sizes remain unmet. Native TC and JOINT convergence was unresolved on every seed, so linear insufficiency and nonlinear necessity are unproven.
 - Five single-seed TC cues showed held-out enrichment. F156 tracked “said” and correlated strongly with SwiGLU unit 1311. Ablation measures dependence of the replacement only. TEST remained sealed.
 
-**Recommendation** Resolve local TC convergence and the remaining write error at layer 13 before deciding on replication. No further work authorized.
+**Recommendation** Resolve local TC convergence and the remaining write error at layer 13 before deciding on replication. Further local replacement work remains on hold.
 
 ## Phase 6.1B scientific handoff
 
