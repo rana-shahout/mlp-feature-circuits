@@ -111,12 +111,12 @@ def submit(meta, args):
             if any(job["id"]+(f"_{i}" if stage in arrays else "") in live for i in indices):
                 raise ValueError("Active writer")
     mem=8 if stage in ("peval","lock") else 24 if stage in ("validate",) else 64
-    cmd=["sbatch","--parsable","-p",args.partition,"-c",("10" if stage in ("pilot","heads","train","round1") else "2"),f"--mem={mem}G",f"--time={args.minutes}",
+    cmd=["sbatch","--parsable","-p",args.partition,"-c",("8" if stage in ("pilot","heads","train","round1") else "2"),f"--mem={mem}G",f"--time={args.minutes}",
          "--job-name=sd13-"+stage,"--output="+str(bundle/"logs/%x-%A_%a.log")]
     if stage in arrays:
-        cmd += ["--array="+",".join(map(str,indices))+("%5" if stage in ("tree","grid") else "%2")]
-    if stage in ("pilot","capture","heads","validate","train","round1"):
-        if args.partition!="mit_normal_gpu":
+        cmd += ["--array="+",".join(map(str,indices))+("%4" if args.partition=="mit_preemptable" else "%2")]
+    if stage in ("pilot","heads","validate","train"):
+        if args.partition not in ("mit_normal_gpu","mit_preemptable"):
             raise ValueError("GPU required")
         cmd += ["--gres=gpu:1"]
     if args.dependency:
@@ -160,6 +160,14 @@ def main():
         if (Path(meta["raw"]) / "pilot.json").exists():
             records_file = [json.loads(f.read_text()) for f in Path(meta["raw"]).glob("*.device.json")]
             meta["gpu_type"] = sorted({r["gpu"] for r in records_file})
+        for job in meta["jobs"]:
+            matches = [r for r in rows if r[0]==job["id"] and r[2]=="COMPLETED"]
+            if job["stage"]=="pilot" and matches:
+                job["partition"]=matches[0][1]
+                job["actual_resources"]=matches[0][5]
+                updates=Path(meta["raw"])/(job["id"]+".updates")
+                if updates.exists():
+                    job["pending_updates"]=updates.read_text().splitlines()
         states = {r[2] for r in rows}
         if states & {"RUNNING", "PENDING", "COMPLETING", "CONFIGURING"}:
             meta["status"] = "running"

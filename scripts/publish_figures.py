@@ -772,7 +772,9 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
                 partition = "mit_normal_gpu" if stage == "train" else "mit_normal"
                 if ensembles:
                     partition = job["partition"]
-                    if (key in (SD12, SD13) and stage not in ("lock","report")) or (key == SD11 and stage in ("pilot","capture","heads","validate","train")) or (key == SD1 and stage in ("pilot","capture","screen","validate","train")) or (key == LOCAL13 and stage in ("pilot","peval","capture","train","lock","assess")) or (key == FEATURES and stage in ("pilot","screen","lock","confirm")) or (key == SCALING and stage in ("pilot","capture","screen","confirm")) or (key == EXIT and stage in ("pilot","screen","confirm","timing")) or (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
+                    if key == SD13 and stage in ("pilot","heads","validate","train"):
+                        require(partition in ("mit_normal_gpu","mit_preemptable"), "SD1.3 GPU partition")
+                    elif (key == SD12 and stage not in ("lock","report")) or (key == SD11 and stage in ("pilot","capture","heads","validate","train")) or (key == SD1 and stage in ("pilot","capture","screen","validate","train")) or (key == LOCAL13 and stage in ("pilot","peval","capture","train","lock","assess")) or (key == FEATURES and stage in ("pilot","screen","lock","confirm")) or (key == SCALING and stage in ("pilot","capture","screen","confirm")) or (key == EXIT and stage in ("pilot","screen","confirm","timing")) or (key == VALIDATION and stage != "report") or (key in (BUDGETED,PAIRED,FULL) and stage in ("pilot","train","gpu")):
                         require(partition == "mit_normal_gpu", "GPU partition")
                     else:
                         require(partition in ("mit_normal", "mit_preemptable"), "Wrong CPU partition")

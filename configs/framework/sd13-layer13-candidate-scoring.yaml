@@ -12,3 +12,5 @@ max_rounds: 1
 dev_size: 100000
 recipe: rf
 selection: mean_agreement_precision50_TC_JOINT
+pilot_commit: 319fec745728589b6f6822797ca8e6ebd24c4b16
+samples_hash: ccdf45cd189b0b7358ccd381424a2a6810a9f397e4c94da6b0b930b81686b9da
