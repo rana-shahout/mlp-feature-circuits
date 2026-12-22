@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 16:01 UTC** · Rana reviewed SD1.2 and authorized only SD1.3. All later studies on hold.
+**Checked 2026-12-22 17:46 UTC** · SD1.3 published and awaiting Rana’s scientific review. All later work on hold.
 
 ## Current submission experiments
 
@@ -24,10 +24,54 @@
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
-| SD1.3 · Candidate scoring | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · roadmap 10f4172 | 3637570 · pilot 34100170, reuse 34100891, SCREEN 34100952 passed | Independent science PASS and 144 tests · one split allocation round 34102916 | Lock 34102955 → validation 34103045 → five seeds 34103110 → report 34103131 → audit 34103161. Publish and stop |
+| SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Awaiting Rana’s scientific review |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## SD1.3 scientific handoff
+
+**Awaiting Rana’s scientific review.** [Gallery](figures/direction1/sd13-layer13-candidate-scoring/) · [Protocol](docs/sd13-layer13-candidate-scoring.md) · Run 20261222t153213z-56283c7a-592e-46a7-88f4-59ab081b34e5 · Frozen 363757096ab9756110a7f6ceaf78237d2d0bf141 · Gallery d877d027facbf0e7d266c566bfefae11a38524fe
+
+Pilot 34100170, capture reuse 34100891, development 34100952, targeted round 34102916, lock 34102955, fresh validation 34103045, five fits 34103110, report 34103131, independent audit 34103161 and managed publication 34111654 all completed with exit 0. Review reproduced 34 contrasts and checked 109 rows and three figure pairs.
+
+### Paper summary
+
+On 100,000 fresh TinyStories prefixes with frozen SmolLM2-135M, we used one layer 13 candidate scorer per fit to rerank ten proposals and screen the original proposal. TC forest agreement rose from 46.912% in draft order to 48.186%. Access to individual lower-ranked identities explained a small paired gain of 0.178 percentage points (95% document interval 0.135–0.223). At 50% forwarding, the shared TC forest reached 70.764% precision, 0.346 points below a dedicated gate. The TC neural scorer reached 54.053% agreement and 75.061% precision. The results support modest, task-dependent feature value. They establish neither an advantage for tree scoring over neural scoring nor a decoding speedup.
+
+### Matched confirmation
+
+The input was the normalized MLP input at the last processed position plus two token IDs and the known dense emission. The target was the first unknown dense greedy token. The generator and ordered lists were fixed within each pair. Results are percentages, mean ± sample SD over five fresh paired seeds. Verification always scores the original proposal.
+
+| Method | R agreement | V precision at 50% | V recall |
+|---|---:|---:|---:|
+| Original order and confidence | 46.912 ± 0.057 | 67.964 ± 0.062 | 72.439 |
+| SD1.2 TC rank and dedicated gate refits | 47.994 ± 0.048 | 71.110 ± 0.112 | 75.792 |
+| History forest | 47.505 ± 0.031 | 69.043 ± 0.045 | 73.588 |
+| RAW forest | 47.995 ± 0.065 | 70.176 ± 0.047 | 74.796 |
+| Forest with random projection | 47.875 ± 0.098 | 70.096 ± 0.043 | 74.711 |
+| Masked TC forest | 48.008 ± 0.022 | 70.791 ± 0.075 | 75.452 |
+| TC forest | 48.186 ± 0.032 | 70.764 ± 0.031 | 75.422 |
+| Masked JOINT forest | 47.812 ± 0.051 | 70.220 ± 0.100 | 74.843 |
+| JOINT forest | 47.932 ± 0.102 | 70.210 ± 0.106 | 74.833 |
+| TC affine | 46.909 ± 0.054 | 68.034 ± 0.122 | 72.513 |
+| JOINT affine | 46.905 ± 0.051 | 68.044 ± 0.076 | 72.524 |
+| TC MLP | 54.053 ± 0.097 | 75.061 ± 0.146 | 80.003 |
+| JOINT MLP | 53.593 ± 0.040 | 74.630 ± 0.181 | 79.543 |
+
+Intervals below use 2,000 paired document draws, with rankings recomputed. They condition on fitted seeds and are pointwise across comparisons. Claims require a positive lower bound and at least four positive seeds. All contrasts below are percentage points.
+
+- **Coverage and ranking.** The lists contained the target 82.111% of the time. The TC tree selected 58.684% of covered answers, correcting 2.277 and spoiling 1.003 per 100 prefixes. Versus the paired TC rank refit, agreement improved 0.192 [0.133, 0.251]. This changes the loss and split opportunities too. Only the matched masks isolate access to lower-ranked identities. JOINT gained 0.120 [0.076, 0.164] from identities. Neither verifier gained reliably from identities.
+- **Objective.** JOINT minus TC was −0.254 [−0.300, −0.210] for R and −0.553 [−0.628, −0.478] for V. TC won both in all five forest pairs. The shared TC forest beat RAW by 0.191 and 0.588, random by 0.311 and 0.668, and history by 0.680 and 1.721. JOINT lost to RAW on R and was unresolved on V. Both dictionaries received supervised TRAIN examples unavailable to fixed features.
+- **Screening.** Shared TC minus dedicated TC was −0.346 [−0.446, −0.251]. The shared model has different draft information and split sampling. Its ten-bin calibration error was 1.427 points against 3.671 for the gate. Per 100 prefixes it forwarded 35.382 correct and 14.618 wrong, losing 11.530 correct. At 25% forwarding precision rose to 86.033% and recall dropped to 45.848%. A threshold set on TUNE forwarded 50.379% with 70.554% precision.
+- **Mechanism and optimization.** One development round increased candidate coordinates per split from four to eight and reduced representation coordinates from eight to four. The prespecified SCREEN average increased from 55.225% to 55.280%. Candidate and dictionary coordinates contributed 1.47% and 3.52% of TC split gain on average. These importances are descriptive. The neural scorer corrected 10.249 and spoiled 3.108 per 100. Some MLP fits selected the epoch cap. Optimization ceilings remain unknown.
+- **Worked example.** The first validation prefix in seed 715221 ended “sent it to the toy doctor. After a few days,” followed by the known emission “the”. The target “doctor” was absent. Both forests kept “bird” first (TC 0.18032, JOINT 0.24406) and screened it out at half forwarding. R could not recover the target, while V correctly rejected the draft.
+
+### Research decision
+
+SD1 found no clear TC drafting advantage over RAW (49.359% versus 49.335%). SD1.1 showed a gain over token history but lost 0.206 points to current features with the same IDs. SD1.2 found modest reranking gains and a stronger verification signal. SD1.3 replicates the usefulness of TC for screening while neural scoring leads both tasks. These are within-study contrasts on different prefix populations. Different exposure, one model and one corpus limit generalization. No TEST access.
+
+**Recommendation.** Close the tree-only direction here. Keep the TC neural scorer as a research reference. Evidence for advancing to SD2 on the strength of tree-based decisions remains insufficient. Await Rana. No further phase authorized.
 
 ## SD1.2 scientific handoff
 
