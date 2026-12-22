@@ -6,7 +6,7 @@ Act as my lead research manager for decision trees and MLP prediction. Use the e
 
 **Standing decision from Phase 2.1 onward.** Experiment A, ground-truth prediction, is primary. Discontinue Experiment B and all teacher-logit distillation unless Rana explicitly requests it. Preserve historical protocols and results unchanged. Historical instructions below never override this decision. Phase 6.2 is a local replacement experiment. Its regression target is the original MLP output vector. Its downstream evaluation uses the observed next token. No teacher logits are training targets.
 
-**Speculative decoding is a separate study.** SD1, SD1.1 and SD1.2 derive supervision from hard greedy token IDs from the frozen target. Observed-token training was a separate control in SD1. The SD roadmap below governs this scope, including direct baselines. No logits, soft targets or later hidden states enter training.
+**Speculative decoding is a separate study.** SD1 through SD1.3 derive token supervision from hard greedy token IDs from the frozen target. Observed-token training was a separate control in SD1. The SD roadmap below governs this scope, including direct baselines. No logits, soft targets or later hidden states enter training.
 
 ## Start or resume
 
@@ -30,7 +30,7 @@ Write the replacement as `G(E(x))`, where `E` is the frozen feature extractor an
 
 ## Roadmap
 
-Use the study names below when assigning work. Dashboard task numbers retain their existing meanings. After [SD1.1](sd11-layer13-temporal-history.md), the next proposed study is **[SD1.2 candidate reranking and binary verification at layer 13 only](#sd12-candidate-reranking-and-binary-verification-at-layer-13)**. Keep 6.1C, layer 13 local replacement follow-ups, 6.2B and Phase 7 on hold. Reading the roadmap grants no execution authority.
+Use the study names below when assigning work. Dashboard task numbers retain their existing meanings. After [SD1.2](../figures/direction1/sd12-layer13-candidate-trees/README.md), the next proposed study is **[SD1.3 candidate scoring with TC and JOINT at layer 13 only](#sd13-candidate-scoring-with-tc-and-joint-at-layer-13)**. Keep 6.1C, layer 13 local replacement follow-ups, 6.2B and Phase 7 on hold. Reading the roadmap grants no execution authority.
 
 | Phase | Question and proposed comparison | Evidence for review |
 | --- | --- | --- |
@@ -58,13 +58,41 @@ Use the study names below when assigning work. Dashboard task numbers retain the
 | --- | --- | --- |
 | SD1 · `sd1-layer13-token-trees` | Can decision trees predict a single greedy target token from layer 13? Do learned features help beyond raw activations and token history? | [Published results](../figures/direction1/sd1-layer13-token-trees/README.md). Preserve the frozen study. |
 | SD1.1 · `sd11-layer13-temporal-history` | Does explicit token history, a sequence of layer 13 features or their combination improve the first proposal? | [SD1.1 protocol](sd11-layer13-temporal-history.md). Preserve the locked comparisons. |
-| SD1.2 · `sd12-layer13-candidate-trees` | Can layer 13 trees rerank a short list or predict which fixed proposals will match the dense model? | Two offline experiments, monitored development and one locked confirmation per experiment. Publish both and stop. |
+| SD1.2 · `sd12-layer13-candidate-trees` | Can layer 13 trees rerank a short list or predict which fixed proposals will match the dense model? | [Published results](../figures/direction1/sd12-layer13-candidate-trees/README.md). Preserve the locked study. |
+| SD1.3 · `sd13-layer13-candidate-scoring` | Can one scorer use every candidate’s identity for reranking and binary verification? Compare TC and JOINT on both tasks. | Confirm on fresh prefixes, publish both results and pause before SD2. |
 | SD2 · on hold | How long a prefix will the target accept if we refresh the layer-13 activation after each draft token? | Establish an autoregressive reference using the frozen lower blocks, greedy verification and exact sequence checks. |
 | SD3 · on hold | Can we keep the captured state or history fixed for the entire draft round? | Compare Approach B with SD2. Condition successive predictions on the emitted token and draft history without rerunning the transformer prefix. |
 | SD4 · on hold | Can a split objective based on expected accepted prefix length improve on ordinary classification? | Compare learned splits and leaf continuations against ordinary trees at matched sizes. |
 | SD5 · on hold | Does verified decoding improve end-to-end generation? | Check exactness, cache handling, throughput and latency against dense decoding. |
 
-Each phase requires a separate authorization. Only SD1.2 is proposed for the next run. Keep SD2 through SD5 on hold.
+Each phase requires a separate authorization. Only SD1.3 is proposed for the next run. Keep SD2 through SD5 on hold.
+
+#### SD1.3 Candidate scoring with TC and JOINT at layer 13
+
+**Decision for this study.** Can one tree ensemble score individual candidates well enough to both choose a token and predict whether the original draft will match the dense model? Does adding reconstruction during encoder training help either task? In [SD1.2](../DASHBOARD.md#sd12-scientific-handoff), the ten-token list contained the answer 82% of the time, but the rank predictor saw only the first candidate's identity. Test every candidate explicitly. Finish both questions before considering SD2.
+
+**Hold the problem fixed.** Follow the [SD1.2 protocol](sd12-layer13-candidate-trees.md) for frozen SmolLM2-135M, TinyStories, random 33-token windows, prefix lengths 16–32, document exclusion, EOS, divergence and causality checks. For prefix P, the known emission is `b = D(P)` and the only unknown target is `y = D(P + [b])`. Only capture the current normalized input h to zero-based `model.layers[13].mlp`. No past activation windows, future text, post-b states or target scores. Use the SD1.2 token-only forest with **K = 10** throughout. Freeze the same ordered, distinct proposals and draft scores across arms within each paired seed. Never insert y.
+
+**Representations for both tasks.** The only learned dictionaries are TC and JOINT. Skip SAE. Match 512-wide ReLU encoders, examples, initialization seeds, optimization and tree budgets. Use the [SD1 token objectives](sd1-layer13-token-trees.md). TC predicts y with cross-entropy. JOINT uses the same token task together with reconstruction of standardized h, equally weighting reconstruction MSE and cross-entropy divided by log(49,152). Only h enters the shared encoder. Supply b separately at the token head. Freeze encoders before fitting scorers. Compare both with RAW, a matched fixed random ReLU projection and history plus candidate data alone. Include matched affine and small MLP scoring controls for TC and JOINT.
+
+**One scorer, two uses.** Fit one shared binary forest per representation and seed. For every prefix, score each of the ten candidates using the last two processed IDs, b, the representation if applicable, the candidate's own fixed token embedding, rank, draft score and support. Label each row `1[candidate = y]`. Keep all-negative lists. Keep each prefix together for splitting, resampling and evaluation. Verify one positive per covered list and zero otherwise. Stream or index repeated context. Check that a change to a lower-ranked candidate reaches its own scorer input and that changing y cannot affect proposals or inputs. Use the exact same fitted scorer for R and V, with no refit between tasks.
+
+| Task | Action | Primary measurement |
+| --- | --- | --- |
+| R · Reranking | Choose the highest-scoring candidate. Break ties by original rank. | Top-1 agreement on **all** prefixes. Report coverage, conditional accuracy, corrections and regressions. |
+| V · Binary verification | Score the **original rank-one proposal** and forward it or abstain, independently of R's winner. | Precision at 50% forwarding. Also show 25/75/100%, correct proposals lost per 100 prefixes, recall and calibration. |
+
+For R, compare with the original order, the SD1.2 rank predictor and the same new scorer with candidate identities masked below rank one. For V, compare with draft confidence and a dedicated SD1.2-style binary gate trained on original top proposals only. Run the masked comparison and dedicated gate for both learned representations. Keep rank, support and draft scores intact when masking identity. Re-evaluate controls on identical prefixes. Use SD1.2 tie handling and a separate threshold set on TUNE. The dense model retains final authority. A higher forwarding precision alone cannot establish a decoding gain.
+
+**Evidence and scope.** Keep TRAIN, SELECT, FIT, TUNE, SCREEN and fresh VAL document-disjoint. Fit generators and encoders only on TRAIN, select on SELECT, fit scorers on held-out FIT proposals, tune on TUNE and choose a common recipe on SCREEN using a prespecified rule that considers both tasks. Reuse compatible SD1.2 development or training artifacts only after verifying hashes, splits, model, generator and training budgets. Exclude all prior validation documents. Keep TEST sealed. Use SD1.2 development sizes. Lock both learned variants, controls, thresholds and comparisons before one confirmation with 500,000 positions each on TRAIN and FIT, five fresh paired seeds and 100,000 fresh VAL prefixes. No tuning on VAL.
+
+Report JOINT minus TC for each task in percentage points. Separately test the value of candidate identity, each dictionary against matched controls, and the shared scorer against the dedicated gate. Use five paired results and 95% paired document-bootstrap intervals, recomputing fixed-rate rankings. Require at least four positive seeds and a positive lower bound for each claimed win. Report ties or uncertain effects honestly. Disclose encoder supervision and distinguish observed effects from causal claims.
+
+**Same-day execution.** Prioritize finishing both tasks on December 22, 2026 (America/New_York). Pilot both paths, check queue and memory, estimate completion, and reserve confirmation, audit and publication time first. Parallelize independent work and seeds within approved limits. Follow repository review, testing and publication rules on each frozen revision. While active, check Slurm, logs, checkpoints, finite losses and both development metrics at stage transitions and about every 10 minutes during long jobs. Persist progress and restart details. Recover verified gaps only.
+
+Allow at most two focused development rounds total if time permits. Before each, record one diagnosed issue, one change, matched controls, a finite budget and a decision rule. Examples include balancing candidate and context split opportunities or increasing minimum leaf support. Skip optional rounds before cutting core comparisons. If queues threaten completion, report the blocker, remaining jobs and ETA that day. Give Rana a clearly provisional development readout if available. Continue the authorized work through verified publication. Never present partial results as confirmation.
+
+**Deliver and stop.** Publish three concise figures in `figures/direction1/sd13-layer13-candidate-scoring/` covering reranking, precision versus correct drafts lost, and paired effects for JOINT versus TC and candidate identity. Give one worked example, a short paper-ready interpretation and one recommendation on SD2. Update the dashboard, verify GitHub and await Rana. No SD2 preparation, implementation, registration or dependent jobs. No other layers, rollout, decoding engine, timing or speedup claims.
 
 #### SD1.2 Candidate reranking and binary verification at layer 13
 
@@ -231,7 +259,7 @@ Keep the frozen Task 1.5 protocol unchanged. These requirements apply to future 
 
 - **Linear readout must fail for the main nonlinear claim.** On the same frozen features, a well-tuned linear readout with bias must fall short of the prespecified task criterion while a tree, an ensemble or a small nonlinear MLP meets it. Check both a freshly fitted affine head and any native linear output head trained for the task. If either solves the task, report the result separately as linearly solvable. A failed fit or inadequate tuning is inconclusive. Assess nonlinear success separately for each program family.
 - **Fix the comparison in advance.** Specify encoder budgets, targets, thresholds, validation splits and paired seeds before fitting. Report all budgets and every authorized layer, including linear successes. Do not pick budgets to induce linear failure. Verify total cost independently because linear failure alone cannot establish savings.
-- **Direct probes for early exits belong to Phase 6 and 6.1.** SD1, SD1.1 and SD1.2 use matched direct token controls at layer 13. In the all-layer early-exit studies, train a probe directly on each frozen MLP input without a dictionary. Compare it with the same readout family on frozen extracted features using identical token positions, targets and splits. The original Phase 6 includes a raw MLP probe matched to the full feature pipeline's compute budget. Phase 6.1 defers this cost comparison. In the standalone experiments, retain RAW inputs as the baseline for trees and MLP prediction.
+- **Direct probes for early exits belong to Phase 6 and 6.1.** SD1 through SD1.3 use matched direct controls at layer 13. In the all-layer early-exit studies, train a probe directly on each frozen MLP input without a dictionary. Compare it with the same readout family on frozen extracted features using identical token positions, targets and splits. The original Phase 6 includes a raw MLP probe matched to the full feature pipeline's compute budget. Phase 6.1 defers this cost comparison. In the standalone experiments, retain RAW inputs as the baseline for trees and MLP prediction.
 
 ### Proposed measurement details
 
