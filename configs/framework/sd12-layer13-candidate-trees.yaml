@@ -1,0 +1,10 @@
+protocol: sd12-layer13-candidate-trees
+layer: 13
+vocab: 49152
+pilot: 714201
+dev: 714211
+seeds: [714221,714227,714231,714237,714241]
+K: [5,10,20,50]
+width: 512
+splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+bootstrap: 2000
