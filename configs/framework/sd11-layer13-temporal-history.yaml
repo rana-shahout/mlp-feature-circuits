@@ -1,0 +1,14 @@
+protocol: sd11-layer13-temporal-history
+layer: 13
+vocab: 49152
+pilot: 713103
+dev: 713107
+seeds: [713111, 713117, 713121, 713127, 713133]
+lengths: [1,2,3,5,8,16]
+arms: [Current,A,B,C,D,E,F]
+width: 512
+sizes: [2048,100000,500000]
+splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+base: {kind: RF, leaves: 16384, count: 8, quota: 4, minleaf: 1, all_ids: false, membership: false}
+support: [1,2,5,10,20]
+bootstrap: 2000
