@@ -223,3 +223,13 @@ def test_sd1_publisher_and_window_integrity(tmp_path):
     (tmp_path/'windows-FIT.pt').write_bytes(b'wrong-window')
     with pytest.raises(Exception,match="Window hash"):
         data._windows(tmp_path,'FIT')
+
+
+def test_sd1_accounting_requires_each_screen_task():
+    from scripts.publish_figures import sd1_job_id
+
+    assert [sd1_job_id("123", "screen", i) for i in range(3)] == ["123_0", "123_1", "123_2"]
+    for stage in ("scale", "train", "tree"):
+        assert sd1_job_id("123", stage, 1) == "123_1"
+    for stage in ("pilot", "ptree", "peval", "capture", "validate", "lock", "report"):
+        assert sd1_job_id("123", stage, 0) == "123"

@@ -646,6 +646,11 @@ def finish(bundle, meta, completed):
 
 
 
+def sd1_job_id(job_id, stage, index):
+    """Use the individual Slurm accounting row for every SD1 array element."""
+    return f"{job_id}_{index}" if stage in ("screen", "scale", "train", "tree") else job_id
+
+
 def verify_minimal_cart(bundle, finalize, key=MIN_CART):
     study = STUDIES[key]
     ensembles = key in (ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1)
@@ -714,8 +719,8 @@ def verify_minimal_cart(bundle, finalize, key=MIN_CART):
             require(job["id"] in meta["slurm_job_ids"], "Unknown job")
             for i in job["indices"]:
                 name = job["id"] + ("" if (key in (EXIT,SCALING,FEATURES) and stage in ("lock","timing")) or stage in ("verify","report","pilot","screen","cpu","gpu") else f"_{i}")
-                if key == SD1 and stage not in ("screen","scale","train","tree"):
-                    name = job["id"]
+                if key == SD1:
+                    name = sd1_job_id(job["id"], stage, i)
                 if key == LOCAL13 and stage in ("ptree","peval","capture","lock"):
                     name = job["id"]
                 if key == EXIT and job.get("pack"):
