@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 04:00 UTC** · Rana reviewed SD1.1 and authorized only SD1.2 at layer 13.
+**Checked 2026-12-22 04:19 UTC** · Rana reviewed SD1.1 and authorized only SD1.2 at layer 13.
 
 ## Current submission experiments
 
@@ -23,7 +23,7 @@
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
-| SD1.2 · sd12-layer13-candidate-trees | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · Pilot 6d03191 | Pilot 34025453 · Manager 34025591 | Pilot science and 11 independent tests passed | Verify R and V pilot before full review and freeze |
+| SD1.2 · sd12-layer13-candidate-trees | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · Pilot 6d03191 | Pilot 34025453 complete · Capture 34029256 and screening 34029264 submitted | Independent review and 136 tests passed on 4125954 · 131 pilot records verified | Diagnose ranking and verification on SCREEN before locking |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
