@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 05:54 UTC** · SD1.2 published and awaiting Rana’s scientific review. All further studies on hold.
+**Checked 2026-12-22 15:30 UTC** · Rana reviewed SD1.2 and authorized only SD1.3. All later studies on hold.
 
 ## Current submission experiments
 
@@ -23,14 +23,15 @@
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
-| SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Awaiting Rana’s scientific review |
+| SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
+| SD1.3 · Candidate scoring | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · roadmap 10f4172 | Implementation and pilot preparation | Pending independent gates | Confirm R and V together, publish and stop |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## SD1.2 scientific handoff
 
-**Awaiting Rana’s scientific review.** [Verified gallery](figures/direction1/sd12-layer13-candidate-trees/) · [Protocol](docs/sd12-layer13-candidate-trees.md) · Run 20261222t035908z-f9aefd20-dd29-4487-abc6-1aebce27fb12 · Frozen 4125954 · Gallery 45a28fd702e633b0cef3df0e3f0c44db5abb9d55.
+**Reviewed by Rana.** [Verified gallery](figures/direction1/sd12-layer13-candidate-trees/) · [Protocol](docs/sd12-layer13-candidate-trees.md) · Run 20261222t035908z-f9aefd20-dd29-4487-abc6-1aebce27fb12 · Frozen 4125954 · Gallery 45a28fd702e633b0cef3df0e3f0c44db5abb9d55.
 
 At zero-based layer 13 of frozen SmolLM2-135M, predict the first unknown greedy token after the known emission on TinyStories. Five paired seeds shared 100,000 fresh validation positions. Estimates show sample SD across seeds. Differences use 95% intervals from 2,000 paired document resamples, recomputing verifier rankings within each draw. TEST stayed sealed.
 

@@ -1,0 +1,14 @@
+protocol: sd13-layer13-candidate-scoring
+layer: 13
+vocab: 49152
+pilot: 715201
+dev: 715211
+seeds: [715221,715227,715231,715237,715241]
+K: [10]
+width: 512
+splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+bootstrap: 2000
+max_rounds: 1
+dev_size: 100000
+recipe: rf
+selection: mean_agreement_precision50_TC_JOINT
