@@ -157,3 +157,10 @@ def test_paired_bootstrap():
         draws.append(y[order[:n]].mean()-y[order[-n:]].mean())
     np.testing.assert_allclose([effect['low'],effect['high']],np.quantile(draws,[.025,.975]))
     assert effect['delta']==pytest.approx(.2)
+
+
+def test_fresh_linear_agreement_forward():
+    net = neural.Linear(3)
+    x = torch.randn(2,3)
+    torch.testing.assert_close(net(x), net.head(x))
+    assert net(x).shape == (2,49152)

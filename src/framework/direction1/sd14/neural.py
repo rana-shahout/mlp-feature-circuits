@@ -43,6 +43,9 @@ class Linear(nn.Module):
         super().__init__()
         self.head = nn.Linear(d,49152)
 
+    def forward(self,x):
+        return self.head(x)
+
     def loss(self,x,y):
         with torch.autocast('cuda',dtype=torch.bfloat16,enabled=x.is_cuda and torch.is_grad_enabled()):
             logits = self.head(x)
