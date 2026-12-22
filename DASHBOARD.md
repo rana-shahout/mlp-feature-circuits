@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 01:07 UTC** · Rana reviewed SD1 and authorized SD1.1 at layer 13 only.
+**Checked 2026-12-22 01:23 UTC** · Rana reviewed SD1 and authorized SD1.1 at layer 13 only.
 
 ## Current submission experiments
 
@@ -22,7 +22,7 @@
 | 6.1B · [transformer-feature-scaling](figures/direction1/transformer-feature-scaling/) | Research manager | Complete | Frozen b95ca90 | 33832078, 33832438, 33832453, 33832482, 33832532 and publication 33832621 completed | 44 successful records and 31 images verified. Handoff 33832626 expected an obsolete audit message. Reconciled the actual passing verdict | Reviewed by Rana |
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
-| SD1.1 · sd11-layer13-temporal-history | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · Pilot a1d6ca5 | 34002152, 34002155, 34002159 | Pilot submitted · 35 tests passed | Verify feasibility and independently review frozen campaign |
+| SD1.1 · sd11-layer13-temporal-history | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · Pilot a1d6ca5 | 34002152, 34002155, 34002159 | Pilot complete · 99 records verified | Independent review before full campaign |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.

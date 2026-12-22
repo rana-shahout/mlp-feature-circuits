@@ -12,3 +12,6 @@ splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL
 base: {kind: RF, leaves: 16384, count: 8, quota: 4, minleaf: 1, all_ids: false, membership: false}
 support: [1,2,5,10,20]
 bootstrap: 2000
+pilot_commit: a1d6ca55cb2288c8418deaa1d02e336903259e88
+samples_hash: d01abfdd3e8199729aee97abb0f207032f5810701bd68ff0c73cf729cacc7fe2
+rounds: {max: 3, stale: 2, fits: 10, target: 0.01}

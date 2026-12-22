@@ -113,9 +113,9 @@ class Session:
         self.record(arm,L,m,kind,recipe,pred,options=options,model_hash=digest(path.with_suffix(".pt")),
                     train_agreement=acc,usage=usage,**info)
 
-    def suffix(self,cfg):
+    def suffix(self,cfg,locked=None):
         for k,s,acc,pred in history.counts(self.load("TRAIN"),self.load("FIT"),
-                data.load(self.root,"TUNE",self.pilot),self.score,self.n,cfg["support"]):
+                data.load(self.root,"TUNE",self.pilot),self.score,self.n,cfg["support"],locked=locked):
             self.record("E",max(0,k-1),"TOKEN",f"suffix-{k}",0,pred,support=s,tune=acc)
 
     def heads(self,arm,L,m):

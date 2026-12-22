@@ -30,7 +30,7 @@ def table(keys,y,queries):
     return np.where(cats[j]==q,counts[j],0),top[j]
 
 
-def counts(train,fit,tune,score,n,support,limit=17):
+def counts(train,fit,tune,score,n,support,limit=17,locked=None):
     """Apply one support threshold throughout the backoff chain for each tuned order."""
     x=np.concatenate([ids(train,n),ids(fit,n)])
     y=np.concatenate([r["y"][:n].numpy() for r in (train,fit)]).astype(np.int64)
@@ -45,5 +45,5 @@ def counts(train,fit,tune,score,n,support,limit=17):
                 mask=freq>=threshold
                 last[a,mask]=rank[mask]
         acc=(last[:,:len(t),0]==t).mean(1)
-        best=int(acc.argmax())
+        best=int(acc.argmax()) if locked is None else support.index(locked[f"suffix-{k}"])
         yield k,support[best],acc.tolist(),last[best,len(t):].copy()
