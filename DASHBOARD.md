@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 02:28 UTC** · Rana reviewed SD1 and authorized SD1.1 at layer 13 only.
+**Checked 2026-12-22 03:55 UTC** · Rana reviewed SD1.1 and authorized only SD1.2 at layer 13.
 
 ## Current submission experiments
 
@@ -22,10 +22,38 @@
 | 6.1B · [transformer-feature-scaling](figures/direction1/transformer-feature-scaling/) | Research manager | Complete | Frozen b95ca90 | 33832078, 33832438, 33832453, 33832482, 33832532 and publication 33832621 completed | 44 successful records and 31 images verified. Handoff 33832626 expected an obsolete audit message. Reconciled the actual passing verdict | Reviewed by Rana |
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
-| SD1.1 · sd11-layer13-temporal-history | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · Pilot a1d6ca5 | Pilot 34002152, 34002155, 34002159 and capture 34004056 complete · Grid 34004084, heads 34004086 and controls 34004090 complete · Development rounds 34008728 and 34009795 complete | Science PASS and 112 tests on f4e662d · 99 pilot records verified | Stop development after round two · Lock 34011626, validation 34011628, paired arrays 34011632 and 34011636, report 34011641, audit 34011645 and publication 34011648 submitted |
+| SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
+| SD1.2 · sd12-layer13-candidate-trees | Research manager | Layer 13 only | Roadmap 81c944e | No submissions | Implementation | Pilot R and V before freezing |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## SD1.1 scientific handoff
+
+**Reviewed by Rana.** [Figures](figures/direction1/sd11-layer13-temporal-history/) · [Protocol](docs/sd11-layer13-temporal-history.md) · Run 20261222t010403z-3436e780-277c-4c4b-9525-65fcf17aa2be · Gallery a83d3c714931070093f9f7c15910a0ebbd941381. Pilot a1d6ca5 jobs 34002152, 34002155, 34002159 verified 99 records. Frozen f4e662d passed independent science and 112 tests. Capture 34004056, grid 34004084, heads 34004086, controls 34004090, improvements 34008728 and 34009795, lock 34011626, validation 34011628, paired arrays 34011632 and 34011636, report 34011641, audit 34011645 and publication 34011648 completed.
+
+Development selected two positions. Combined agreement fell from 45.81% to 41.50% as history grew from two to sixteen. More split candidates raised the two-position result to 46.19%. Increasing the total leaf budget to 65,536 raised it to 47.84% and met the development stop. No third round.
+
+On 100,000 fresh positions, agreement with the first unknown greedy token averaged 50.545 ± 0.102% across five paired fits (sample SD), versus 47.516 ± 0.077% for pooled token history and 50.751 ± 0.071% with current features and the same IDs. Earlier codes accounted for 7.95% of visited splits. Corrections covered 7.26% of positions and regressions 4.23%.
+
+| Contrast | Difference (pp) | 95% document bootstrap (pp) | Positive pairs |
+|---|---:|---:|---:|
+| Primary vs history | +3.029 | [+2.857, +3.198] | 5/5 |
+| Primary vs current | -0.206 | [-0.289, -0.122] | 0/5 |
+| Primary vs raw | +0.718 | [+0.635, +0.808] | 5/5 |
+| Primary vs pooled | -0.321 | [-0.414, -0.223] | 0/5 |
+| Primary vs matched random | +1.285 | [+1.197, +1.375] | 5/5 |
+| Primary vs direct RAW MLP | -3.016 | [-3.200, -2.853] | 0/5 |
+| Primary vs pooled RAW MLP | -3.578 | [-3.745, -3.406] | 0/5 |
+| A vs B | +1.495 | [+1.398, +1.593] | 5/5 |
+| C vs A | -0.206 | [-0.289, -0.122] | 0/5 |
+| B vs Current | -0.540 | [-0.627, -0.452] | 0/5 |
+
+- Temporal evidence unmet.
+- Dictionary advantage unmet.
+- One percentage point over token history met.
+
+One model, one layer and one corpus. The paired intervals resample documents conditional on five seeds. Offline agreement cannot establish generation gains. TEST stayed sealed. Hold SD2. The evidence falls short of a one-point gain with reliable temporal and dictionary benefits together. All later work remains on hold.
 
 ## SD1 scientific handoff
 
