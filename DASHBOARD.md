@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 04:53 UTC** · Rana reviewed SD1.1 and authorized only SD1.2 at layer 13.
+**Checked 2026-12-22 05:54 UTC** · SD1.2 published and awaiting Rana’s scientific review. All further studies on hold.
 
 ## Current submission experiments
 
@@ -23,10 +23,39 @@
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
-| SD1.2 · sd12-layer13-candidate-trees | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · Pilot 6d03191 | Pilot 34025453, capture 34029256, screen 34029264 and rounds 34032706, 34033036, 34033576 complete | Independent review and 136 tests passed on 4125954 · 131 pilot records verified | Development stopped · Lock 34034982, validation 34034992, confirmation 34035015, report 34035025 and audit 34035029 submitted |
+| SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Awaiting Rana’s scientific review |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## SD1.2 scientific handoff
+
+**Awaiting Rana’s scientific review.** [Verified gallery](figures/direction1/sd12-layer13-candidate-trees/) · [Protocol](docs/sd12-layer13-candidate-trees.md) · Run 20261222t035908z-f9aefd20-dd29-4487-abc6-1aebce27fb12 · Frozen 4125954 · Gallery 45a28fd702e633b0cef3df0e3f0c44db5abb9d55.
+
+At zero-based layer 13 of frozen SmolLM2-135M, predict the first unknown greedy token after the known emission on TinyStories. Five paired seeds shared 100,000 fresh validation positions. Estimates show sample SD across seeds. Differences use 95% intervals from 2,000 paired document resamples, recomputing verifier rankings within each draw. TEST stayed sealed.
+
+**R · Ranking.** On SCREEN the forest beat suffix counts on first choice (43.52% versus 41.99%) and coverage at all four list sizes. The top-one ordering reversed on VAL (46.731% versus 47.327%). The locked ten-token forest list covered 81.998%. The current transcoder (TC) tree picked 58.298% of covered targets for 47.803 ± 0.040% overall agreement. It corrected 1.331% of prefixes and spoiled 0.259%. The direct full-vocabulary MLP reached 53.558%. The gain over the strongest locked token-only control missed the one-point goal.
+
+**V · Forwarding.** The gate retained the original forest proposal or abstained. At half forwarding it reached 71.031 ± 0.143% precision and 75.999% recall. Per 100 prefixes it forwarded 35.516 correct and 14.484 incorrect proposals, discarding 11.216 correct and 38.784 incorrect ones. The TUNE median threshold forwarded 50.207% on VAL at 70.913% precision. Ten-bin calibration error was 3.506 points versus 0.396 for the history gate. Matched TC MLP precision reached 75.109%.
+
+| Locked tree contrast | Difference (pp) | 95% interval (pp) | Positive pairs |
+|---|---:|---:|---:|
+| R vs original ranking | +1.072 | +1.006 to +1.135 | 5/5 |
+| R vs history reranker, K=50 | +0.379 | +0.295 to +0.463 | 5/5 |
+| R vs matched RAW | +0.140 | +0.105 to +0.174 | 5/5 |
+| R vs matched random | +0.234 | +0.199 to +0.270 | 5/5 |
+| V vs confidence | +3.200 | +3.062 to +3.333 | 5/5 |
+| V vs history gate | +1.807 | +1.677 to +1.940 | 5/5 |
+| V vs matched RAW | +0.824 | +0.735 to +0.919 | 5/5 |
+| V vs matched random | +1.078 | +0.993 to +1.177 | 5/5 |
+
+**Development.** Additional TRAIN frequency estimates helped both V and its history control, narrowing the margin. Repeating score and support columns increased the chance of testing them at a split and raised V precision from 65.161% to 66.748%. Extra reranker corrections came with more regressions. Eight-example minimum leaf support failed to improve either winner. The selection lock retained the initial R tree and the second-round V tree.
+
+**Example.** After “Why don't you tell me what you found inside” and the known “ the”, the dense target was “ box”. The reranker kept “ house” at rank one despite the target being present. The verifier gave “ house” a score of 0.1914 and discarded it.
+
+**Recommendation.** Prioritize studying the verifier’s precision versus correct proposals lost. Keep later stages on hold. TC beat RAW and random under the matched tree criteria. TC also received supervision on TRAIN, and only the first candidate’s identity reached the selected rank predictor. This single-model offline comparison cannot establish a speedup or exact decoding. Forwarded tokens still need a dense check.
+
+**Provenance.** Pilot 34025453 (6d03191), capture 34029256, SCREEN 34029264, improvements 34032706, 34033036 and 34033576, lock 34034982, validation 34034992, confirmation array 34035015, report 34035025, audit 34035029 and publication 34044053 completed. Independent science and 136 tests passed on the identical frozen revision. Sealed replay verified 356 records and all three figure pairs.
 
 ## SD1.1 scientific handoff
 
