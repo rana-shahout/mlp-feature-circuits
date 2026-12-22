@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Predicting one greedy token from layer 13](direction1/sd1-layer13-token-trees/) | SmolLM2-135M · TinyStories · Offline classification | 2026-12-21 | Completed |
 | [Replacing SmolLM2’s layer 13 MLP](direction1/transformer-local-mlp-l13/) | TinyStories · Zero-based layer 13 only | 2026-12-21 | Completed |
 | [Rank, feature width and transfer](direction1/transformer-feature-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
 | [Data scaling across 30 layers](direction1/transformer-data-scaling/) | SmolLM2-135M on TinyStories | 2026-12-20 | Completed |
