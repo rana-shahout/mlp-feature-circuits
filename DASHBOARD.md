@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 20:47 UTC** · Rana reviewed SD1.3 and authorized SD1.4 only. Later studies remain on hold.
+**Checked 2026-12-22 21:17 UTC** · Rana reviewed SD1.3 and authorized SD1.4 only. Later studies remain on hold.
 
 ## Current submission experiments
 
@@ -25,7 +25,7 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| SD1.4 · Site and width scoring | Research manager | Five independent sites | [Protocol](docs/sd14-layer-width-scoring.md) · fb0495c | Pilot 34134952 stopped at linear diagnostic · recovery 34136112 passed 73 routes | Independent checks pending | Confirm locked comparisons, publish and stop |
+| SD1.4 · Site and width scoring | Research manager | Five independent sites | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 | Pilot recovery 34136112, capture 34136718 and SCREEN 34136725 passed | Science PASS, 156 tests, lock 34139568 retained 13, 24, 29, final | Validation 34139605 → lists 34139622 → 20 fits 34139998 → report 34140016 → audit 34140046. Publish and stop |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
