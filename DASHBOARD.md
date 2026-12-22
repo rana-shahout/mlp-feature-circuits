@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 00:11 UTC** · SD1 published and awaiting Rana’s scientific review. All further studies on hold.
+**Checked 2026-12-22 01:00 UTC** · Rana reviewed SD1 and authorized SD1.1 at layer 13 only.
 
 ## Current submission experiments
 
@@ -21,20 +21,21 @@
 | 6.1A · [transformer-data-scaling](figures/direction1/transformer-data-scaling/) | Research manager | Validation only | 62e7308 | 33737754,33738622,33738640,33738645,33738648,33738651,33738677 completed | Independent audits and gallery 4321c67 verified | Reviewed by Rana |
 | 6.1B · [transformer-feature-scaling](figures/direction1/transformer-feature-scaling/) | Research manager | Complete | Frozen b95ca90 | 33832078, 33832438, 33832453, 33832482, 33832532 and publication 33832621 completed | 44 successful records and 31 images verified. Handoff 33832626 expected an obsolete audit message. Reconciled the actual passing verdict | Reviewed by Rana |
 | 6.2A · [transformer-local-mlp-l13](docs/transformer-local-mlp-l13.md) | Research manager | Layer 13 only | Frozen 98e9959 | [Published](figures/direction1/transformer-local-mlp-l13) at aeee58c | Independent science, testing, audit and replay passed | Reviewed by Rana |
-| SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Awaiting Rana’s scientific review |
+| SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
+| SD1.1 · sd11-layer13-temporal-history | Research manager | Layer 13 only | Roadmap cf2ae88 | No submissions yet | Implementation | Test histories, pilot and freeze |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## SD1 scientific handoff
 
-**Awaiting Rana’s scientific review.** [Verified figures](figures/direction1/sd1-layer13-token-trees) · [Protocol](docs/sd1-layer13-token-trees.md) · Run `20261221t200748z-6b7bd6d3-f6a0-482a-af51-60c5bbba34d2`. Source `03c13d8`, gallery `94bcd55e`. Pilot 33968368, 33968372 and 33968381 passed. Capture 33971316, encoder screening 33971321, tree scaling 33971327, lock 33971338, validation 33971347, neural 33971411, trees 33971419, report 33971423 and audit 33971447 completed. Publication 33971454 failed on an array ID lookup and Slurm canceled dependent handoff 33988318. Publisher fix 4d09b6f passed 37 tests. The recovery replay and publication ran under CPU allocation 33995039. Rana approved moving only the two pending CPU tree arrays to mit_preemptable. Independent reviewers checked the identical source, 77 tests and sealed evidence.
+**Reviewed by Rana.** [Verified figures](figures/direction1/sd1-layer13-token-trees) · [Protocol](docs/sd1-layer13-token-trees.md) · Run `20261221t200748z-6b7bd6d3-f6a0-482a-af51-60c5bbba34d2`. Source `03c13d8`, gallery `94bcd55e`. Pilot 33968368, 33968372 and 33968381 passed. Capture 33971316, encoder screening 33971321, tree scaling 33971327, lock 33971338, validation 33971347, neural 33971411, trees 33971419, report 33971423 and audit 33971447 completed. Publication 33971454 failed on an array ID lookup and Slurm canceled dependent handoff 33988318. Publisher fix 4d09b6f passed 37 tests. The recovery replay and publication ran under CPU allocation 33995039. Rana approved moving only the two pending CPU tree arrays to mit_preemptable. Independent reviewers checked the identical source, 77 tests and sealed evidence.
 
 - Direct diagnostic A reached 46.31% greedy agreement with the TC forest. Observed-label training gave 36.14% agreement and improved story accuracy from 25.62% to 28.91%. The arms selected different forest sizes. Direct agreement earns no proposal credit.
 - On 100,000 fresh positions, the locked first-unknown-token TC 512 forest (8 trees, 16,384 total leaf cap) reached 49.359% ± 0.180 pp across five paired seeds and 74.046% top-five coverage. RAW scored 49.335%, pooled RAW 49.501% and the locked three-token history 54.031%. Paired document 95% intervals for TC minus RAW and history were -0.047 to +0.096 and -4.933 to -4.416 pp. Wins were 3/5 and 0/5. The feature advantage criterion failed.
 - Removing the known emission reduced TC forest agreement to 33.17%. Direct pooled MLP reached 58.35%. The neural and history controls beat the forest. A single offline proposal says nothing about accepted lengths or generation speed. TEST stayed sealed.
 
-**Recommendation** Defer expansion of the tree approach. Retain the direct MLP and token history as comparators if Rana authorizes SD2. No subsequent study is authorized.
+**Recommendation** Defer expansion of the tree approach. Retain the direct MLP and token history as comparators if Rana authorizes SD2. SD2 remains on hold.
 
 ## Phase 6.2A scientific handoff
 
