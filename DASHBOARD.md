@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 17:46 UTC** · SD1.3 published and awaiting Rana’s scientific review. All later work on hold.
+**Checked 2026-12-22 20:36 UTC** · Rana reviewed SD1.3 and authorized SD1.4 only. Later studies remain on hold.
 
 ## Current submission experiments
 
@@ -24,14 +24,15 @@
 | SD1 · [sd1-layer13-token-trees](docs/sd1-layer13-token-trees.md) | Research manager | Layer 13 only | Frozen 03c13d8 | [Published](figures/direction1/sd1-layer13-token-trees) at 94bcd55e | Independent science, testing, audit and gallery replay passed | Reviewed by Rana |
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
-| SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Awaiting Rana’s scientific review |
+| SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
+| SD1.4 · Site and width scoring | Research manager | Five independent sites | [Protocol](docs/sd14-layer-width-scoring.md) · fb0495c | Preparing pilot | Independent checks pending | Confirm locked comparisons, publish and stop |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## SD1.3 scientific handoff
 
-**Awaiting Rana’s scientific review.** [Gallery](figures/direction1/sd13-layer13-candidate-scoring/) · [Protocol](docs/sd13-layer13-candidate-scoring.md) · Run 20261222t153213z-56283c7a-592e-46a7-88f4-59ab081b34e5 · Frozen 363757096ab9756110a7f6ceaf78237d2d0bf141 · Gallery d877d027facbf0e7d266c566bfefae11a38524fe
+**Reviewed by Rana.** [Gallery](figures/direction1/sd13-layer13-candidate-scoring/) · [Protocol](docs/sd13-layer13-candidate-scoring.md) · Run 20261222t153213z-56283c7a-592e-46a7-88f4-59ab081b34e5 · Frozen 363757096ab9756110a7f6ceaf78237d2d0bf141 · Gallery d877d027facbf0e7d266c566bfefae11a38524fe
 
 Pilot 34100170, capture reuse 34100891, development 34100952, targeted round 34102916, lock 34102955, fresh validation 34103045, five fits 34103110, report 34103131, independent audit 34103161 and managed publication 34111654 all completed with exit 0. Review reproduced 34 contrasts and checked 109 rows and three figure pairs.
 

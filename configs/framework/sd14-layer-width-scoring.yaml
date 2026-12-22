@@ -1,0 +1,15 @@
+protocol: sd14-layer-width-scoring
+sites: ['13','19','24','29','final']
+vocab: 49152
+pilot: 716201
+dev: 716211
+seeds: [716221,716227,716231,716237,716241]
+K: 10
+width: 512
+widths: [1,2,4,8,16,32,64,128]
+ranks: [1,4,16,32]
+targets: {R: 0.53, V: 0.74}
+splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
+bootstrap: 2000
+dev_size: 100000
+folds: 2
