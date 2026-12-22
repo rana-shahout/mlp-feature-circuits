@@ -8,3 +8,6 @@ K: [5,10,20,50]
 width: 512
 splits: {TRAIN: 500000, SELECT: 8192, FIT: 500000, TUNE: 8192, SCREEN: 8192, VAL: 100000}
 bootstrap: 2000
+pilot_commit: 6d03191718a7e34254384a66438ef3dc7de654c2
+samples_hash: 036428673cd1badc002cff47912f0cb7f953990f2c54ee6db8658cf9dadfcf80
+max_rounds: 3

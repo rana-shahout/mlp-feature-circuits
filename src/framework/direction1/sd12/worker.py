@@ -1,5 +1,6 @@
 """Layer 13 offline candidate experiments. Each example is a whole prefix."""
 import os
+import hashlib
 import sys
 from pathlib import Path
 
@@ -80,10 +81,46 @@ def references(root,folder,seed,n,pilot,train,fit,score,tc):
         def view(x):
             h=neural.transform(tc,x) if m=="TC" else x["h"]
             return trees.design(h,np.arange(len(h)),x["history"],b[x["b"]],"A",2)
-        forest=trees.fit(view(ds),ds["y"],"RF",1024 if pilot else 65536,8,seed,quota=12)
-        atomic(folder/(m+".pt"),lambda p:torch.save(forest,p))
+        model=folder/(m+".pt")
+        checksum=model.with_suffix(".sha256")
+        if checksum.exists():
+            if checksum.read_text()!=digest(model):
+                raise ValueError("Reference drift")
+            forest=torch.load(model,weights_only=False,map_location="cpu")
+        else:
+            forest=trees.fit(view(ds),ds["y"],"RF",1024 if pilot else 65536,8,seed,quota=12)
+            atomic(model,lambda p:torch.save(forest,p))
+            atomic(checksum,lambda p:p.write_text(digest(model)))
         results[m]=trees.predict(forest,view(score))[:,0]
     return results
+
+
+def upstream(train,query,ids):
+    """TRAIN frequencies conditional on b and on the last processed ID with b."""
+    result=[]
+    def key(z,length):
+        x=np.asarray(z["b"],dtype=np.int64)
+        if length:
+            x=x+49152*np.asarray(z["history"][:,-1],dtype=np.int64)
+        return x
+    for length in (0,1):
+        a=key(train,length)
+        b=key(query,length)
+        pairs=np.sort(a*49152+np.asarray(train["y"]))
+        sorted_a=np.sort(a)
+        total=np.searchsorted(sorted_a,b,"right")-np.searchsorted(sorted_a,b)
+        rate=np.empty(ids.shape,np.float32)
+        for j in range(ids.shape[1]):
+            x=b*49152+ids[:,j]
+            rate[:,j]=(np.searchsorted(pairs,x,"right")-np.searchsorted(pairs,x))/np.maximum(total,1)
+        result.extend([np.log1p(total),rate])
+    return np.column_stack(result).astype(np.float32)
+
+
+def families(kind):
+    if kind=="evidence":
+        return ["evidence","evidence_affine","evidence_mlp"]
+    return [kind]
 
 
 def study(root,n,seed,cfg,pilot=False,lock=None,variant=None):
@@ -100,11 +137,17 @@ def study(root,n,seed,cfg,pilot=False,lock=None,variant=None):
     offsets=np.cumsum([0]+[len(x["b"]) for x in parts])
     query={k:torch.cat([p[k] for p in parts]) for k in ("history","b","doc")}
     cache=folder/"lists.npz"
-    if not cache.exists():
+    provenance=dict(n=n,seed=seed,roles={})
+    for role,d in zip(("TRAIN","FIT","TUNE","VAL" if final else "SCREEN"),[train]+parts):
+        h=hashlib.sha256()
+        for field in ("doc","index","history","b")+(("y",) if role=="TRAIN" else ()):
+            h.update(d[field].numpy().tobytes())
+        provenance["roles"][role]=h.hexdigest()
+    if not (folder/"lists.json").exists():
         generated=generate.generate(train,query,seed,pilot)
         arrays={m+str(i):a for m,values in generated.items() for i,a in enumerate(values)}
-        save_json(folder/"lists.json",dict(sha=save_arrays(cache,**arrays)))
-    if read_json(folder/"lists.json")["sha"]!=digest(cache):
+        save_json(folder/"lists.json",dict(sha=save_arrays(cache,**arrays),provenance=provenance))
+    if read_json(folder/"lists.json")!=dict(sha=digest(cache),provenance=provenance):
         raise ValueError("Changed proposals")
     with np.load(cache) as z:
         lists={m:tuple(z[m+str(i)] for i in range(3)) for m in ("forest","suffix")}
@@ -116,8 +159,20 @@ def study(root,n,seed,cfg,pilot=False,lock=None,variant=None):
     records=[]
     def emit(name,result,**arrays):
         row=dict(id=name,seed=seed,n=n,sha=save_arrays(folder/(name+".npz"),**arrays),**result)
+        save_json(folder/(name+".json"),row)
         records.append(row)
         print(name,row.get("agreement",row.get("50")),flush=True)
+    def restored(name):
+        f=folder/(name+".json")
+        if not f.exists():
+            return False
+        row=read_json(f)
+        if (row["id"]!=name or row["seed"]!=seed or row["n"]!=n or
+            row["sha"]!=digest(folder/(name+".npz")) or
+            ("diag" in row and row["diag"]["sha"]!=digest(folder/(name+".joblib")))):
+            raise ValueError("Changed fit "+name)
+        records.append(row)
+        return True
     if not variant:
         for name,p in references(root,folder,seed,n,pilot,train,fit,score,paths["TC"]).items():
             emit("direct-"+name,dict(agreement=float((p==y).mean())),pred=p)
@@ -129,7 +184,10 @@ def study(root,n,seed,cfg,pilot=False,lock=None,variant=None):
             emit("original-"+source,dict(agreement=float((ids[i:,0]==y).mean())),pred=ids[i:,0])
         tasks=[("R",k) for k in cfg["K"]]+[("V",1)]
         for task,k in tasks:
-            if final and (source,k)!=(lock[task]["source"],lock[task]["k"]):
+            extra_only=final and (source,k)!=(lock[task]["source"],lock[task]["k"])
+            token_prefix=f"{task}-{source}-{k}-history-"
+            extra_kind=lock["token"][len(token_prefix):] if final and lock["token"].startswith(token_prefix) else None
+            if extra_only and not extra_kind:
                 continue
             if variant and (source,k)!=tuple(variant["targets"][task]):
                 continue
@@ -145,16 +203,35 @@ def study(root,n,seed,cfg,pilot=False,lock=None,variant=None):
                         ("majority",np.full(len(ids),float(labels[0].mean()>=.5)))):
                     cut=float(np.quantile(s[offsets[1]:i],.5))
                     emit("baseline-"+source+"-"+name,rates(s[i:],truth,keys,cut),s=s[i:])
+            kinds=families(variant["kind"]) if variant else ["rf","affine","mlp"]
+            if final:
+                kinds=list(dict.fromkeys(kinds+families(lock[task]["kind"])))
+            enriched=None
             for rep in REPS:
+                routes=[] if extra_only else list(kinds)
+                if rep=="history" and extra_kind and extra_kind not in routes:
+                    routes.append(extra_kind)
+                if not routes:
+                    continue
                 xs=[inputs(p,table,ids[a:b,:k],scores[a:b,:k],support[a:b],bank)
                     for p,bank,a,b in zip(parts,banks[rep],offsets,offsets[1:])]
-                kinds=[variant["kind"]] if variant else ["rf","affine","mlp"]
-                if final:
-                    kinds=list(dict.fromkeys(kinds+[lock[task]["kind"]]))
-                for kind in kinds:
+                for kind in routes:
                     name=f"{task}-{source}-{k}-{rep}-{kind}"
+                    if restored(name):
+                        continue
                     ck=folder/(name+".joblib")
-                    prob,tprob,diag=heads.fit(ck,xs,labels[:2],seed,2 if binary else k+1,kind,pilot)
+                    design=xs
+                    actual=kind
+                    if kind.startswith("evidence"):
+                        if enriched is None:
+                            enriched=upstream(train,query,ids[:,:k])
+                        design=[np.column_stack([x,enriched[a:b]]) for x,a,b in zip(xs,offsets,offsets[1:])]
+                        actual=kind.split("_")[1] if "_" in kind else "rf"
+                    if kind=="focus":
+                        design=[np.column_stack([x,np.tile(x[:,128:129+k],(1,8))]) for x in xs]
+                        actual="rf"
+                    prob,tprob,diag=heads.fit(ck,design,labels[:2],seed,2 if binary else k+1,actual,pilot)
+                    del design
                     meta=dict(source=source,k=k,rep=rep,kind=kind,task=task,diag=diag)
                     if binary:
                         cut=float(np.quantile(tprob[:,1],.5))
