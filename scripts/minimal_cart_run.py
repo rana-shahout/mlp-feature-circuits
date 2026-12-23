@@ -48,7 +48,7 @@ def save(meta):
         if label in text:
             text = "\n".join(row if line.startswith(label) else line for line in text.splitlines()) + "\n"
         else:
-            title = ("## Direction 1 — VR1 verification and reuse" if meta["protocol"]=="vr1-verification-reuse"
+            title = ("## Direction 1 — SDV1 direct verifiers" if meta["protocol"]=="sdv1-transformer-raw" else "## Direction 1 — VR1 verification and reuse" if meta["protocol"]=="vr1-verification-reuse"
                      else "## Direction 1 — SD1.1 temporal history" if meta["protocol"]=="sd11-layer13-temporal-history"
                      else "## Direction 1 — SD1 layer 13 token trees" if meta["protocol"]=="sd1-layer13-token-trees"
                      else "## Direction 1 — Layer 13 local replacement" if meta["protocol"]=="transformer-local-mlp-l13"

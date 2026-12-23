@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-23 14:03 UTC** · VR1 published and awaiting Rana’s scientific review. All later studies on hold.
+**Checked 2026-12-23 15:31 UTC** · Rana reviewed VR1. Only SDV1 is authorized.
 
 ## Current submission experiments
 
@@ -25,7 +25,8 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| VR1 · [Verification and reuse](figures/direction1/vr1-verification-reuse/) | Research manager | Both endpoints complete, five paired seeds | [Protocol](docs/vr1-verification-reuse.md) · 509a964 · gallery 18cbd2b | [Evidence](#vr1-scientific-handoff) | Science PASS, 105 tests and independent sealed audit | Awaiting Rana’s scientific review |
+| SDV1 · Transformer drafter | Research manager | Authorized, preflight | [Protocol](docs/sdv1-transformer-raw.md) | Pending | Independent checks required | Establish RAW baselines |
+| VR1 · [Verification and reuse](figures/direction1/vr1-verification-reuse/) | Research manager | Both endpoints complete, five paired seeds | [Protocol](docs/vr1-verification-reuse.md) · 509a964 · gallery 18cbd2b | [Evidence](#vr1-scientific-handoff) | Science PASS, 105 tests and independent sealed audit | Reviewed by Rana |
 | SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Reviewed by Rana |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
@@ -33,7 +34,7 @@ Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed a
 
 ## VR1 scientific handoff
 
-**Awaiting Rana’s scientific review.** [Verification](figures/direction1/vr1-verification-reuse/verifier.png) · [Reuse](figures/direction1/vr1-verification-reuse/reuse.png) · [Protocol](docs/vr1-verification-reuse.md) · [Configuration](configs/framework/vr1-verification-reuse.yaml) · ORCD run `20261223t032425z-293b1f88-c46a-4786-aed9-5944b0ca4ea5`
+**Reviewed by Rana.** [Verification](figures/direction1/vr1-verification-reuse/verifier.png) · [Reuse](figures/direction1/vr1-verification-reuse/reuse.png) · [Protocol](docs/vr1-verification-reuse.md) · [Configuration](configs/framework/vr1-verification-reuse.yaml) · ORCD run `20261223t032425z-293b1f88-c46a-4786-aed9-5944b0ca4ea5`
 
 **Finding.** The layer 13 JOINT code preserved more information than TC for all three unseen tasks at width 16. Only Repeat reached 80% reliably, and logistic regression solved it on every representation. No representation supported a qualifying three-program collection. Summing its complexity would be misleading. RAW alone qualified with CART on Repeat (128-leaf cap). Every representation also qualified with a width-4 MLP there.
 

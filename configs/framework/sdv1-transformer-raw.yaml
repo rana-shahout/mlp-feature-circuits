@@ -1,0 +1,92 @@
+protocol: sdv1-transformer-raw
+models:
+- dir: smollm2-135m-93efa2f
+  revision: 93efa2f097d58c2a74874c7e644dbc9b0cee75a2
+  files:
+    config.json: 1d556eab73b69c7f11f64c557a2f9c6f440bd4c6b89bb2584a6b498c92603843
+    generation_config.json: 2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059
+    merges.txt: 0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510
+    model.safetensors: 80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1
+    special_tokens_map.json: e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3
+    tokenizer.json: 9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c
+    tokenizer_config.json: 4bb9af56a342753d39374f4016a16574cab299fe088e896f425ce3c433f61424
+    vocab.json: 82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79
+- dir: smollm2-1.7b-effd688
+  revision: effd688a12921b4cc83e3312b6feb579f70f9c71
+  files:
+    config.json: 33397f6af8090f7290f27ce6fb1cd23a95fd0915a5c648dfd10b6002aaf7fc48
+    generation_config.json: 2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059
+    merges.txt: 0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510
+    model.safetensors: 1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0
+    special_tokens_map.json: e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3
+    tokenizer.json: 9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c
+    tokenizer_config.json: 4bb9af56a342753d39374f4016a16574cab299fe088e896f425ce3c433f61424
+    vocab.json: 82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79
+precision: float32
+prompt: 32
+limit: 16
+block: 4
+batch: 32
+counts:
+  smoke: 32
+  fit: 1024
+  tune: 256
+  cal: 512
+  eval: 1024
+seeds:
+- 73101
+- 73103
+- 73109
+- 73121
+- 73127
+development: 73100
+bootstrap:
+- 73199
+- 1000
+retention: 0.95
+layers:
+- 0
+- 1
+- 2
+- 3
+- 4
+- 5
+- 6
+- 7
+- 8
+- 9
+- 10
+- 11
+- 12
+- 13
+- 14
+- 15
+- 16
+- 17
+- 18
+- 19
+- 20
+- 21
+- 22
+- 23
+- 24
+- 25
+- 26
+- 27
+- 28
+- 29
+widths:
+- 16
+- 64
+leaves: 32
+penalties:
+- 0.0001
+- 0.001
+- 0.01
+- 0.1
+- 1.0
+lrs:
+- 0.00075
+- 0.003
+epochs: 20
+patience: 4
