@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Where do features simplify candidate scoring?](direction1/sd14-layer-width-scoring/) | Frozen SmolLM2-135M · TinyStories · Independent activation sites | 2026-12-23 | Completed |
 | [Can one scorer rank candidates and screen the original proposal?](direction1/sd13-layer13-candidate-scoring/) | Frozen SmolLM2-135M · TinyStories · Layer 13 | 2026-12-22 | Completed |
 | [Can layer 13 features select or screen a draft token?](direction1/sd12-layer13-candidate-trees/) | SmolLM2-135M · TinyStories · Offline greedy proposals | 2026-12-22 | Completed |
 | [Does feature history help predict one unknown token?](direction1/sd11-layer13-temporal-history/) | SmolLM2-135M · TinyStories · Layer 13 | 2026-12-22 | Completed |
