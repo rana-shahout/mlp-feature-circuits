@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-23 15:31 UTC** · Rana reviewed VR1. Only SDV1 is authorized.
+**Checked 2026-12-23 17:05 UTC** · Rana reviewed VR1. SDV1 published and awaiting Rana’s scientific review. All further work on hold.
 
 ## Current submission experiments
 
@@ -25,12 +25,36 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| SDV1 · Transformer drafter | Research manager | Development only, layer 1 locked on TUNE | [Protocol](docs/sdv1-transformer-raw.md) | 34261479.1, 34274813, 34275669, 34278108 | Science PASS and 98 tests, 32 exact smoke outputs | Review [one matched scaling round](configs/framework/sdv1-transformer-raw-r1.yaml) before calibration |
+| SDV1 · Transformer drafter | Research manager | Published at f9bbbcc, awaiting Rana’s scientific review | [Protocol](docs/sdv1-transformer-raw.md) · 402d891 | 34261479.1, 34274813, 34275669, 34278108, 34282242, 34284495, 34286216, 34287277 | Science PASS, 112 tests, independent audit and gallery verified | [Scientific handoff](#sdv1-scientific-handoff) · STOP |
 | VR1 · [Verification and reuse](figures/direction1/vr1-verification-reuse/) | Research manager | Both endpoints complete, five paired seeds | [Protocol](docs/vr1-verification-reuse.md) · 509a964 · gallery 18cbd2b | [Evidence](#vr1-scientific-handoff) | Science PASS, 105 tests and independent sealed audit | Reviewed by Rana |
 | SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Reviewed by Rana |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## SDV1 scientific handoff
+
+**Awaiting Rana’s scientific review.** [Gallery](figures/direction1/sdv1-transformer-raw/) · [Protocol](docs/sdv1-transformer-raw.md) · ORCD run `20261223t153301z-29103680-e25f-4e84-9b89-6ca2aa2ff936`.
+
+SmolLM2-135M drafted up to four tokens. SmolLM2-1.7B verified each prefix. All 2,848 outputs matched target-only greedy decoding token for token, including the smoke test. Independent checks covered all 89 shards and 68,801 proposal positions, including masked tails. The cache preserves normalized MLP inputs and writes from all 30 layers, final states and aligned proposal records. TEST stayed sealed.
+
+Across 1,024 evaluation stories, 10,259 of 15,307 eligible proposals matched. Conditional agreement at steps 1–4 was 67.33%, 65.75%, 67.07% and 68.98%. The target accepted 1.521 draft tokens per round across 6,743 rounds, excluding corrections and bonuses.
+
+Layer 1 won the 30-layer TUNE screen at width 16. One development round adjusted group scaling and regularization after wide inputs overfit. Mean all-input width-16 TUNE binary cross-entropy fell from 0.5816 to 0.4977. Selection preceded calibration. A single screening seed limits claims about layer ranking.
+
+| Verifier | Wrong filtered per 100 eligible | Correct retained | Seeds at ≥95% |
+| --- | ---: | ---: | ---: |
+| Confidence | 7.54 | 95.29% | Fixed |
+| Common fields CART | 8.12 | 95.17% | One fit |
+| Layer 1 MLP 16 | 8.11 ± 0.28 | 94.78% | 1/5 |
+| All inputs MLP 16 | 7.96 ± 0.18 | 95.02% | 3/5 |
+| All writes MLP 64 | 8.12 ± 0.17 | 95.16% | 4/5 |
+
+Values after ± are sample SD across seeds. At width 16, all inputs filtered 0.154 fewer mistakes per 100 than layer 1 (paired 95% document bootstrap interval −0.447 to +0.128 for all minus single). The difference from confidence was +0.418 [−0.069, +0.863]. Neither comparison establishes a reliable gain.
+
+Only the width-64 all-write MLP reached the retention target in four seeds. It removed about 24.6% of wrong proposals, lost 3.24 correct proposals per 100, forwarded 88.64% and achieved 71.95% precision. Common fields alone matched its filtering rate to two decimals. Fixed-round accepted length fell to 1.385 with this MLP and 1.395 with confidence. Offline replay cannot establish generation speed or generalization beyond short TinyStories continuations.
+
+The baselines are ready for a controlled feature comparison if authorized. Require any simpler program to compete with common fields and scaled RAW controls while preserving retention across seeds and accepted length. Stop here for Rana.
 
 ## VR1 scientific handoff
 
