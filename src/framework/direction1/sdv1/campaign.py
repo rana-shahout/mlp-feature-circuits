@@ -20,7 +20,8 @@ def verify(raw,stage):
 
 
 def replay(raw,bundle,full=True):
-    for st in ['prepare','smoke','development','fit','held','measure']:
+    from . import balanced
+    for st in ['prepare','smoke','development','fit','balance','held','measure']:
         verify(raw,st)
     # Independent replay derives calibration and evaluation scores directly from
     # the frozen checkpoints. Never change the tuning lock or any cutoff.
@@ -33,13 +34,34 @@ def replay(raw,bundle,full=True):
             d=data.load(raw,role)
             inputs={k:d[k] for k in data.FIELDS if k not in ('doc','round')}
             with np.load(raw/(role+'.npz')) as f:
-                for i,(meta,values) in enumerate(fit.predict(raw,inputs)):
+                for i,(meta,values) in enumerate(balanced.predict(raw,inputs)):
                     np.testing.assert_allclose(values,f['p'+str(i)],atol=2e-6,rtol=2e-6)
             del inputs,d
     from . import report
     bundle.mkdir(exist_ok=True,parents=True)
     evaluate.summarize(raw,bundle)
     report.render(bundle)
+    rows=read(raw/'balanced.json')['records']
+    tune=[]
+    for rec in rows:
+        base=rec['original']
+        alt=rec['alternative']
+        if alt is None:
+            continue
+        tune.append(dict(rep=base['rep'],family=base['family'],size=base['size'],seed=base['seed'],
+                         original_bce=base['tune_bce'],alternative_bce=alt['tune_bce'],
+                         original_filtered=base['tune_filtered'],alternative_filtered=alt['tune_filtered'],
+                         choice=rec['choice']))
+    evaluate.table(bundle/'development.csv',tune)
+    with (bundle/'SUMMARY.md').open('a') as f:
+        f.write("\n## FIT and TUNE development round 1\n\n")
+        f.write("Early overfitting of the all-layer inputs motivated one matched activation-group "
+                "rescaling option for every retained activation logistic and MLP head. "
+                "The original layer choice stayed fixed. Shared-only scaling is the identity and "
+                "CART uses the original coordinates. Selection used lower TUNE loss within each "
+                "setting and seed, preferring converged logistic fits. "
+                "See [paired development outcomes](development.csv).\n")
+
 
 
 def main(raw,stage):
@@ -53,6 +75,11 @@ def main(raw,stage):
         seal(raw,stage,['prompts.npz','prompts.json'])
         return
     verify(raw,'prepare')
+    if stage in ('balance','held','measure'):
+        check(sha(raw/'round1.yaml')==meta['round1_sha256'],'Round plan')
+    if stage in ('held','measure'):
+        verify(raw,'balance')
+        check(read(raw/'selection.json')['balanced']==sha(raw/'balanced.json'),'Round selection')
     if stage in ('smoke','development','held'):
         import torch
         if stage=='held':
@@ -78,6 +105,15 @@ def main(raw,stage):
         verify(raw,'development')
         fit.run(raw)
         seal(raw,stage,['lock.json'])
+    elif stage=='balance':
+        from . import balanced
+        verify(raw,'development')
+        verify(raw,'fit')
+        check(not (raw/'traces'/'held').exists() and not (raw/'traces'/'eval').exists()
+              and not (raw/'traces'/'cal').exists(), 'Closed development')
+        balanced.run(raw)
+        balanced.verify(raw)
+        seal(raw,stage,['balanced.json','round1.yaml'])
     elif stage=='measure':
         verify(raw,'held')
         verify(raw,'fit')

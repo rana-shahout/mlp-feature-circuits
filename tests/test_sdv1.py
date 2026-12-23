@@ -8,7 +8,7 @@ import pytest
 import torch
 from torch import nn
 
-from src.framework.direction1.sdv1 import data, evaluate, fit, prompts, trace
+from src.framework.direction1.sdv1 import balanced, data, evaluate, fit, prompts, trace
 
 
 @pytest.mark.parametrize("draft,target,budget,tokens,eligible,hits,bonus", [
@@ -291,7 +291,8 @@ def test_threshold_lock_and_paired_document_bootstrap(tmp_path,monkeypatch):
             m=dict(rep=name,seed=seed,family='mlp' if seed else 'score',size=16 if seed else 0)
             yield m,(s if split[-1]=='eval' else np.full(n,.5))
     monkeypatch.setattr(evaluate,"load",load)
-    monkeypatch.setattr(fit,"predict",predict)
+    monkeypatch.setattr(balanced,"predict",predict)
+    data.save(tmp_path/"balanced.json",dict(best=10))
     data.save(tmp_path/'lock.json',dict(best=10,screen=[
         dict(layer=j,tune_filtered=int(j==10),tune_retention=1.) for j in range(30)]))
     evaluate.score_stage(tmp_path,'cal')

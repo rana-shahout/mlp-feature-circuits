@@ -25,3 +25,7 @@ Primary contrast is all inputs minus the locked single input at width 16. Includ
 ## Operations
 
 Use scripts/sdv1_run.py through scripts/workspace_views.py --after. Pin the committed archive per stage, hash each shard and checkpoint, and keep evaluation decisions and audit-only columns separate. Review the smoke before development, FIT and TUNE before held data, and sealed results before managed publication. Hold out-of-scope work. Reconcile accounting and recover only missing verified work. Preserve the local bundle and publish agreement and filtering figures.
+
+## Development round 1
+
+The [development record](../configs/framework/sdv1-transformer-raw-r1.yaml) freezes a matched scale adjustment before any calibration or evaluation. The initial 30-layer screen remains fixed, including the winner. This round tests whether the early overfitting of high-dimensional readouts reflects competition between common proposal fields and activation inputs. Rescale the standardized activation group inversely with its dimension, then normalize combined input variance relative to initialization. Use equal candidate budgets for all retained activation arms. Without extra coordinates the transform is identity. Trees are invariant to positive rescaling. Retain both options and use the prespecified TUNE loss rule for each fit. These are exploratory development comparisons. The final calibrated comparison still uses all five fresh paired training seeds on independent documents.

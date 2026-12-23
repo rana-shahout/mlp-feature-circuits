@@ -982,11 +982,12 @@ def verify_sdv1(bundle, finalize):
     cfg = git(ROOT,"show",code+":configs/framework/sdv1-transformer-raw.yaml")
     require(cfg == (bundle/"config.yaml").read_bytes() == (raw/"config.yaml").read_bytes()
             and sha(cfg) == meta["config_sha256"], "Configuration")
+    require(git(ROOT,"show",code+":configs/framework/sdv1-transformer-raw-r1.yaml") == (raw/"round1.yaml").read_bytes(), "Round 1")
     audit = read(raw/"audit.json")
     require(audit["sha"] == code and audit["verdict"] == "PASS", "Audit")
     passed = {r["JobID"] for r in meta["slurm_records"] if r["State"]=="COMPLETED" and r["ExitCode"]=="0:0"}
     stages = [j["stage"] for j in meta["jobs"] if j["id"] in passed]
-    require(stages == ["prepare","smoke","development","fit","held","measure"],"SDV1 coverage")
+    require(stages == ["prepare","smoke","development","fit","balance","held","measure"],"SDV1 coverage")
     with tempfile.TemporaryDirectory() as folder:
         dest = Path(folder)
         archive = git(ROOT,"archive",code,"src","configs","scripts",".agents/skills/research-figures")
@@ -997,7 +998,7 @@ def verify_sdv1(bundle, finalize):
         subprocess.run([sys.executable,"-c","from pathlib import Path; import sys; "
                         "from src.framework.direction1.sdv1.campaign import replay; "
                         "replay(Path(sys.argv[1]),Path('replay'))",str(raw)],cwd=dest,env=env,check=True)
-        for name in ("metrics.csv","rounds.json","curves.csv","screen.csv","contrasts.csv","SUMMARY.md"):
+        for name in ("metrics.csv","rounds.json","curves.csv","screen.csv","contrasts.csv","development.csv","SUMMARY.md"):
             require((replay/name).read_bytes() == (bundle/name).read_bytes(), "Changed "+name)
         images = check_images(bundle,replay,STUDIES[SDV1])
     return meta, meta.get("completed_at_utc") or meta["rendered_at_utc"], images

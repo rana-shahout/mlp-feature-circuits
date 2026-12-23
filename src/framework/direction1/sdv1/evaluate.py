@@ -33,14 +33,17 @@ def score_stage(raw,role):
     if marker.exists():
         check(sha(p)==read(marker)['sha256'],'Unverified score file')
         return
-    digest=sha(raw/'lock.json')
+    model=fit
+    if raw.name!='smoke':
+        from . import balanced as model
+    digest=sha(raw/('lock.json' if raw.name=='smoke' else 'balanced.json'))
     if role=='eval':
         check(read(raw/'cal.json')['lock']==digest,'Calibration lock')
     d=load(raw,role)
     inputs={key:d[key] for key in FIELDS if key not in ('doc','round')}
     records=[]
     arrays={k:d[k] for k in ('doc','round','step','y')}
-    for j,(m,s) in enumerate(fit.predict(raw,inputs)):
+    for j,(m,s) in enumerate(model.predict(raw,inputs)):
         check(s.shape==d['y'].shape and np.isfinite(s).all() and s.min()>=0 and s.max()<=1,'Bad score')
         name=f'p{j}'
         arrays[name]=s
@@ -51,7 +54,7 @@ def score_stage(raw,role):
     if role=='eval':
         cal=read(raw/'cal.json')['models']
         check(records==[{k:v for k,v in r.items() if k!='cutoff'} for r in cal],'Changed predictors')
-    check(sha(raw/'lock.json')==digest,'Changed lock')
+    check(sha(raw/('lock.json' if raw.name=='smoke' else 'balanced.json'))==digest,'Changed lock')
     with p.with_suffix('.partial').open('wb') as f:
         np.savez(f,**arrays)
     p.with_suffix('.partial').rename(p)
@@ -96,7 +99,7 @@ def summarize(raw,bundle):
     cal=read(raw/'cal.json')
     for role in ['cal','eval']:
         record=read(raw/(role+'.json'))
-        check(record['lock']==sha(raw/'lock.json') and record['sha256']==sha(raw/(role+'.npz')),'Record hash')
+        check(record['lock']==sha(raw/('lock.json' if raw.name=='smoke' else 'balanced.json')) and record['sha256']==sha(raw/(role+'.npz')),'Record hash')
         d=load(raw,role,small=True)
         with np.load(raw/(role+'.npz')) as f:
             for k in ['doc','round','step','y']:

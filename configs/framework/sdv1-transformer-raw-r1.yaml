@@ -1,0 +1,9 @@
+study: sdv1-transformer-raw
+round: 1
+source: 1472df7bbceedd884907bb3204e477ac3288d9af
+observed: "FIT/TUNE only. Width-16 H mean BCE 0.5215/0.5816, mean selected epoch 3.4. COMMON 0.4659/0.4942. H logistic favored strongest L2. All H width-16 models converged with no dead units."
+hypothesis: "Equal coordinate scaling lets 17280 correlated activations overwhelm 36 proposal fields during fitting. Shrink the activation group to test this explanation."
+modification: "After standardization scale n extra coordinates by 36/n. Scale all by g=sqrt((36+n)/(36+1296/n)), set learning rates to base/g, C to base/g^2. COMMON identity, CART invariant. Keep the original layer selection."
+comparison: "One additional matched option per activation arm, same examples, labels, grids, seeds and maximum epochs as the initial fit. Preserve original predictions and checkpoints. Reuse identical controls."
+decision: "Choose lower TUNE BCE per head and seed, preferring converged logistic regression, tie original. Assess mean change in TUNE loss and filtering on H width 16. Do not change 95% threshold or primary contrast."
+budget: "At most 50 additional MLP fits with two rates and five logistic grids, 8 CPU cores and 48 GiB. No additional selection of layers."

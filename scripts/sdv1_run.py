@@ -62,12 +62,40 @@ def account(meta):
     return {r['JobID'] for r in records if r['State']=='COMPLETED' and r['ExitCode']=='0:0'}
 
 
-STAGES=['prepare','smoke','development','fit','held','measure','publish']
+STAGES=['prepare','smoke','development','fit','balance','held','measure','publish']
+
+
+def extend(meta,raw):
+    """Keep all initial evidence, append the separately reviewed pre-calibration round."""
+    code=command("git","rev-parse","HEAD")
+    assert command("git","ls-remote","origin","refs/heads/main").split()[0]==code
+    assert not (raw/'traces'/'cal').exists() and not (raw/'traces'/'eval').exists()
+    recipe=subprocess.check_output(["git","show",code+":configs/framework/sdv1-transformer-raw-r1.yaml"])
+    assert yaml.safe_load(recipe)['source']==meta['git_commit']
+    assert subprocess.check_output(['git','show',code+':'+str(PLAN)])==(raw/'config.yaml').read_bytes()
+    gate=json.loads((raw/'gate-r1.json').read_text())
+    tree=command("git","rev-parse",code+"^{tree}")
+    assert gate['sha']==code and gate['tree']==tree and gate['science']==gate['testing']=='PASS'
+    archive=subprocess.check_output(["git","archive",code,"src","configs","scripts",".agents/skills/research-figures"])
+    for name,value in [('manifest-initial.json',(raw/'manifest.json').read_bytes()),
+                       ('metadata-initial.json',json.dumps(meta,indent=2).encode()),
+                       ('round1.yaml',recipe),('code-round1.tar',archive)]:
+        with (raw/name).open('xb') as f:
+            f.write(value)
+    meta.update(initial_commit=meta['git_commit'],initial_gate=meta['gate'],gate=gate,git_commit=code,
+                tree=tree,snapshot=digest(archive),round1_sha256=digest(recipe),
+                spec_sha256=digest(subprocess.check_output(['git','show',code+':docs/'+PROTOCOL+'.md'])))
+    meta['checkpoint_paths'].append(str(raw/'balanced'/'heads'))
+    meta['round1_ledger']=str(raw/'balanced.json')
+    for j in meta['jobs']:
+        j['git_commit']=meta['initial_commit']
+    (raw/'manifest.json').write_text(json.dumps(meta,indent=2))
+    save(meta)
 
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=['register','status',*STAGES])
+    parser.add_argument('stage',choices=['register','status','extend',*STAGES])
     parser.add_argument('path',type=Path,nargs='?')
     parser.add_argument('--minutes',type=int,default=30)
     parser.add_argument('--step',action='store_true')
@@ -86,13 +114,17 @@ def main():
     if stage=='status':
         save(meta)
         return print(meta['slurm_records'])
+    if stage=='extend':
+        assert all(any(j['stage']==s and j['id'] in ok for j in meta['jobs']) for s in STAGES[:4])
+        assert not any(j['stage'] in STAGES[4:] for j in meta['jobs'])
+        return extend(meta,raw)
     assert command('git','rev-parse','HEAD')==meta['git_commit']
     assert digest((raw/'config.yaml').read_bytes())==meta['config_sha256']
     assert all(any(j['stage']==s and j['id'] in ok for j in meta['jobs']) for s in STAGES[:STAGES.index(stage)])
     for j in meta['jobs']:
         if j['stage']==stage:
             assert any(r['JobID']==j['id'] and r['State'].split()[0] in ('FAILED','TIMEOUT','OUT_OF_MEMORY','CANCELLED','PREEMPTED','NODE_FAIL') for r in meta['slurm_records'])
-    gate=json.loads((raw/'gate.json').read_text())
+    gate=json.loads((raw/('gate-r1.json' if 'round1_sha256' in meta else 'gate.json')).read_text())
     assert gate['sha']==meta['git_commit'] and gate['tree']==meta['tree']
     assert gate['science']==gate['testing']=='PASS'
     meta['gate']=gate
@@ -106,13 +138,16 @@ def main():
     gpu=stage in ('smoke','development','held')
     assert not args.short or args.minutes<=30
     part='mit_preemptable' if args.short else ('mit_normal_gpu' if gpu else 'mit_normal')
-    cpus=8 if stage=='fit' else 4
-    mem=48 if gpu or stage in ('fit','measure') else 12
+    cpus=8 if stage in ('fit','balance') else 4
+    mem=48 if gpu or stage in ('balance','fit','measure') else 12
     opts=['-p',part,'-c',str(cpus),'--mem='+str(mem)+'G','--time='+str(args.minutes),
           '--job-name=sdv1-'+stage,'--output='+str(bundle/'logs/%x-%j.log')]
     if gpu:
         opts+=['--gres=gpu:1']
     params=[SCRIPT,str(raw),stage,meta['snapshot']]
+    if stage in ('balance','held','measure'):
+        assert 'round1_sha256' in meta
+        params+=['0','','code-round1.tar']
     subprocess.run(['sbatch','--test-only',*opts,*params],check=True)
     indices=[0]
     assert not args.step or stage=='prepare'
