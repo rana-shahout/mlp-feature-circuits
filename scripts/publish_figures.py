@@ -67,6 +67,7 @@ TREES = "direction1/tree-readouts"
 TREE_DATA = ("dnf", "mnist", "recursive-majority", "majority-t4", "absolute-value")
 TREE_FILES = ("metrics.csv", "aggregates.csv", "choices.json", "thresholds.csv", "references.csv",
               "reference-aggregates.csv", "trials.json", "source-manifest.json", "paired.csv", "heatmaps.csv")
+VR1 = "direction1/vr1-verification-reuse"
 SD14 = "direction1/sd14-layer-width-scoring"
 SD13 = "direction1/sd13-layer13-candidate-scoring"
 SD12 = "direction1/sd12-layer13-candidate-trees"
@@ -86,6 +87,11 @@ MIN_CART = "direction1/minimal-teachers-cart"
 MINIMAL = "direction1/minimal-teachers"
 MIN_TASKS = ("or","exactly-one","overlap-or","overlap-exactly-one","mnist","majority-t2","majority-t4","absolute")
 STUDIES = {
+    VR1: Study("vr1-verification-reuse","main","Can one frozen layer 13 representation serve several binary programs?",
+        "SmolLM2-135M · TinyStories · Historical FIT documents","direction1/vr1/report.py",
+        "Exploratory pilot on three document-disjoint subsets. Each point summarizes five paired seeds. "
+        "The verification cutoff targets 90% recall on tune. Reuse accuracy gives equal weight to four cells.",
+        {"verifier":"Dedicated verification of the first draft","reuse":"Three new programs on each frozen representation"}),
     SD14: Study("sd14-layer-width-scoring","main","Where do features simplify candidate scoring?",
         "Frozen SmolLM2-135M · TinyStories · Independent activation sites","direction1/sd14/report.py",
         "Targets are 53% greedy agreement and 74% precision when forwarding half the original drafts. "
@@ -493,7 +499,7 @@ def page(key, info, body=None):
         f"- [Configuration `{study.protocol}`]({base}/configs/framework/{study.protocol}.yaml) · "
         f"[Plot code]({base}/src/framework/{study.code})", "",
     ]
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1, SD11, SD12, SD13, SD14):
+    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1, SD11, SD12, SD13, SD14, VR1):
         lines[8] = "TEST remains sealed for this study."
     if key == MAJORITY and "plot_commit" in info:
         plot = info["plot_commit"]
@@ -958,6 +964,46 @@ def verify_minimal(bundle,finalize):
     return meta,meta.get('completed_at_utc') or meta.get('rendered_at_utc') or end,images
 
 
+def verify_vr1(bundle, finalize):
+    """Require full Slurm accounting and replay all scores, intervals and pixels."""
+    meta = read(bundle / "metadata.json")
+    raw = Path(meta["raw"])
+    code = meta["git_commit"]
+    require(meta["status"] == "completed" or (finalize and meta["status"] == "incomplete"), "Status")
+    require(meta["protocol"] == STUDIES[VR1].protocol and bundle.name == meta["run_id"]
+            and meta["source_branch"] == "main" and Path(meta["bundle"]) == bundle, "VR1 identity")
+    require(meta["seeds"] == [716221,716227,716231,716237,716241], "VR1 seeds")
+    cfg = git(ROOT,"show",code+":configs/framework/vr1-verification-reuse.yaml")
+    require(cfg == (bundle/"config.yaml").read_bytes() == (raw/"config.yaml").read_bytes()
+            and sha(cfg) == meta["config_sha256"], "Configuration")
+    require(sha((raw/"splits.json").read_bytes()) == yaml.safe_load(cfg)["split_lock"], "Row lock")
+    audit = read(raw/"audit-pass.json")
+    require(audit["sha"] == code and audit["verdict"] == "PASS", "Audit")
+    passed = {r["JobID"] for r in meta["slurm_records"] if r["State"]=="COMPLETED" and r["ExitCode"]=="0:0"}
+    seen = set()
+    for j in meta["jobs"]:
+        for i in j["indices"]:
+            jid = j["id"] + ("_"+str(i) if j["stage"]=="seed" and not j.get("step") else "")
+            if jid in passed:
+                require((j["stage"],i) not in seen, "Duplicate completed job")
+                seen.add((j["stage"],i))
+    require(seen == {("smoke",0),("report",0),("first",0)} | {("seed",i) for i in range(5)}, "Slurm coverage")
+    with tempfile.TemporaryDirectory() as folder:
+        dest = Path(folder)
+        archive = git(ROOT,"archive",code,"src","configs","scripts",".agents/skills/research-figures")
+        require(sha(archive) == meta["snapshot"], "Snapshot")
+        subprocess.run(["tar","xf","-"],cwd=dest,input=archive,check=True)
+        replay = dest/"replay"
+        env = dict(os.environ, PYTHONPATH=str(dest)+":"+str(dest/"src")+":"+str(Path(os.environ["MLP_POOL_ROOT"])/"tools/exit6-deps"))
+        subprocess.run([sys.executable,"-c","from pathlib import Path; import sys; "
+                        "from src.framework.direction1.vr1.campaign import collect; "
+                        "collect(Path(sys.argv[1]),Path('replay'),'report')",str(raw)],cwd=dest,env=env,check=True)
+        for name in ("metrics.csv","support.csv","contrasts.csv","SUMMARY.md"):
+            require((replay/name).read_bytes() == (bundle/name).read_bytes(), "Changed "+name)
+        images = check_images(bundle,replay,STUDIES[VR1])
+    return meta, meta.get("completed_at_utc") or meta["rendered_at_utc"], images
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("study", choices=STUDIES)
@@ -969,7 +1015,9 @@ def main():
     print(f"Verifying {key} from {bundle.name}", flush=True)
     git(ROOT, "fetch", "--quiet", "--no-tags", "origin", STUDIES[key].branch)
     presentation = None
-    if key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1, SD11, SD12, SD13, SD14):
+    if key == VR1:
+        meta, completed, images = verify_vr1(bundle,args.finalize)
+    elif key in (MIN_CART, ENSEMBLES, MAJORITY, VALIDATION, BUDGETED, PAIRED, FULL, EXIT, SCALING, FEATURES, LOCAL13, SD1, SD11, SD12, SD13, SD14):
         meta, completed, images = verify_minimal_cart(bundle, args.finalize, key)
         if key == MAJORITY and "plot_commit" in meta:
             presentation = bundle.name, meta["plot_commit"], None

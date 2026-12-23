@@ -1,0 +1,19 @@
+protocol: vr1-verification-reuse
+source: 20261222t204318z-cb43b002-6aad-4669-bb5b-6d1925ec7d1d
+source_sha: f84ff31bb14e3f44ace42f57bb15ada7e8f986fc
+split_lock: 937b3435f21bb7a44b1a9d333fa790ed86f0ba3c33b79ec67e2e679dee5b9454
+start: "2026-12-23T03:15:00+00:00"
+fit_stop: "2026-12-23T13:15:00+00:00"
+stop: "2026-12-23T15:15:00+00:00"
+seeds: [716221, 716227, 716231, 716237, 716241]
+site: 13
+programs_per_seed: 134
+rows: [32776,8194,16388]
+representation: {RAW: 576, RANDOM: 512, TC: 512, JOINT: 512}
+bootstrap: {draws: 1000, seed: 716249}
+logistic_C: [0.001, 0.01, 0.1, 1.0]
+cart: [8,32,128]
+verification: {widths: [16,32,64,128], retention: 0.9, precision50: 0.74}
+reuse: {widths: [4,16,64], balanced: 0.8, min_documents: 50}
+matched: {batch: 2048, epochs: 5, lr: 0.004}
+pilot_fit: {batch: 1024, epochs: 16, lr: 0.003, patience: 3}
