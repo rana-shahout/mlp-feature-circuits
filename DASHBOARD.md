@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-23 03:15 UTC** · Rana reviewed SD1.4. Only VR1 authorized through 15:15 UTC.
+**Checked 2026-12-23 14:03 UTC** · VR1 published and awaiting Rana’s scientific review. All later studies on hold.
 
 ## Current submission experiments
 
@@ -25,11 +25,41 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| VR1 | Research manager | CPU pilot, layer 13 only | [Roadmap](docs/CODEX_PROMPT_DIRECTION1.md#vr1-verification-and-reuse) | Preflight | Pending | Verify both endpoints |
+| VR1 · [Verification and reuse](figures/direction1/vr1-verification-reuse/) | Research manager | Both endpoints complete, five paired seeds | [Protocol](docs/vr1-verification-reuse.md) · 509a964 · gallery 18cbd2b | [Evidence](#vr1-scientific-handoff) | Science PASS, 105 tests and independent sealed audit | Awaiting Rana’s scientific review |
 | SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Reviewed by Rana |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## VR1 scientific handoff
+
+**Awaiting Rana’s scientific review.** [Verification](figures/direction1/vr1-verification-reuse/verifier.png) · [Reuse](figures/direction1/vr1-verification-reuse/reuse.png) · [Protocol](docs/vr1-verification-reuse.md) · [Configuration](configs/framework/vr1-verification-reuse.yaml) · ORCD run `20261223t032425z-293b1f88-c46a-4786-aed9-5944b0ca4ea5`
+
+**Finding.** The layer 13 JOINT code preserved more information than TC for all three unseen tasks at width 16. Only Repeat reached 80% reliably, and logistic regression solved it on every representation. No representation supported a qualifying three-program collection. Summing its complexity would be misleading. RAW alone qualified with CART on Repeat (128-leaf cap). Every representation also qualified with a width-4 MLP there.
+
+### Fixed width 16
+
+Each row uses a separate program per task. V filters incorrect first proposals per 100 prefixes at the tune threshold for 90% correct-draft retention. The three reuse scores are equally weighted four-cell accuracies in percent. Values are means over five paired seeds. Matched RAW received the additional TRAIN opportunity only for verification.
+
+| Input | V filtered | V recall (%) | Seeds ≥90% | Repeat | Pronoun | Exactly one |
+|---|---:|---:|---:|---:|---:|---:|
+| RAW | 22.18 | 90.11 | 3 | 88.07 | 73.77 | 56.20 |
+| Random | 21.89 | 90.03 | 2 | 85.73 | 70.40 | 54.74 |
+| TC | 23.67 | 90.35 | 4 | 84.06 | 70.41 | 54.90 |
+| JOINT | 22.89 | 90.31 | 5 | 87.26 | 73.63 | 55.82 |
+| Matched RAW | 27.92 | 90.10 | 3 | — | — | — |
+
+**Transfer.** JOINT minus TC was +3.20 [2.78, 3.59] percentage points on Repeat, +3.22 [2.56, 3.90] on Pronoun and +0.92 [0.43, 1.41] on Exactly one. RAW means were higher on all three. These are pointwise 95% paired intervals from 1,000 whole-document resamples. The small composition gain did not close the gap to 80%. Limited pronoun access complicates any attribution to composition alone. Four width-4 Repeat fits failed the convergence heuristic and remain included. Both primitive-bit oracles were exact.
+
+**Verification.** At width 16 TC filtered 1.48 [1.21, 1.77] more errors per 100 than ordinary RAW and 4.26 [3.92, 4.57] fewer than matched RAW. Matched RAW missed the four-seed recall rule at every tested width. Its TRAIN proposals were document-cross-fitted with smaller generator folds. Its binary supervision differs from the encoders’ vocabulary and reconstruction objectives.
+
+Among programs reaching 90% recall in at least four seeds, the native JOINT vocabulary decoder filtered the most errors (30.12 ± 0.54 per 100, mean ± sample SD). It lost 4.56 correct drafts per 100, forwarded 65.31%, and achieved 63.68% precision and 90.11% recall. Among fresh small programs TC width 32 led with 24.21 ± 0.49 filtered, 4.44 lost, 71.34% forwarded, 58.46% precision and 90.37% recall. These rankings are descriptive.
+
+**Linear and size checks.** No verifier reached 74% precision at half forwarding. All minimum sizes are unmet. Native TC averaged 73.00 ± 0.44%, while TC binary logistic reached 67.75 ± 0.22%. The historical SD1.4 layer 13 TC token-specific linear head achieved 74.636 ± 0.140% on a different population. This pilot never reused those FIT-trained scores. There is no demonstrated nonlinear simplification or decoding speed gain.
+
+**Evidence and stop.** Frozen 509a964, gallery 18cbd2b. Smoke 34181573.2, first seed and preview 34181573.3–4, array 34186877 and final report 34261479.0 completed successfully. Monitoring was interrupted after 04:00 UTC and resumed at 14:00 UTC after fitting ended. Independent science and 105 CPU tests passed before execution. The sealed audit verified 670 rows, 66 paired contrasts and both figures. Evaluation used 16,388 positions in 964 documents drawn from historical FIT with at least 191 distinct documents per cell across all roles. TEST stayed sealed. Detailed results and checkpoints remain on ORCD.
+
+**Recommendation.** Prioritize understanding why the information needed for Pronoun is weakly accessible before attributing Exactly one failures to nonlinear reasoning. Stop for Rana. No subsequent study is authorized.
 
 ## SD1.4 scientific handoff
 
