@@ -4,6 +4,7 @@ Open a study for plots, metric definitions, replica counts and the exact generat
 
 | Study | Datasets | Completed (UTC) | Status |
 | --- | --- | --- | --- |
+| [Can drafter activations identify incorrect proposals?](direction1/sdv1-transformer-raw/) | TinyStories · SmolLM2-135M drafts, SmolLM2-1.7B accepts or corrects | 2026-12-23 | Completed |
 | [Can one frozen layer 13 representation serve several binary programs?](direction1/vr1-verification-reuse/) | SmolLM2-135M · TinyStories · Historical FIT documents | 2026-12-23 | Completed |
 | [Where do features simplify candidate scoring?](direction1/sd14-layer-width-scoring/) | Frozen SmolLM2-135M · TinyStories · Independent activation sites | 2026-12-23 | Completed |
 | [Can one scorer rank candidates and screen the original proposal?](direction1/sd13-layer13-candidate-scoring/) | Frozen SmolLM2-135M · TinyStories · Layer 13 | 2026-12-22 | Completed |
