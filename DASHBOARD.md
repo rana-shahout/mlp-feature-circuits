@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-23 02:23 UTC** · SD1.4 published and awaiting Rana’s scientific review. All later studies on hold.
+**Checked 2026-12-23 03:15 UTC** · Rana reviewed SD1.4. Only VR1 authorized through 15:15 UTC.
 
 ## Current submission experiments
 
@@ -25,14 +25,15 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Awaiting Rana’s scientific review |
+| VR1 | Research manager | CPU pilot, layer 13 only | [Roadmap](docs/CODEX_PROMPT_DIRECTION1.md#vr1-verification-and-reuse) | Preflight | Pending | Verify both endpoints |
+| SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Reviewed by Rana |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
 
 ## SD1.4 scientific handoff
 
-**Awaiting Rana’s scientific review.** [Gallery](figures/direction1/sd14-layer-width-scoring/) · [Protocol](docs/sd14-layer-width-scoring.md) · Run 20261222t204318z-cb43b002-6aad-4669-bb5b-6d1925ec7d1d · Frozen f84ff31 · Gallery e2eddc2abeb83d66d4baede98b7ee5fe8ea3a3c9
+**Reviewed by Rana.** [Gallery](figures/direction1/sd14-layer-width-scoring/) · [Protocol](docs/sd14-layer-width-scoring.md) · Run 20261222t204318z-cb43b002-6aad-4669-bb5b-6d1925ec7d1d · Frozen f84ff31 · Gallery e2eddc2abeb83d66d4baede98b7ee5fe8ea3a3c9
 
 ### Paper summary
 
