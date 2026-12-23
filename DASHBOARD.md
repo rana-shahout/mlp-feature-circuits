@@ -2,7 +2,7 @@
 
 [Latest verified figures](https://github.com/rana-shahout/mlp-feature-circuits/tree/main/figures) · [Team instructions](TEAM.md) · [Research commits](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/) · [Dashboard history](https://github.com/rana-shahout/mlp-feature-circuits/commits/main/DASHBOARD.md)
 
-**Checked 2026-12-22 21:17 UTC** · Rana reviewed SD1.3 and authorized SD1.4 only. Later studies remain on hold.
+**Checked 2026-12-23 02:23 UTC** · SD1.4 published and awaiting Rana’s scientific review. All later studies on hold.
 
 ## Current submission experiments
 
@@ -25,10 +25,106 @@
 | SD1.1 · [Temporal history](figures/direction1/sd11-layer13-temporal-history/) | Research manager | Layer 13 only | [Protocol](docs/sd11-layer13-temporal-history.md) · f4e662d · Gallery a83d3c7 | [Completed jobs and evidence](#sd11-scientific-handoff) | Science PASS, 112 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.2 · [Candidate trees](figures/direction1/sd12-layer13-candidate-trees/) | Research manager | Layer 13 only | [Protocol](docs/sd12-layer13-candidate-trees.md) · 4125954 · Gallery 45a28fd | [Completed jobs and evidence](#sd12-scientific-handoff) | Science PASS, 136 tests, sealed audit and gallery verified | Reviewed by Rana |
 | SD1.3 · [Candidate scoring](figures/direction1/sd13-layer13-candidate-scoring/) | Research manager | Layer 13 only | [Protocol](docs/sd13-layer13-candidate-scoring.md) · 3637570 · gallery d877d02 | [Completed jobs and evidence](#sd13-scientific-handoff) | Science PASS, 144 tests, audit and remote hashes verified | Reviewed by Rana |
-| SD1.4 · Site and width scoring | Research manager | Five independent sites | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 | Pilot recovery 34136112, capture 34136718 and SCREEN 34136725 passed | Science PASS, 156 tests, lock 34139568 retained 13, 24, 29, final | Validation 34139605 → lists 34139622 → 20 fits 34139998 → report 34140016 → audit 34140046. Publish and stop |
+| SD1.4 · [Site and width scoring](figures/direction1/sd14-layer-width-scoring/) | Research manager | Five sites screened, four confirmed | [Protocol](docs/sd14-layer-width-scoring.md) · f84ff31 · gallery e2eddc2 | [Completed jobs and evidence](#sd14-scientific-handoff) | Science PASS, 156 tests, independent audit and gallery verified | Awaiting Rana’s scientific review |
 | 3 · minimal-feature-mlp-v2 | Coordinator pending assignment | Awaiting specification | Staged 662f006 | None | Implementation, review and tests pending | Lock affine baseline, width grid, fidelity criterion and deployed cost |
 
 Training run `20261216t154540z-55eff577-d209-4d2a-8279-8bd77d3fd59d` completed all 19 scheduled tasks. CPU allocation 33247812 produced corrected report `20261216t170630z-f5004e31-db9c-4fc6-a5c5-724236cfcc97`. Inclusive accuracy ties change MNIST pass counts without changing the chosen weights. Six cohorts met the reliability rule. Both exactly-one cohorts remain exploratory. Decoder results use one development seed and often fall short of the requested activity. No held-out claims.
+
+## SD1.4 scientific handoff
+
+**Awaiting Rana’s scientific review.** [Gallery](figures/direction1/sd14-layer-width-scoring/) · [Protocol](docs/sd14-layer-width-scoring.md) · Run 20261222t204318z-cb43b002-6aad-4669-bb5b-6d1925ec7d1d · Frozen f84ff31 · Gallery e2eddc2abeb83d66d4baede98b7ee5fe8ea3a3c9
+
+### Paper summary
+
+We tested whether token-supervised features reduce the hidden width needed to predict the first unknown greedy token of frozen SmolLM2-135M. In a ten-candidate task on 100,000 fresh TinyStories prefixes, a 512-unit transcoder reduced the smallest reliably qualifying reranking MLP from 64 to 32 hidden units at layer 24 and at the final normalized residual, even against supervision-matched RAW. At layer 29 the matched RAW control closed this width gap. A fresh token-specific linear head on TC features passed both criteria at every confirmed site. The result supports a conditional reduction in MLP width. It leaves nonlinear necessity and total computational savings unestablished.
+
+### Smallest qualifying widths
+
+R requires 53% agreement on all lists. V requires 74% precision at 50% forwarding of the original top proposal. Each width must pass on at least four of five paired seeds. A dash denotes an unmet target. These are tested widths under a bounded training schedule.
+
+| Site | Endpoint | RAW FIT | RAW matched | Random | TC | JOINT |
+|---|---|---:|---:|---:|---:|---:|
+| 13 | R | 128 | 128 | — | 128 | 128 |
+| 13 | V | 128 | 128 | — | 64 | 128 |
+| 24 | R | 64 | 64 | 128 | 32 | 64 |
+| 24 | V | 32 | 32 | 128 | 32 | 32 |
+| 29 | R | 64 | 32 | 128 | 32 | 32 |
+| 29 | V | 64 | 32 | 128 | 32 | 32 |
+| final | R | 64 | 64 | 128 | 32 | 64 |
+| final | V | 64 | 64 | — | 32 | 64 |
+
+### Site, supervision and readout
+
+- **Selection.** One development seed on all five sites selected the final site for peak MLP quality, layer 24 TC width 8 for the largest R advantage and layer 29 JOINT width 32 for V. Retain layer 13 as reference. Layer 19 appears only in screening. The original lists covered 81.848% of targets and achieved 46.481% agreement in draft order.
+- **Absolute quality.** Among confirmed settings the highest observed R was 57.645 ± 0.169% at layer 29 and the highest V was 77.512 ± 0.031% at layer 24, both fresh TC linear. Within MLPs, matched RAW at layer 29 led R at 56.442 ± 0.238% and TC at layer 24 led V at 76.452 ± 0.115%, both width 128. These rankings are descriptive, with sample SD across seeds.
+- **Paired evidence.** At layer 24, TC width 8 beat supervision-matched RAW on R by 0.666 percentage points [0.586, 0.747], five positive pairs. At layer 29, JOINT width 32 minus matched RAW on V was −0.013 [−0.108, 0.086], two positive pairs. Thus only the R advantage finalist replicated. Intervals are pointwise 95% paired bootstrap estimates across 5,883 documents with forwarding ranks recomputed.
+- **Width dependence.** At layer 24 TC minus matched RAW for R was approximately zero at width 1, +0.69 points at 16 and +0.34 at 128. Gains concentrated in intermediate widths. At the final site V at width 32 was 74.219% versus 73.976% matched RAW. A small difference near the threshold can change the reported width by a factor of two.
+- **Interactions.** The additive context term cancels within lists. At layer 29 TC agreement rose from 46.476% additive to 53.062% with a rank-32 bilinear term. Rank 32 won every development comparison. Layer 29 TC bilinear reached R in four seeds and missed V. The full token-specific linear head has a separate weight vector per vocabulary item and a much larger parameter budget. This comparison tests linear sufficiency with unequal parameter counts.
+- **Trees and features.** TC forests reached at most 48.062% R and 70.699% V. Their eight trees used 32,760 total nodes and reached depth 20. Mean active coordinates out of 512 were 202 TC, 429 JOINT and 256 random. None had a dead coordinate on FIT. Supervision mattered more than activity alone.
+- **Training.** RAW with document-cross-fitted TRAIN proposals and FIT experience narrowed several gaps. Exposure and maximum steps were matched, while losses, generator training sizes and checkpoint selection differ. Development showed continuing improvement at small widths. The fivefold larger training splits provided more updates per epoch in confirmation. Of 800 width fits, 752 met the convergence heuristic. No hidden unit was inactive on the TUNE diagnostic sample. Keep missed criteria distinct from capacity bounds. No optional optimization rounds or validation-driven refits.
+- **Recursive majority.** In Phase 2.1 the known first-level majority representation preserved the target while leaving a provably nonlinear problem. Here token-specific affine classifiers already met both targets on TC at every site, and on RAW at the three later sites. Candidate scoring also exposes token identity and draft statistics. No inference about decoder speed, mathematical minimum width or transfer follows.
+
+### Selected controls
+
+Percentages are mean ± sample SD. R and V pass counts are out of five.
+
+| Site | Route | Agreement (%) | Precision (%) | R passes | V passes |
+|---|---|---:|---:|---:|---:|
+| 13 | RAW-linear | 51.802 ± 0.284 | 72.984 ± 0.172 | 0 | 0 |
+| 13 | TC-linear | 53.375 ± 0.251 | 74.636 ± 0.140 | 5 | 5 |
+| 13 | JOINT-linear | 52.578 ± 0.258 | 73.708 ± 0.143 | 0 | 0 |
+| 13 | TC-native | 51.840 ± 0.227 | 72.996 ± 0.268 | 0 | 0 |
+| 13 | JOINT-native | 51.084 ± 0.502 | 72.535 ± 0.310 | 0 | 0 |
+| 13 | RAW-mlp-128 | 53.203 ± 0.079 | 74.109 ± 0.097 | 5 | 4 |
+| 13 | MATCHED-mlp-128 | 53.431 ± 0.180 | 74.218 ± 0.094 | 5 | 5 |
+| 13 | TC-mlp-128 | 53.829 ± 0.112 | 74.613 ± 0.111 | 5 | 5 |
+| 13 | JOINT-mlp-128 | 53.272 ± 0.188 | 74.134 ± 0.073 | 4 | 5 |
+| 13 | TC-affine | 46.477 ± 0.029 | 67.783 ± 0.019 | 0 | 0 |
+| 13 | TC-bilinear-32 | 51.035 ± 0.074 | 72.386 ± 0.195 | 0 | 0 |
+| 13 | TC-forest | 47.819 ± 0.030 | 70.393 ± 0.066 | 0 | 0 |
+| 24 | RAW-linear | 56.469 ± 0.967 | 76.451 ± 0.586 | 5 | 5 |
+| 24 | TC-linear | 57.355 ± 0.285 | 77.512 ± 0.031 | 5 | 5 |
+| 24 | JOINT-linear | 56.930 ± 0.186 | 77.014 ± 0.157 | 5 | 5 |
+| 24 | TC-native | 55.252 ± 0.115 | 75.660 ± 0.318 | 5 | 5 |
+| 24 | JOINT-native | 55.093 ± 0.453 | 75.438 ± 0.363 | 5 | 5 |
+| 24 | RAW-mlp-128 | 55.543 ± 0.178 | 76.080 ± 0.037 | 5 | 5 |
+| 24 | MATCHED-mlp-128 | 55.782 ± 0.285 | 76.222 ± 0.161 | 5 | 5 |
+| 24 | TC-mlp-128 | 56.124 ± 0.119 | 76.452 ± 0.115 | 5 | 5 |
+| 24 | JOINT-mlp-128 | 55.626 ± 0.019 | 76.161 ± 0.052 | 5 | 5 |
+| 24 | TC-affine | 46.477 ± 0.025 | 67.780 ± 0.125 | 0 | 0 |
+| 24 | TC-bilinear-32 | 52.634 ± 0.128 | 73.857 ± 0.084 | 0 | 0 |
+| 24 | TC-forest | 48.028 ± 0.035 | 70.699 ± 0.082 | 0 | 0 |
+| 29 | RAW-linear | 57.206 ± 0.765 | 76.462 ± 0.647 | 5 | 5 |
+| 29 | TC-linear | 57.645 ± 0.169 | 77.225 ± 0.093 | 5 | 5 |
+| 29 | JOINT-linear | 57.631 ± 0.112 | 76.990 ± 0.141 | 5 | 5 |
+| 29 | TC-native | 55.738 ± 0.212 | 75.581 ± 0.332 | 5 | 5 |
+| 29 | JOINT-native | 55.996 ± 0.374 | 75.576 ± 0.164 | 5 | 5 |
+| 29 | RAW-mlp-128 | 56.072 ± 0.053 | 76.048 ± 0.064 | 5 | 5 |
+| 29 | MATCHED-mlp-128 | 56.442 ± 0.238 | 76.191 ± 0.194 | 5 | 5 |
+| 29 | TC-mlp-128 | 56.415 ± 0.041 | 76.214 ± 0.084 | 5 | 5 |
+| 29 | JOINT-mlp-128 | 56.147 ± 0.163 | 76.002 ± 0.102 | 5 | 5 |
+| 29 | TC-affine | 46.476 ± 0.024 | 67.756 ± 0.079 | 0 | 0 |
+| 29 | TC-bilinear-32 | 53.062 ± 0.090 | 73.697 ± 0.201 | 4 | 0 |
+| 29 | TC-forest | 48.062 ± 0.058 | 70.557 ± 0.076 | 0 | 0 |
+| final | RAW-linear | 57.304 ± 0.917 | 76.604 ± 0.650 | 5 | 5 |
+| final | TC-linear | 57.090 ± 0.141 | 76.834 ± 0.098 | 5 | 5 |
+| final | JOINT-linear | 57.552 ± 0.299 | 76.960 ± 0.264 | 5 | 5 |
+| final | TC-native | 55.113 ± 0.214 | 75.075 ± 0.387 | 5 | 5 |
+| final | JOINT-native | 55.754 ± 0.444 | 75.404 ± 0.152 | 5 | 5 |
+| final | RAW-mlp-128 | 55.704 ± 0.089 | 75.611 ± 0.104 | 5 | 5 |
+| final | MATCHED-mlp-128 | 56.118 ± 0.206 | 75.874 ± 0.129 | 5 | 5 |
+| final | TC-mlp-128 | 55.939 ± 0.172 | 75.821 ± 0.048 | 5 | 5 |
+| final | JOINT-mlp-128 | 55.864 ± 0.170 | 75.809 ± 0.151 | 5 | 5 |
+| final | TC-affine | 46.473 ± 0.025 | 67.755 ± 0.076 | 0 | 0 |
+| final | TC-bilinear-32 | 52.674 ± 0.100 | 73.235 ± 0.115 | 0 | 0 |
+| final | TC-forest | 47.988 ± 0.028 | 70.347 ± 0.054 | 0 | 0 |
+
+
+### Review and decision
+
+The initial pilot 34134952 stopped at a missing linear diagnostic forward method. Recovery 34136112 preserved verified partial artifacts. Independent review and 156 tests passed on f84ff31. Capture 34136718, SCREEN 34136725, lock 34139568, validation 34139605, lists 34139622, fits 34139998, report 34140016, initial audit 34140046 flagged CSV null parsing, corrected independent audit 34158887 and managed publication 34158895. TEST remained sealed.
+
+**Recommendation.** If Rana elects to pursue SD1.5, frame it as a replication of the layer 24 width effect with the matched RAW and token-specific linear controls. The present evidence does not support a claim of necessary nonlinear computation. Stop for Rana.
 
 ## SD1.3 scientific handoff
 
